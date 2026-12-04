@@ -65,7 +65,9 @@ h1{margin:0;font-size:clamp(34px,5vw,44px);line-height:1.05;font-weight:800;lett
 .fb.cl{position:relative;color:var(--ink2)}
 .fb.cl i{position:absolute;top:9px;right:9px;width:11px;height:11px;border-radius:50%;border:2px solid var(--card);background:var(--gray)}
 .fb.cl[data-s=ok] i{background:var(--green)}.fb.cl[data-s=sync] i{background:var(--blue);animation:blink 1s infinite}
-.fb.cl[data-s=err] i{background:var(--red)}.fb.cl[data-s=off] i{display:none}.fb.cl[data-s=offline] i{background:var(--gray)}
+.fb.cl[data-s=err] i{background:var(--red)}.fb.cl[data-s=off] i{display:none}.fb.cl[data-s=off]{color:var(--blue);animation:nudge 2.4s var(--ease) infinite}@keyframes nudge{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--blue) 45%,transparent),0 12px 30px -10px var(--sh)}50%{box-shadow:0 0 0 8px transparent,0 12px 30px -10px var(--sh)}}
+.sync-tip{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 66px);z-index:30;max-width:260px;padding:10px 14px;border-radius:14px;background:var(--blue);color:#fff;font-size:14px;font-weight:600;box-shadow:0 12px 30px -10px var(--sh);cursor:pointer}
+.sync-tip[hidden]{display:none}.fb.cl[data-s=offline] i{background:var(--gray)}
 @keyframes blink{50%{opacity:.3}}
 .btn{width:100%;min-height:50px;border-radius:14px;background:var(--blue);color:#fff;font-weight:600;font-size:17px;margin-top:6px}
 .btn.s{background:var(--grp);color:var(--blue)}.btn:disabled{opacity:.5}
@@ -83,6 +85,7 @@ h1{margin:0;font-size:clamp(34px,5vw,44px);line-height:1.05;font-weight:800;lett
 .pull{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));z-index:31;transform:translate(-50%,-60px);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid var(--sep);color:var(--blue);box-shadow:0 8px 20px -8px var(--sh);pointer-events:none}
 </style>
 <div class="pull" id="pull"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div>
+<div class="sync-tip" id="stip" hidden>Войди, чтобы доски были одинаковыми на всех устройствах</div>
 <div class="fab" id="fab">
   <button class="fb cl" id="cbtn" data-s="off" aria-label="Синхронизация" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/></svg><i></i></button>
   <button class="fb" id="sbtn" aria-label="Поиск"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
@@ -313,13 +316,14 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
   const{data,error}=await sb.from('task_boards').select('data,updated_at').eq('user_id',this.user.id).maybeSingle();
   if(error){this.set(navigator.onLine?'err':'offline');this.err=error.message;return}
   if(!data){this.dirty=true;return this.flush()}
-  const rv=Date.parse(data.updated_at);
+  const rv=Date.parse(data.updated_at),fk='boards-synced-'+this.user.id;let first=false;try{first=!localStorage.getItem(fk);localStorage.setItem(fk,'1')}catch(e){}
+  if(first){const before=JSON.stringify(S);apply(data.data,rv);this.set('ok');toastSnap('Загружены доски из облака',before);return}
   if((S.v||0)>rv){this.dirty=true;return this.flush()}
   if(rv>(S.v||0))apply(data.data,rv);this.set('ok')},
  listen(){if(this.ch)sb.removeChannel(this.ch);
   this.ch=sb.channel('tb-'+this.user.id).on('postgres_changes',{event:'*',schema:'public',table:'task_boards',filter:'user_id=eq.'+this.user.id},p=>{
    const r=p.new;if(!r||!r.data||r.device===DEV)return;const rv=Date.parse(r.updated_at);if(rv>(S.v||0)){apply(r.data,rv);this.set('ok')}}).subscribe()},
- async start(u){this.user=u;await this.pull();this.listen()},
+ async start(u){this.user=u;const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen()},
  stop(){this.user=null;if(this.ch)sb.removeChannel(this.ch);this.ch=null;this.set('off')}};
 function apply(d,rv){if(!d||!Array.isArray(d.boards))return;S=d;S.v=rv;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  if(document.getElementById('ov').hidden)render();else cloud.pend=true}
@@ -581,12 +585,14 @@ function acct(step='email',email='',msg='',ok=false){
   case'now':await cloud.pull();if(cloud.dirty)await cloud.flush();acct('','',cloud.state=='ok'?'Всё актуально':'',cloud.state=='ok');render();break;
   case'wipe':{const before=JSON.stringify(S);S.boards.forEach(b=>{if(b.tasks)b.tasks=[];if(b.items)b.items=[]});save();closeSheet();toastSnap('Демо-задачи убраны',before);break}
   case'out':await sb.auth.signOut();cloud.stop();acct('email')}}};
-if(sb){const cb=$('#cbtn');cb.hidden=false;cb.onclick=()=>acct();
+if(sb){const cb=$('#cbtn'),tip=$('#stip');cb.hidden=false;cb.onclick=()=>{tip.hidden=true;acct()};tip.onclick=()=>{tip.hidden=true;acct()};
+ setTimeout(()=>{if(!cloud.user)tip.hidden=false},1500);
  sb.auth.getSession().then(({data})=>{if(data.session)cloud.start(data.session.user)});
  sb.auth.onAuthStateChange((ev,ses)=>{if(ev=='SIGNED_OUT')cloud.stop();else if(ev=='TOKEN_REFRESHED'&&ses&&!cloud.user)cloud.start(ses.user)});
  addEventListener('online',()=>{cloud.dirty?cloud.flush():cloud.pull()});
  addEventListener('offline',()=>cloud.set('offline'));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&cloud.user)cloud.pull()})}
+if(CFG.url&&!window.supabase)setTimeout(()=>toast('Синхронизация недоступна: не загрузилась библиотека Supabase'),1200);
 /* floating search */
 let sOn=false;const sbar=$('#sbar'),qi=$('#q'),fab=$('#fab');
 function openSearch(){sOn=true;sbar.classList.add('on');fab.classList.add('hide');qi.focus({preventScroll:true})}
