@@ -1,8 +1,8 @@
 {
-  "name": "Доски",
-  "short_name": "Доски",
-  "description": "Задачи по доскам: текущее, бэклог, подзадачи, дедлайны, списки покупок",
-  "lang": "ru",
+  "name": "Boards",
+  "short_name": "Boards",
+  "description": "Task boards: active and backlog, subtasks, deadlines, shopping lists",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

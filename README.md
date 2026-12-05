@@ -1,13 +1,11 @@
-# Доски — PWA с синхронизацией через Supabase
+# Boards — PWA with Supabase sync
 
-## Подключение Supabase (5 минут)
-1. **Таблица.** Supabase → SQL Editor → вставь содержимое `supabase.sql` → Run.
-2. **Код в письме.** Authentication → Email Templates → Magic Link: добавь в текст письма `{{ .Token }}`,
-   например: `Твой код для входа: {{ .Token }}`. Без этого придёт только ссылка, а приложению нужен код.
-3. **Ключи.** Project Settings → API → скопируй Project URL и anon public key в `config.js`.
+Live: https://jermakov.github.io/taskboards/
 
-## Выкладка
-Залей все файлы папки в корень репозитория → Settings → Pages → Deploy from branch → main / root.
+## Supabase setup
+1. **Table:** run `supabase.sql` in Supabase → SQL Editor.
+2. **Sign-up:** Authentication → Sign In / Providers → enable “Allow new users to sign up”, and in Email turn off “Confirm email”.
+3. **Keys:** put the Project URL and anon key into `config.js`.
 
-## На iPhone
-Открой адрес в Safari → «Поделиться» → «На экран Домой». Войди через облачко внизу справа.
+## Install on iPhone
+Open the site in Safari → Share → Add to Home Screen. Sign in via the cloud button.

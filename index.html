@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Доски</title>
+<title>Boards</title>
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Доски">
+<meta name="apple-mobile-web-app-title" content="Boards">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -85,13 +85,13 @@ h1{margin:0;font-size:clamp(34px,5vw,44px);line-height:1.05;font-weight:800;lett
 .pull{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));z-index:31;transform:translate(-50%,-60px);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid var(--sep);color:var(--blue);box-shadow:0 8px 20px -8px var(--sh);pointer-events:none}
 </style>
 <div class="pull" id="pull"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div>
-<div class="sync-tip" id="stip" hidden>Войди или зарегистрируйся — доски будут на всех устройствах</div>
+<div class="sync-tip" id="stip" hidden>Sign in or sign up to keep your boards on every device</div>
 <div class="fab" id="fab">
-  <button class="fb cl" id="cbtn" data-s="off" aria-label="Синхронизация" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/></svg><i></i></button>
-  <button class="fb" id="sbtn" aria-label="Поиск"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
-  <button class="fb p" id="addBoard" aria-label="Новая доска"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="fb cl" id="cbtn" data-s="off" aria-label="Sync" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/></svg><i></i></button>
+  <button class="fb" id="sbtn" aria-label="Search"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
+  <button class="fb p" id="addBoard" aria-label="New board"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 </div>
-<form class="sbar" id="sbar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="q" type="search" placeholder="Поиск по задачам и спискам" autocomplete="off" enterkeyhint="search"><span class="n" id="qn"></span><button type="button" class="x" id="qx" aria-label="Закрыть поиск"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></form>
+<form class="sbar" id="sbar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="q" type="search" placeholder="Search tasks and lists" autocomplete="off" enterkeyhint="search"><span class="n" id="qn"></span><button type="button" class="x" id="qx" aria-label="Close search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></form>
 
 <style>
 #boards{display:flex;gap:14px;align-items:flex-start;overflow-x:auto;overflow-y:hidden;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-left)) 88px;scroll-snap-type:x proximity;scroll-padding-inline:max(18px,env(safe-area-inset-left));overscroll-behavior-x:contain;scrollbar-width:thin}
@@ -233,7 +233,7 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 #toast button{color:light-dark(#4DA3FF,#64D2FF);font-weight:600;padding:4px 8px}
 </style>
 <div id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
-<div id="toast"><span id="tmsg"></span><button id="tund">Отменить</button></div>
+<div id="toast"><span id="tmsg"></span><button id="tund">Undo</button></div>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -247,9 +247,9 @@ const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const diff=s=>Math.round((parse(s)-parse(ymd(new Date())))/864e5);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MON=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
-const MONL=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-const WD=['вс','пн','вт','ср','чт','пт','сб'],WDL=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],WDL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const plural=(n,f)=>f[(n%10==1&&n%100!=11)?0:(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?1:2];
 const sv=(p,w=20,sw=2)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const ICON={
@@ -275,29 +275,29 @@ function seed(){
  const C=a=>a.map(x=>({id:uid(),text:x.replace(/^\+/,''),done:x[0]=='+'}));
  const I=(text,cat,qty='',done=false)=>({id:uid(),text,cat,qty,done});
  return {boards:[
-  {id:uid(),title:'Работа',icon:'work',color:'blue',type:'tasks',wide:false,tasks:[
-   T('Подготовить квартальный отчёт',{due:addD(0),flag:true,checklist:C(['+Собрать данные по продажам','+Свести таблицу','Построить графики','Отправить на ревью'])}),
-   T('Обновить презентацию для партнёров',{due:addD(-1),checklist:C(['Новые кейсы','+Цены на 2027','Титульный слайд'])}),
-   T('Созвон с клиентом по внедрению',{due:addD(1),notes:'Повестка: сроки, бюджет, риски запуска'}),
-   T('Согласовать договор с подрядчиком',{due:addD(5)}),
-   T('Разобрать входящие',{bl:true}),T('Автоматизировать ежемесячную отчётность',{bl:true,checklist:C(['Описать текущий процесс','Выбрать инструмент'])}),T('Идеи для статей в блог',{bl:true,notes:'Кейсы клиентов, тренды 2027'}),
-   T('Выставить счёт за ноябрь',{done:true})]},
-  {id:uid(),title:'Дом',icon:'home',color:'orange',type:'tasks',wide:false,tasks:[
-   T('Позвонить сантехнику',{due:addD(0)}),
-   T('Покрасить балкон',{bl:true}),T('Выбрать новый диван',{bl:true}),
-   T('Ремонт ванной',{due:addD(10),checklist:C(['+Выбрать плитку','+Замерить стены','Заказать затирку','Найти мастера'])}),
-   T('Оплатить коммунальные',{due:addD(2)}),
-   T('Вынести коробки на балкон',{done:true})]},
-  {id:uid(),title:'Личное',icon:'me',color:'purple',type:'tasks',wide:false,tasks:[
-   T('Записаться к стоматологу',{due:addD(-2)}),
-   T('Подарки на Новый год',{due:addD(14),checklist:C(['Маме','Папе','Друзьям','+Коллегам'])}),
-   T('Спортзал 3 раза на неделе',{checklist:C(['+Понедельник','Среда','Пятница'])}),
-   T('Дочитать книгу',{bl:true}),T('Начать учить испанский',{bl:true})]},
-  {id:uid(),title:'Покупки',icon:'cart',color:'green',type:'list',wide:false,cats:['Продукты','Стройматериалы','Для дома'],items:[
-   I('Молоко','Продукты','2 л'),I('Хлеб','Продукты'),I('Авокадо','Продукты','×3'),I('Кофе в зёрнах','Продукты','1 кг'),I('Яйца','Продукты','10 шт'),
-   I('Затирка','Стройматериалы','5 кг'),I('Грунтовка','Стройматериалы','10 л'),I('Малярный скотч','Стройматериалы','×2'),I('Шпатель','Стройматериалы'),
-   I('Батарейки AA','Для дома'),I('Губки','Для дома'),
-   I('Сыр','Продукты','',true),I('Плиточный клей','Стройматериалы','25 кг',true)]}]};
+  {id:uid(),title:'Work',icon:'work',color:'blue',type:'tasks',wide:false,tasks:[
+   T('Prepare the quarterly report',{due:addD(0),flag:true,checklist:C(['+Collect sales data','+Build the summary table','Make the charts','Send for review'])}),
+   T('Update the partner deck',{due:addD(-1),checklist:C(['New case studies','+2027 pricing','Title slide'])}),
+   T('Client call on the rollout',{due:addD(1),notes:'Agenda: timeline, budget, launch risks'}),
+   T('Agree the contract with the contractor',{due:addD(5)}),
+   T('Clear the inbox',{bl:true}),T('Automate monthly reporting',{bl:true,checklist:C(['Describe the current process','Pick a tool'])}),T('Blog post ideas',{bl:true,notes:'Client cases, 2027 trends'}),
+   T('Send the November invoice',{done:true})]},
+  {id:uid(),title:'Home',icon:'home',color:'orange',type:'tasks',wide:false,tasks:[
+   T('Call the plumber',{due:addD(0)}),
+   T('Paint the balcony',{bl:true}),T('Choose a new sofa',{bl:true}),
+   T('Bathroom renovation',{due:addD(10),checklist:C(['+Choose tiles','+Measure the walls','Order grout','Find a contractor'])}),
+   T('Pay the utilities',{due:addD(2)}),
+   T('Move boxes to the balcony',{done:true})]},
+  {id:uid(),title:'Personal',icon:'me',color:'purple',type:'tasks',wide:false,tasks:[
+   T('Book a dentist appointment',{due:addD(-2)}),
+   T('New Year gifts',{due:addD(14),checklist:C(['Mom','Dad','Friends','+Colleagues'])}),
+   T('Gym 3 times a week',{checklist:C(['+Monday','Wednesday','Friday'])}),
+   T('Finish the book',{bl:true}),T('Start learning Spanish',{bl:true})]},
+  {id:uid(),title:'Shopping',icon:'cart',color:'green',type:'list',wide:false,cats:['Groceries','Building materials','Household'],items:[
+   I('Milk','Groceries','2 l'),I('Bread','Groceries'),I('Avocados','Groceries','×3'),I('Coffee beans','Groceries','1 kg'),I('Eggs','Groceries','10 pcs'),
+   I('Grout','Building materials','5 kg'),I('Primer','Building materials','10 l'),I('Masking tape','Building materials','×2'),I('Putty knife','Building materials'),
+   I('AA batteries','Household'),I('Sponges','Household'),
+   I('Cheese','Groceries','',true),I('Tile adhesive','Building materials','25 kg',true)]}]};
 }
 const starter=()=>{const x=seed();x.boards.forEach(b=>{if(b.tasks)b.tasks=[];if(b.items)b.items=[]});return x};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -318,7 +318,7 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
   if(error){this.set(navigator.onLine?'err':'offline');this.err=error.message;return}
   if(!data){if(!S.v){S=starter();render()}S.v=S.v||Date.now();try{localStorage.setItem('boards-synced-'+this.user.id,'1')}catch(e){}this.dirty=true;return this.flush()}
   const rv=Date.parse(data.updated_at),fk='boards-synced-'+this.user.id;let first=false;try{first=!localStorage.getItem(fk);localStorage.setItem(fk,'1')}catch(e){}
-  if(first){const before=JSON.stringify(S);apply(data.data,rv);this.set('ok');toastSnap('Загружены доски из облака',before);return}
+  if(first){const before=JSON.stringify(S);apply(data.data,rv);this.set('ok');toastSnap('Boards loaded from the cloud',before);return}
   if((S.v||0)>rv){this.dirty=true;return this.flush()}
   if(rv>(S.v||0))apply(data.data,rv);this.set('ok')},
  listen(){if(this.ch)sb.removeChannel(this.ch);
@@ -332,11 +332,11 @@ const ui={q:'',blShut:new Set(),exp:new Set(),showDone:new Set(),cat:{},fresh:nu
 const B=id=>S.boards.find(b=>b.id===id);
 
 function due(t){if(!t.due)return null;const n=diff(t.due),d=parse(t.due);let l,st;
- if(n<0){st='over';l=n==-1?'Вчера':`${d.getDate()} ${MON[d.getMonth()]}`}
- else if(n==0){st='today';l='Сегодня'}
- else if(n==1){st='soon';l='Завтра'}
- else if(n<7){st=n<=2?'soon':'later';l=`${WD[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}`}
- else{st='later';l=`${d.getDate()} ${MON[d.getMonth()]}`}
+ if(n<0){st='over';l=n==-1?'Yesterday':`${MON[d.getMonth()]} ${d.getDate()}`}
+ else if(n==0){st='today';l='Today'}
+ else if(n==1){st='soon';l='Tomorrow'}
+ else if(n<7){st=n<=2?'soon':'later';l=`${WD[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`}
+ else{st='later';l=`${MON[d.getMonth()]} ${d.getDate()}`}
  return{l,st,n}}
 const isToday=t=>!t.done&&t.due&&diff(t.due)==0, isOver=t=>!t.done&&t.due&&diff(t.due)<0;
 function matchQ(t){const q=ui.q.trim().toLowerCase();if(!q)return true;
@@ -348,34 +348,34 @@ function card(t){
  const d=due(t),cl=t.checklist,dn=cl.filter(c=>c.done).length,open=ui.exp.has(t.id);
  const st=t.done?'':d&&(d.st=='today'||d.st=='over')?'st-'+d.st:'';
  return `<div class="card ${st} ${t.done?'isdone':''} ${ui.fresh==t.id?'new':''}" data-task="${t.id}">
-  <button class="chk ${t.done?'on':''}" data-act="toggle" aria-label="Выполнено">${CHK}</button>
+  <button class="chk ${t.done?'on':''}" data-act="toggle" aria-label="Done">${CHK}</button>
   <div class="cb"><div class="ct">${esc(t.title)}</div>
   ${(d||cl.length||t.notes)?`<div class="meta">${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}</div>`:''}
   ${open&&cl.length?`<ul class="subs">${cl.map(c=>`<li class="${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-act="stog" data-s="${c.id}">${CHK}</button><span>${esc(c.text)}</span></li>`).join('')}</ul>`:''}
-  </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="В работу" title="В работу">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
-function head(b,sub){return `<div class="bh"><span class="bi">${sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2>${esc(b.title)}</h2><p>${sub}</p></div><button class="ib" data-act="bmenu" aria-label="Настройки доски">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
+  </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="Make active" title="Make active">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
+function head(b,sub){return `<div class="bh"><span class="bi">${sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2>${esc(b.title)}</h2><p>${sub}</p></div><button class="ib" data-act="bmenu" aria-label="Board settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
 function tasksBoard(b){
  const done=b.tasks.filter(t=>t.done&&matchQ(t)),open=ui.showDone.has(b.id);
  const now=b.tasks.filter(t=>!t.done&&!t.bl&&matchQ(t)),bl=b.tasks.filter(t=>!t.done&&t.bl&&matchQ(t));
  const act=b.tasks.filter(t=>!t.done&&!t.bl),blN=b.tasks.filter(t=>!t.done&&t.bl).length,td=act.filter(isToday).length,ov=act.filter(isOver).length;
- const sub=`${act.length} в работе${td?` · ${td} сегодня`:''}${ov?` · ${ov} просроч.`:''}`;
+ const sub=`${act.length} active${td?` · ${td} today`:''}${ov?` · ${ov} overdue`:''}`;
  const blOpen=!ui.blShut.has(b.id)||!!ui.q;
  const add=(sec,ph)=>`<form class="add s-${sec}" data-add="${b.id}" data-sec="${sec}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="${ph}" autocomplete="off" enterkeyhint="done"></form>`;
  return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,sub)}<div class="bbody">
- <div class="list" data-list="${b.id}" data-sec="now">${now.length?now.map(card).join(''):`<div class="empty">${ui.q?'Ничего не найдено':'Нет текущих задач — подтяни из бэклога'}</div>`}</div>
- ${add('now','Новая задача')}
- ${done.length?`<button class="donebtn ${open?'open':''}" data-act="showdone">${sv('<path d="m9 6 6 6-6 6"/>',14,2.6)}Выполнено · ${done.length}</button>${open?`<div class="dlist">${done.map(card).join('')}</div>`:''}`:''}
- </div><div class="bl ${blOpen?'open':''}"><button class="blh" data-act="bltog">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>Бэклог</span><b>${blN}</b></button>
- ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.length?bl.map(card).join(''):`<div class="empty">${ui.q?'Ничего не найдено':'Пусто. Сюда — всё «когда-нибудь»'}</div>`}</div>${add('bl','В бэклог')}</div>`:''}</div></section>`}
+ <div class="list" data-list="${b.id}" data-sec="now">${now.length?now.map(card).join(''):`<div class="empty">${ui.q?'Nothing found':'No active tasks — pull some from the backlog'}</div>`}</div>
+ ${add('now','New task')}
+ ${done.length?`<button class="donebtn ${open?'open':''}" data-act="showdone">${sv('<path d="m9 6 6 6-6 6"/>',14,2.6)}Done · ${done.length}</button>${open?`<div class="dlist">${done.map(card).join('')}</div>`:''}`:''}
+ </div><div class="bl ${blOpen?'open':''}"><button class="blh" data-act="bltog">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>Backlog</span><b>${blN}</b></button>
+ ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.length?bl.map(card).join(''):`<div class="empty">${ui.q?'Nothing found':'Empty. Everything “someday” goes here'}</div>`}</div>${add('bl','Add to backlog')}</div>`:''}</div></section>`}
 function listBoard(b){
  const cur=ui.cat[b.id]||b.cats[0],left=b.items.filter(i=>!i.done),got=b.items.filter(i=>i.done);
- const row=i=>`<div class="item ${i.done?'d':''}" data-item="${i.id}"><button class="chk sm ${i.done?'on':''}" data-act="itog">${CHK}</button><span class="it">${esc(i.text)}</span>${i.qty?`<span class="qty">${esc(i.qty)}</span>`:''}<button class="x" data-act="idel" aria-label="Удалить">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`;
+ const row=i=>`<div class="item ${i.done?'d':''}" data-item="${i.id}"><button class="chk sm ${i.done?'on':''}" data-act="itog">${CHK}</button><span class="it">${esc(i.text)}</span>${i.qty?`<span class="qty">${esc(i.qty)}</span>`:''}<button class="x" data-act="idel" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`;
  const groups=b.cats.map(c=>[c,left.filter(i=>i.cat==c)]).filter(g=>g[1].length);
- return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,`${got.length} из ${b.items.length} в корзине`)}
+ return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,`${got.length} of ${b.items.length} in cart`)}
  <div class="cats">${b.cats.map(c=>`<button class="chip ${c==cur?'on':''}" data-act="cat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><div class="bbody">
- ${groups.length?groups.map(([c,its])=>`<div class="grp-t"><span>${esc(c)}</span><span>${its.length}</span></div><div class="items">${its.map(row).join('')}</div>`).join(''):`<div class="empty">Список пуст 🎉</div>`.replace(' 🎉','')}
- ${got.length?`<div class="grp-t"><span>В корзине · ${got.length}</span><button data-act="iclear">Очистить</button></div><div class="items">${got.map(row).join('')}</div>`:''}</div>
- <form class="add" data-iadd="${b.id}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="В «${esc(cur)}»: напр. Цемент 25 кг" autocomplete="off" enterkeyhint="done"></form></section>`}
+ ${groups.length?groups.map(([c,its])=>`<div class="grp-t"><span>${esc(c)}</span><span>${its.length}</span></div><div class="items">${its.map(row).join('')}</div>`).join(''):`<div class="empty">List is empty 🎉</div>`.replace(' 🎉','')}
+ ${got.length?`<div class="grp-t"><span>In cart · ${got.length}</span><button data-act="iclear">Clear</button></div><div class="items">${got.map(row).join('')}</div>`:''}</div>
+ <form class="add" data-iadd="${b.id}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="Add to “${esc(cur)}”, e.g. Cement 25 kg" autocomplete="off" enterkeyhint="done"></form></section>`}
 
 function render(){
  const el=$('#boards'),sl=el.scrollLeft,sc={};
@@ -384,7 +384,7 @@ function render(){
  el.innerHTML=S.boards.map(b=>{
   if(b.type=='list')return(!q||b.items.some(i=>i.text.toLowerCase().includes(q)))?listBoard(b):'';
   const vis=b.tasks.filter(t=>!t.done&&matchQ(t));
-  return(!q||vis.length)?tasksBoard(b):''}).join('')+(q?'':`<button class="newb" data-act="newb">${sv('<path d="M12 6v12M6 12h12"/>',16,2.6)}Добавить доску</button>`);
+  return(!q||vis.length)?tasksBoard(b):''}).join('')+(q?'':`<button class="newb" data-act="newb">${sv('<path d="M12 6v12M6 12h12"/>',16,2.6)}Add board</button>`);
  el.scrollLeft=sl;el.querySelectorAll('.board').forEach(x=>{const bb=x.querySelector('.bbody');if(bb&&sc[x.dataset.id])bb.scrollTop=sc[x.dataset.id]});
  ui.fresh=null;
  if(ui.focus){const[fb,fs]=ui.focus.split('|');const i=el.querySelector(fs?`[data-add="${fb}"][data-sec="${fs}"] input`:`[data-iadd="${fb}"] input`);ui.focus=null;i&&i.focus({preventScroll:true})}
@@ -403,27 +403,27 @@ boardsEl.addEventListener('click',e=>{
  const a=e.target.closest('[data-act]'),cEl=e.target.closest('.card'),bEl=e.target.closest('.board');if(a&&a.dataset.act=='newb')return boardSheet(null);if(!bEl)return;
  const b=B(bEl.dataset.id),t=cEl&&b.tasks?.find(x=>x.id==cEl.dataset.task),iEl=e.target.closest('.item'),it=iEl&&b.items?.find(x=>x.id==iEl.dataset.item);
  if(a){switch(a.dataset.act){
-  case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;save();render();toast('Задача выполнена')},450)}else{t.done=false;ui.fresh=t.id;save();render()}break;
+  case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;save();render();toast('Task completed')},450)}else{t.done=false;ui.fresh=t.id;save();render()}break;
   case'expand':ui.exp.has(t.id)?ui.exp.delete(t.id):ui.exp.add(t.id);render();break;
-  case'stog':{const s=t.checklist.find(x=>x.id==a.dataset.s);s.done=!s.done;save();render();if(t.checklist.every(x=>x.done))toast('Все подзадачи готовы — закрой задачу ✓'.replace(' ✓',''));break}
-  case'promote':t.bl=false;ui.fresh=t.id;save();render();toast('Взято в работу');break;
+  case'stog':{const s=t.checklist.find(x=>x.id==a.dataset.s);s.done=!s.done;save();render();if(t.checklist.every(x=>x.done))toast('All subtasks done — close the task'.replace(' ✓',''));break}
+  case'promote':t.bl=false;ui.fresh=t.id;save();render();toast('Moved to active');break;
   case'bltog':ui.blShut.has(b.id)?ui.blShut.delete(b.id):ui.blShut.add(b.id);render();break;
   case'showdone':ui.showDone.has(b.id)?ui.showDone.delete(b.id):ui.showDone.add(b.id);render();break;
   case'bmenu':boardSheet(b.id);break;
   case'cat':ui.cat[b.id]=a.dataset.c;render();break;
   case'itog':it.done=!it.done;a.classList.toggle('on');setTimeout(()=>{save();render()},it.done?250:0);break;
-  case'idel':{const before=JSON.stringify(S);b.items=b.items.filter(x=>x!==it);save();render();toastSnap('Удалено',before);break}
-  case'iclear':{const before=JSON.stringify(S);b.items=b.items.filter(x=>!x.done);save();render();toastSnap('Корзина очищена',before);break}
+  case'idel':{const before=JSON.stringify(S);b.items=b.items.filter(x=>x!==it);save();render();toastSnap('Deleted',before);break}
+  case'iclear':{const before=JSON.stringify(S);b.items=b.items.filter(x=>!x.done);save();render();toastSnap('Cart cleared',before);break}
  }return}
  if(t)taskSheet(b.id,t.id);
 });
 boardsEl.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,inp=f.t;let v=inp.value.trim();if(!v)return;
  if(f.dataset.add){const b=B(f.dataset.add);let d=null;
-  const m=v.match(/\s+(сегодня|завтра|послезавтра)$/i);if(m){d=addD({сегодня:0,завтра:1,послезавтра:2}[m[1].toLowerCase()]);v=v.slice(0,m.index)}
+  const m=v.match(/\s+(today|tomorrow|сегодня|завтра|послезавтра)$/i);if(m){d=addD({today:0,tomorrow:1,сегодня:0,завтра:1,послезавтра:2}[m[1].toLowerCase()]);v=v.slice(0,m.index)}
   const t={id:uid(),title:v,done:false,bl:f.dataset.sec=='bl',due:d,flag:false,notes:'',checklist:[]};b.tasks.unshift(t);ui.fresh=t.id;ui.focus=b.id+'|'+f.dataset.sec}
  else{const b=B(f.dataset.iadd),cur=ui.cat[b.id]||b.cats[0];let q='';
-  const m=v.match(/\s+((?:[x×х]\s?\d+)|(?:\d+(?:[.,]\d+)?\s*(?:кг|г|л|мл|шт|м²|м2|м|уп|меш|рул)\.?))$/i);
+  const m=v.match(/\s+((?:[x×х]\s?\d+)|(?:\d+(?:[.,]\d+)?\s*(?:kg|g|lb|oz|l|ml|pcs|pc|pack|bag|roll|m²|m2|m|кг|г|л|мл|шт|м²|м2|м|уп|меш|рул)\.?))$/i);
   if(m){q=m[1].replace(/^[xх]\s?/i,'×');v=v.slice(0,m.index)}
   b.items.unshift({id:uid(),text:v,cat:cur,qty:q,done:false});ui.focus=b.id}
  save();render();
@@ -470,7 +470,7 @@ function end(cancel){
    if(nx)tb.tasks.splice(tb.tasks.findIndex(x=>x.id==nx.dataset.task),0,t);
    else if(pv)tb.tasks.splice(tb.tasks.findIndex(x=>x.id==pv.dataset.task)+1,0,t);else tb.tasks.unshift(t);
    const wasBl=!!t.bl;t.bl=list.dataset.sec=='bl';
-   if(sb!==tb)toast(`Перенесено в «${tb.title}»${t.bl?' · бэклог':''}`);else if(wasBl!==t.bl)toast(t.bl?'Отложено в бэклог':'Взято в работу');save()}
+   if(sb!==tb)toast(`Moved to “${tb.title}”${t.bl?' · backlog':''}`);else if(wasBl!==t.bl)toast(t.bl?'Moved to backlog':'Moved to active');save()}
   dg.g.remove();document.body.classList.remove('drag');dg=null;render();return}
  dg=null}
 addEventListener('pointerup',()=>end(false));addEventListener('pointercancel',()=>end(true));
@@ -485,25 +485,25 @@ const grow=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
 
 function taskSheet(bid,tid){
  let b=B(bid);const t=b.tasks.find(x=>x.id==tid);
- const qd=[['Сегодня',0],['Завтра',1],['Через неделю',7]];
- openSheet(`<div class="sh-h" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)"><span></span><button class="lnk b" data-x="close">Готово</button></div>
+ const qd=[['Today',0],['Tomorrow',1],['In a week',7]];
+ openSheet(`<div class="sh-h" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)"><span></span><button class="lnk b" data-x="close">Done</button></div>
  <div class="sh-b" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">
   <div class="tt-row"><button class="chk ${t.done?'on':''}" data-x="done">${CHK}</button><textarea class="tt" id="tt" rows="1">${esc(t.title)}</textarea></div>
   <div class="g">
-   <label class="row"><span class="ico" id="bic" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${sv(ICON[b.icon],17,2.3)}</span><span class="l">Доска</span><select id="sb">${S.boards.filter(x=>x.type=='tasks').map(x=>`<option value="${x.id}" ${x.id==b.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>
-   <div class="row"><span class="ico" style="--c:var(--indigo)">${sv('<path d="M4 6h16M4 12h10M4 18h6"/>',17,2.4)}</span><span class="l">Статус</span><div class="segc" id="sst" style="margin:0;flex:0 0 190px">${[['0','Сейчас'],['1','Бэклог']].map(([k,l])=>`<button data-x="sec" data-k="${k}" class="${(+!!t.bl)==k?'on':''}">${l}</button>`).join('')}</div></div>
-   <label class="row"><span class="ico" style="--c:var(--red)">${sv(I_CAL,17,2.3)}</span><span class="l">Срок</span><input type="date" id="sd" value="${t.due||''}"></label>
-   <div class="quick" id="qd">${qd.map(([l,n])=>`<button data-x="qd" data-n="${n}" class="${t.due==addD(n)?'on':''}">${l}</button>`).join('')}<button data-x="qd" data-n="" class="${t.due?'':'on'}">Без срока</button></div>
-   <label class="row"><span class="ico" style="--c:var(--orange);--on:var(--orange-on)">${sv(I_FLAG,17,2.3)}</span><span class="l">Флажок</span><input type="checkbox" class="sw" id="sf" ${t.flag?'checked':''}></label>
+   <label class="row"><span class="ico" id="bic" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${sv(ICON[b.icon],17,2.3)}</span><span class="l">Board</span><select id="sb">${S.boards.filter(x=>x.type=='tasks').map(x=>`<option value="${x.id}" ${x.id==b.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>
+   <div class="row"><span class="ico" style="--c:var(--indigo)">${sv('<path d="M4 6h16M4 12h10M4 18h6"/>',17,2.4)}</span><span class="l">Status</span><div class="segc" id="sst" style="margin:0;flex:0 0 190px">${[['0','Active'],['1','Backlog']].map(([k,l])=>`<button data-x="sec" data-k="${k}" class="${(+!!t.bl)==k?'on':''}">${l}</button>`).join('')}</div></div>
+   <label class="row"><span class="ico" style="--c:var(--red)">${sv(I_CAL,17,2.3)}</span><span class="l">Due</span><input type="date" id="sd" value="${t.due||''}"></label>
+   <div class="quick" id="qd">${qd.map(([l,n])=>`<button data-x="qd" data-n="${n}" class="${t.due==addD(n)?'on':''}">${l}</button>`).join('')}<button data-x="qd" data-n="" class="${t.due?'':'on'}">No date</button></div>
+   <label class="row"><span class="ico" style="--c:var(--orange);--on:var(--orange-on)">${sv(I_FLAG,17,2.3)}</span><span class="l">Flag</span><input type="checkbox" class="sw" id="sf" ${t.flag?'checked':''}></label>
   </div>
-  <h4><span>Подзадачи</span><span id="sp"></span></h4><div class="bar"><i id="bar"></i></div>
+  <h4><span>Subtasks</span><span id="sp"></span></h4><div class="bar"><i id="bar"></i></div>
   <div class="g" id="subs"></div>
-  <h4>Заметки</h4><div class="g"><textarea class="notes" id="sn" placeholder="Добавить заметку">${esc(t.notes)}</textarea></div>
-  <button class="danger" data-x="del">Удалить задачу</button></div>`);
+  <h4>Notes</h4><div class="g"><textarea class="notes" id="sn" placeholder="Add a note">${esc(t.notes)}</textarea></div>
+  <button class="danger" data-x="del">Delete task</button></div>`);
  const subs=(focus)=>{const cl=t.checklist,dn=cl.filter(c=>c.done).length;
-  $('#sp').textContent=cl.length?`${dn} из ${cl.length}`:'';$('#bar').style.width=cl.length?dn/cl.length*100+'%':'0';
-  $('#subs').innerHTML=cl.map(c=>`<div class="row sub ${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-x="stog" data-s="${c.id}">${CHK}</button><input class="si" data-s="${c.id}" value="${esc(c.text)}"><button class="x" data-x="sdel" data-s="${c.id}" aria-label="Удалить">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`).join('')+
-  `<form class="row sadd" id="sadd"><span class="plus" style="background:var(--blue)">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input placeholder="Добавить подзадачу" enterkeyhint="done" autocomplete="off"></form>`;
+  $('#sp').textContent=cl.length?`${dn} of ${cl.length}`:'';$('#bar').style.width=cl.length?dn/cl.length*100+'%':'0';
+  $('#subs').innerHTML=cl.map(c=>`<div class="row sub ${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-x="stog" data-s="${c.id}">${CHK}</button><input class="si" data-s="${c.id}" value="${esc(c.text)}"><button class="x" data-x="sdel" data-s="${c.id}" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`).join('')+
+  `<form class="row sadd" id="sadd"><span class="plus" style="background:var(--blue)">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input placeholder="Add subtask" enterkeyhint="done" autocomplete="off"></form>`;
   if(focus)$('#sadd input').focus()};
  subs();const tta=$('#tt');grow(tta);
  sh.oninput=e=>{const el=e.target;
@@ -523,79 +523,79 @@ function taskSheet(bid,tid){
   case'sec':t.bl=a.dataset.k=='1';sh.querySelectorAll('#sst button').forEach(x=>x.classList.toggle('on',x===a));save();break;
   case'stog':{const s=t.checklist.find(c=>c.id==a.dataset.s);s.done=!s.done;save();subs();break}
   case'sdel':t.checklist=t.checklist.filter(c=>c.id!=a.dataset.s);save();subs();break;
-  case'del':{const before=JSON.stringify(S);b.tasks=b.tasks.filter(x=>x!==t);closeSheet();toastSnap('Задача удалена',before);break}}};
+  case'del':{const before=JSON.stringify(S);b.tasks=b.tasks.filter(x=>x!==t);closeSheet();toastSnap('Task deleted',before);break}}};
 }
 
 function boardSheet(bid){
- const isNew=!bid;const b=isNew?{id:uid(),title:'',icon:'star',color:'teal',type:'tasks',wide:false,tasks:[],cats:['Продукты','Стройматериалы','Для дома'],items:[]}:B(bid);
+ const isNew=!bid;const b=isNew?{id:uid(),title:'',icon:'star',color:'teal',type:'tasks',wide:false,tasks:[],cats:['Groceries','Building materials','Household'],items:[]}:B(bid);
  const draw=()=>{const ic=b.type=='list'&&isNew&&b.icon=='star'?'cart':b.icon;
- openSheet.call(null,'');sh.innerHTML=`<div class="sh-h"><button class="lnk" data-x="cancel">Отмена</button><b>${isNew?'Новая доска':'Доска'}</b><button class="lnk b" data-x="ok">${isNew?'Создать':'Готово'}</button></div>
+ openSheet.call(null,'');sh.innerHTML=`<div class="sh-h"><button class="lnk" data-x="cancel">Cancel</button><b>${isNew?'New board':'Board'}</b><button class="lnk b" data-x="ok">${isNew?'Create':'Done'}</button></div>
  <div class="sh-b" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">
   <div class="prev"><span class="bi" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${sv(ICON[ic],32,2)}</span></div>
-  <div class="g"><input class="inp" id="bn" placeholder="Название доски" value="${esc(b.title)}" autocomplete="off"></div>
-  ${isNew?`<div class="g"><div class="segc">${[['tasks','Задачи'],['list','Список покупок']].map(([k,l])=>`<button data-x="type" data-k="${k}" class="${b.type==k?'on':''}">${l}</button>`).join('')}</div></div>`:''}
+  <div class="g"><input class="inp" id="bn" placeholder="Board name" value="${esc(b.title)}" autocomplete="off"></div>
+  ${isNew?`<div class="g"><div class="segc">${[['tasks','Tasks'],['list','Shopping list']].map(([k,l])=>`<button data-x="type" data-k="${k}" class="${b.type==k?'on':''}">${l}</button>`).join('')}</div></div>`:''}
   <div class="g"><div class="colors">${COLORS.map(c=>`<button data-x="col" data-k="${c}" class="${b.color==c?'on':''}" style="--k:var(--${c})" aria-label="${c}"></button>`).join('')}</div></div>
   <div class="g"><div class="icons">${Object.keys(ICON).map(k=>`<button data-x="ic" data-k="${k}" class="${b.icon==k?'on':''}">${sv(ICON[k],20,2.1)}</button>`).join('')}</div></div>
-  <div class="g"><label class="row"><span class="l">Широкая колонка</span><input type="checkbox" class="sw" id="bw" ${b.wide?'checked':''}></label></div>
-  ${b.type=='list'?`<h4>Категории через запятую</h4><div class="g"><input class="inp" id="bc" value="${esc(b.cats.join(', '))}"></div>`:''}
-  ${isNew?'':`<div class="g"><div class="mv"><button data-x="up">↑ Выше</button><button data-x="down">↓ Ниже</button></div></div><button class="danger" data-x="bdel">Удалить доску</button>`}</div>`};
+  <div class="g"><label class="row"><span class="l">Wide column</span><input type="checkbox" class="sw" id="bw" ${b.wide?'checked':''}></label></div>
+  ${b.type=='list'?`<h4>Categories, comma-separated</h4><div class="g"><input class="inp" id="bc" value="${esc(b.cats.join(', '))}"></div>`:''}
+  ${isNew?'':`<div class="g"><div class="mv"><button data-x="up">↑ Move up</button><button data-x="down">↓ Move down</button></div></div><button class="danger" data-x="bdel">Delete board</button>`}</div>`};
  ov.hidden=false;draw();requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add('show')));
- const keep=()=>{const n=$('#bn');if(n)b.title=n.value;const c=$('#bc');if(c)b.cats=c.value.split(',').map(s=>s.trim()).filter(Boolean);if(b.type=='list'&&!(b.cats&&b.cats.length))b.cats=['Разное'];const w=$('#bw');if(w)b.wide=w.checked};
+ const keep=()=>{const n=$('#bn');if(n)b.title=n.value;const c=$('#bc');if(c)b.cats=c.value.split(',').map(s=>s.trim()).filter(Boolean);if(b.type=='list'&&!(b.cats&&b.cats.length))b.cats=['Misc'];const w=$('#bw');if(w)b.wide=w.checked};
  sh.oninput=sh.onchange=()=>keep();sh.onsubmit=e=>e.preventDefault();
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;keep();const i=S.boards.indexOf(b);switch(a.dataset.x){
   case'cancel':closeSheet();break;
-  case'ok':if(!b.title.trim())b.title=b.type=='list'?'Новый список':'Новая доска';if(isNew){if(b.type=='list'&&b.icon=='star')b.icon='cart';S.boards.push(b)}closeSheet();if(isNew)setTimeout(()=>boardsEl.scrollTo({left:boardsEl.scrollWidth,behavior:'smooth'}),420);break;
+  case'ok':if(!b.title.trim())b.title=b.type=='list'?'New list':'New board';if(isNew){if(b.type=='list'&&b.icon=='star')b.icon='cart';S.boards.push(b)}closeSheet();if(isNew)setTimeout(()=>boardsEl.scrollTo({left:boardsEl.scrollWidth,behavior:'smooth'}),420);break;
   case'type':b.type=a.dataset.k;draw();break;
   case'col':b.color=a.dataset.k;draw();break;
   case'ic':b.icon=a.dataset.k;draw();break;
   case'up':if(i>0){S.boards.splice(i,1);S.boards.splice(i-1,0,b);save();render()}break;
   case'down':if(i<S.boards.length-1){S.boards.splice(i,1);S.boards.splice(i+1,0,b);save();render()}break;
-  case'reset':{const before=JSON.stringify(S);S=seed();closeSheet();toastSnap('Демо сброшено',before);break}
-  case'bdel':{const before=JSON.stringify(S);S.boards.splice(i,1);closeSheet();toastSnap('Доска удалена',before);break}}};
+  case'reset':{const before=JSON.stringify(S);S=seed();closeSheet();toastSnap('Demo reset',before);break}
+  case'bdel':{const before=JSON.stringify(S);S.boards.splice(i,1);closeSheet();toastSnap('Board deleted',before);break}}};
  if(isNew)setTimeout(()=>$('#bn')?.focus(),350);
 }
 
 /* header */
 /* account sheet */
 const fmtT=d=>d?`${pad(d.getHours())}:${pad(d.getMinutes())}`:'—';
-const ST={ok:'Синхронизировано',sync:'Синхронизация…',offline:'Нет сети — изменения сохранятся и уйдут позже',err:'Ошибка синхронизации',off:'Не подключено'};
-const RU=m=>{m=String(m||'');const t=[[/invalid login/i,'Неверный email или пароль'],[/already registered|already exists/i,'Этот email уже зарегистрирован — войди'],
- [/signups? not allowed|signup.*disabled/i,'Регистрация закрыта в настройках Supabase'],[/at least 6|password should/i,'Пароль — минимум 6 символов'],
- [/email not confirmed/i,'Email не подтверждён: в Supabase включено подтверждение почты'],[/rate limit|too many/i,'Слишком много попыток, подожди минуту'],
- [/invalid.*email|unable to validate email/i,'Проверь email'],[/fetch|network/i,'Нет связи с сервером']];for(const[r,x]of t)if(r.test(m))return x;return m};
+const ST={ok:'Synced',sync:'Syncing…',offline:'Offline — changes are saved and will sync later',err:'Sync error',off:'Not connected'};
+const RU=m=>{m=String(m||'');const t=[[/invalid login/i,'Wrong email or password'],[/already registered|already exists/i,'This email is already registered — sign in'],
+ [/signups? not allowed|signup.*disabled/i,'Sign-ups are disabled in Supabase settings'],[/at least 6|password should/i,'Password must be at least 6 characters'],
+ [/email not confirmed/i,'Email not confirmed: email confirmation is on in Supabase'],[/rate limit|too many/i,'Too many attempts, wait a minute'],
+ [/invalid.*email|unable to validate email/i,'Check the email'],[/fetch|network/i,'Can’t reach the server']];for(const[r,x]of t)if(r.test(m))return x;return m};
 function acct(mode='in',msg='',ok=false){
  const u=cloud.user;let body;
  if(u){const nm=u.user_metadata&&u.user_metadata.name;
   body=`<div class="g"><div class="row"><span class="ico" style="--c:var(--green)">${sv('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/>',17,2.3)}</span><span class="l">${nm?`<b>${esc(nm)}</b><br>`:''}<span style="color:var(--ink2);font-size:14px">${esc(u.email||'')}</span></span></div></div>
   <p class="hint">${ST[cloud.state]||''}${cloud.state=='ok'?' · '+fmtT(cloud.last):''}${cloud.state=='err'&&cloud.err?'<br>'+esc(RU(cloud.err)):''}</p>
-  <button class="btn s" data-x="now">Синхронизировать сейчас</button>
-  <button class="btn s" data-x="wipe">Убрать демо-задачи</button>
-  <button class="danger" data-x="out">Выйти</button>`}
+  <button class="btn s" data-x="now">Sync now</button>
+  <button class="btn s" data-x="wipe">Clear demo tasks</button>
+  <button class="danger" data-x="out">Sign out</button>`}
  else{const reg=mode=='up';
-  body=`<div class="segc" style="margin:4px 0 14px">${[['in','Вход'],['up','Регистрация']].map(([k,l])=>`<button type="button" data-x="mode" data-k="${k}" class="${mode==k?'on':''}">${l}</button>`).join('')}</div>
-  <p class="hint">${reg?'Создай аккаунт — твои доски будут на всех устройствах. Видишь их только ты.':'Войди, чтобы доски были одинаковыми на телефоне и компьютере.'}</p>
+  body=`<div class="segc" style="margin:4px 0 14px">${[['in','Sign in'],['up','Sign up']].map(([k,l])=>`<button type="button" data-x="mode" data-k="${k}" class="${mode==k?'on':''}">${l}</button>`).join('')}</div>
+  <p class="hint">${reg?'Create an account to get your boards on every device. Only you can see them.':'Sign in to keep your boards the same on your phone and computer.'}</p>
   <form id="af"><div class="g">
-   ${reg?`<label class="row"><span class="l" style="flex:0 0 76px">Имя</span><input class="inp" id="an" style="padding:0" autocomplete="name" placeholder="Как тебя зовут" required></label>`:''}
+   ${reg?`<label class="row"><span class="l" style="flex:0 0 76px">Name</span><input class="inp" id="an" style="padding:0" autocomplete="name" placeholder="Your name" required></label>`:''}
    <label class="row"><span class="l" style="flex:0 0 76px">Email</span><input class="inp" id="ae" style="padding:0" type="email" inputmode="email" autocomplete="${reg?'email':'username'}" placeholder="you@example.com" required></label>
-   <label class="row"><span class="l" style="flex:0 0 76px">Пароль</span><input class="inp" id="ap" style="padding:0" type="password" autocomplete="${reg?'new-password':'current-password'}" minlength="6" placeholder="${reg?'минимум 6 символов':'••••••'}" required></label>
-  </div><button class="btn" id="ab">${reg?'Создать аккаунт':'Войти'}</button></form>`}
- openSheet(`<div class="sh-h"><span></span><b>${u?'Аккаунт':'Синхронизация'}</b><button class="lnk b" data-x="close">Готово</button></div><div class="sh-b">${body}${msg?`<p class="msg ${ok?'ok':''}">${esc(msg)}</p>`:''}</div>`);
+   <label class="row"><span class="l" style="flex:0 0 76px">Password</span><input class="inp" id="ap" style="padding:0" type="password" autocomplete="${reg?'new-password':'current-password'}" minlength="6" placeholder="${reg?'at least 6 characters':'••••••'}" required></label>
+  </div><button class="btn" id="ab">${reg?'Create account':'Sign in'}</button></form>`}
+ openSheet(`<div class="sh-h"><span></span><b>${u?'Account':'Sync'}</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b">${body}${msg?`<p class="msg ${ok?'ok':''}">${esc(msg)}</p>`:''}</div>`);
  sh.oninput=sh.onchange=null;
- sh.onsubmit=async e=>{e.preventDefault();const b=$('#ab');b.disabled=true;b.textContent='Подожди…';
+ sh.onsubmit=async e=>{e.preventDefault();const b=$('#ab');b.disabled=true;b.textContent='Wait…';
   const em=$('#ae').value.trim(),pw=$('#ap').value;
   if(mode=='up'){const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{data:{name:$('#an').value.trim()}}});
    if(error)return acct('up',RU(error.message));
-   if(!data.session)return acct('in','Аккаунт создан, но в Supabase включено подтверждение почты — его нужно выключить, иначе войти не получится');
-   await cloud.start(data.user);acct('','Аккаунт создан, доски синхронизируются',true)}
+   if(!data.session)return acct('in','Account created, but email confirmation is on in Supabase — turn it off, otherwise you can’t sign in');
+   await cloud.start(data.user);acct('','Account created, boards are syncing',true)}
   else{const{data,error}=await sb.auth.signInWithPassword({email:em,password:pw});
    if(error)return acct('in',RU(error.message));
-   await cloud.start(data.user);acct('','Готово, доски синхронизируются',true)}};
+   await cloud.start(data.user);acct('','Done, boards are syncing',true)}};
  sh.onclick=async e=>{const a=e.target.closest('[data-x]');if(!a)return;switch(a.dataset.x){
   case'close':closeSheet();break;
   case'mode':acct(a.dataset.k);break;
-  case'now':await cloud.pull();if(cloud.dirty)await cloud.flush();acct('',cloud.state=='ok'?'Всё актуально':'',cloud.state=='ok');render();break;
-  case'wipe':{const before=JSON.stringify(S);S.boards.forEach(b=>{if(b.tasks)b.tasks=[];if(b.items)b.items=[]});save();closeSheet();toastSnap('Демо-задачи убраны',before);break}
-  case'out':await sb.auth.signOut();cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();acct('in','Ты вышел. Доски остались в облаке')}}};
+  case'now':await cloud.pull();if(cloud.dirty)await cloud.flush();acct('',cloud.state=='ok'?'Up to date':'',cloud.state=='ok');render();break;
+  case'wipe':{const before=JSON.stringify(S);S.boards.forEach(b=>{if(b.tasks)b.tasks=[];if(b.items)b.items=[]});save();closeSheet();toastSnap('Demo tasks cleared',before);break}
+  case'out':await sb.auth.signOut();cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();acct('in','Signed out. Your boards stay in the cloud')}}};
 if(sb){const cb=$('#cbtn'),tip=$('#stip');cb.hidden=false;cb.onclick=()=>{tip.hidden=true;acct()};tip.onclick=()=>{tip.hidden=true;acct()};
  setTimeout(()=>{if(!cloud.user)tip.hidden=false},1500);
  sb.auth.getSession().then(({data})=>{if(data.session)cloud.start(data.session.user)});
@@ -603,14 +603,14 @@ if(sb){const cb=$('#cbtn'),tip=$('#stip');cb.hidden=false;cb.onclick=()=>{tip.hi
  addEventListener('online',()=>{cloud.dirty?cloud.flush():cloud.pull()});
  addEventListener('offline',()=>cloud.set('offline'));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&cloud.user)cloud.pull()})}
-if(CFG.url&&!window.supabase)setTimeout(()=>toast('Синхронизация недоступна: не загрузилась библиотека Supabase'),1200);
+if(CFG.url&&!window.supabase)setTimeout(()=>toast('Sync unavailable: the Supabase library failed to load'),1200);
 /* floating search */
 let sOn=false;const sbar=$('#sbar'),qi=$('#q'),fab=$('#fab');
 function openSearch(){sOn=true;sbar.classList.add('on');fab.classList.add('hide');qi.focus({preventScroll:true})}
 function closeSearch(){sOn=false;sbar.classList.remove('on');fab.classList.remove('hide');qi.value='';ui.q='';$('#qn').textContent='';qi.blur();render()}
 $('#sbtn').onclick=openSearch;$('#qx').onclick=closeSearch;sbar.onsubmit=e=>{e.preventDefault();qi.blur()};
 qi.addEventListener('input',()=>{ui.q=qi.value;render();const q=ui.q.trim();
- $('#qn').textContent=q?(()=>{const n=boardsEl.querySelectorAll('.list .card').length+[...boardsEl.querySelectorAll('.item')].filter(i=>i.textContent.toLowerCase().includes(q.toLowerCase())).length;return n?`${n} найдено`:'нет совпадений'})():''});
+ $('#qn').textContent=q?(()=>{const n=boardsEl.querySelectorAll('.list .card').length+[...boardsEl.querySelectorAll('.item')].filter(i=>i.textContent.toLowerCase().includes(q.toLowerCase())).length;return n?`${n} found`:'no matches'})():''});
 addEventListener('keydown',e=>{if(!ov.hidden||sOn||e.target.closest('input,textarea,select'))return;if(e.key=='/'||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()=='f')){e.preventDefault();openSearch()}});
 /* pull down to search */
 const pull=$('#pull');let py=null,pb=null,fired=false;
