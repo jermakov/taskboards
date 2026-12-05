@@ -1,4 +1,4 @@
-# Boards — PWA with Supabase sync
+# Таски-Доски — PWA with Supabase sync
 
 Live: https://jermakov.github.io/taskboards/
 

@@ -1,6 +1,6 @@
 {
-  "name": "Boards",
-  "short_name": "Boards",
+  "name": "Таски-Доски",
+  "short_name": "Таски-Доски",
   "description": "Task boards: active and backlog, subtasks, deadlines, shopping lists",
   "lang": "en",
   "start_url": "./",
