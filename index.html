@@ -456,6 +456,8 @@ function tasksBoard(b){
  ${done.length?`<button class="donebtn ${open?'open':''}" data-act="showdone">${sv('<path d="m9 6 6 6-6 6"/>',14,2.6)}Done · ${done.length}</button>${open?`<div class="dlist">${done.map(card).join('')}</div>`:''}`:''}
  </div><div class="bl ${blOpen?'open':''}"><button class="blh" data-act="bltog">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>Backlog</span><b>${blN}</b></button>
  ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.length?bl.map(card).join(''):`<div class="empty">${ui.q?'Nothing found':'Empty. Everything “someday” goes here'}</div>`}</div>${add('bl','Add to backlog')}</div>`:''}</div></section>`}
+const CAT_HINT={cash:'Get some wine',rimi:'Milk or eggs',market:'Fresh fruits',depo:'Light bulb'};
+const catHint=c=>{const h=CAT_HINT[String(c).trim().toLowerCase()];return h?`${c}: ${h}…`:`Add to ${c}`};
 function listBoard(b){
  const cur=ui.cat[b.id]||b.cats[0],left=b.items.filter(i=>!i.done),got=b.items.filter(i=>i.done);
  const row=i=>`<div class="item ${i.done?'d':''}" data-item="${i.id}"><button class="chk sm ${i.done?'on':''}" data-act="itog">${CHK}</button><span class="it">${esc(i.text)}</span>${i.qty?`<span class="qty">${esc(i.qty)}</span>`:''}<button class="x" data-act="idel" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`;
@@ -464,7 +466,7 @@ function listBoard(b){
  <div class="cats">${b.cats.map(c=>`<button class="chip ${c==cur?'on':''}" data-act="cat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><div class="bbody">
  ${groups.length?groups.map(([c,its])=>`<div class="grp-t"><span>${esc(c)}</span><span>${its.length}</span></div><div class="items">${its.map(row).join('')}</div>`).join(''):`<div class="empty">List is empty 🎉</div>`.replace(' 🎉','')}
  ${got.length?`<div class="grp-t"><span>In cart · ${got.length}</span><button data-act="iclear">Clear</button></div><div class="items">${got.map(row).join('')}</div>`:''}</div>
- <form class="add" data-iadd="${b.id}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="Add to “${esc(cur)}”, e.g. Cement 25 kg" autocomplete="off" enterkeyhint="done"></form></section>`}
+ <form class="add" data-iadd="${b.id}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="${esc(catHint(cur))}" autocomplete="off" enterkeyhint="done"></form></section>`}
 
 function render(){
  const el=$('#boards'),sl=el.scrollLeft,sc={};
