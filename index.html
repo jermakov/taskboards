@@ -238,6 +238,10 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
+.item .ib2{flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:8px 0;gap:2px;min-width:0}
+.item .ib2 .it{padding:0;cursor:pointer;width:100%}
+.item.hs{align-items:flex-start}.item.hs>.chk{margin-top:11px}.item.hs>.qty,.item.hs>.x{margin-top:7px}
+.item .subs{width:100%;margin:4px 0 0}
 .bdet{display:inline-flex;align-items:center;gap:3px;flex:none;margin:10px 14px 0 0;height:28px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ci,var(--c));background:color-mix(in srgb,var(--c) 12%,transparent)}
 .bh .bdet{margin:2px 0 0}
 .stack{flex:0 0 300px;display:flex;flex-direction:column;gap:12px;scroll-snap-align:start}
@@ -470,7 +474,11 @@ const CAT_HINT={cash:'Get some wine',rimi:'Milk or eggs',market:'Fresh fruits',d
 const catHint=c=>{const h=CAT_HINT[String(c).trim().toLowerCase()];return h?`${c}: ${h}…`:`Add to ${c}`};
 function listBoard(b){
  const cur=ui.cat[b.id]||b.cats[0],left=b.items.filter(i=>!i.done),got=b.items.filter(i=>i.done);
- const row=i=>`<div class="item ${i.done?'d':''}" data-item="${i.id}"><button class="chk sm ${i.done?'on':''}" data-act="itog">${CHK}</button><span class="it">${esc(i.text)}</span>${i.qty?`<span class="qty">${esc(i.qty)}</span>`:''}<button class="x" data-act="idel" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`;
+ const row=i=>{const sub=i.sub||[],dn=sub.filter(x=>x.done).length,open=ui.exp.has(i.id);
+  return `<div class="item ${i.done?'d':''} ${sub.length?'hs':''}" data-item="${i.id}"><button class="chk sm ${i.done?'on':''}" data-act="itog">${CHK}</button>
+  <div class="ib2"><span class="it" data-act="iopen">${esc(i.text)}</span>${sub.length?`<button class="sp ${open?'open':''}" data-act="iexp">${ring(dn,sub.length)}${dn}/${sub.length}</button>`:''}
+  ${open&&sub.length?`<ul class="subs">${sub.map(c=>`<li class="${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-act="istog" data-s="${c.id}">${CHK}</button><span>${esc(c.text)}</span></li>`).join('')}</ul>`:''}</div>
+  ${i.qty?`<span class="qty">${esc(i.qty)}</span>`:''}<button class="x" data-act="idel" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`};
  const groups=b.cats.map(c=>[c,left.filter(i=>i.cat==c)]).filter(g=>g[1].length);
  return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,`${got.length} of ${b.items.length} in cart`)}
  <div class="cats">${b.cats.map(c=>`<button class="chip ${c==cur?'on':''}" data-act="cat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><div class="bbody">
@@ -526,6 +534,9 @@ boardsEl.addEventListener('click',e=>{
   case'showdone':ui.showDone.has(b.id)?ui.showDone.delete(b.id):ui.showDone.add(b.id);render();break;
   case'bmenu':boardSheet(b.id);break;
   case'cat':ui.cat[b.id]=a.dataset.c;render();break;
+  case'iopen':itemSheet(b.id,it.id);break;
+  case'iexp':ui.exp.has(it.id)?ui.exp.delete(it.id):ui.exp.add(it.id);render();break;
+  case'istog':{const c=(it.sub||[]).find(x=>x.id==a.dataset.s);c.done=!c.done;save();render();break}
   case'itog':it.done=!it.done;a.classList.toggle('on');setTimeout(()=>{save();render()},it.done?250:0);break;
   case'idel':{const before=JSON.stringify(S);b.items=b.items.filter(x=>x!==it);save();render();toastSnap('Deleted',before);break}
   case'iclear':{const before=JSON.stringify(S);b.items=b.items.filter(x=>!x.done);save();render();toastSnap('Cart cleared',before);break}
@@ -598,6 +609,32 @@ ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
 addEventListener('keydown',e=>{if(e.key!='Escape')return;if(!ov.hidden)closeSheet();else if(sOn)closeSearch()});
 const grow=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
 
+function itemSheet(bid,iid){
+ const b=B(bid),it=b.items.find(x=>x.id==iid);if(!it)return;it.sub=it.sub||[];
+ openSheet(`<div class="sh-h" style="--c:var(--${b.color})"><span></span><button class="lnk b" data-x="close">Done</button></div>
+ <div class="sh-b" style="--c:var(--${b.color})">
+  <div class="tt-row"><button class="chk ${it.done?'on':''}" data-x="done">${CHK}</button><textarea class="tt" id="tt" rows="1">${esc(it.text)}</textarea></div>
+  <div class="g"><label class="row"><span class="l">Quantity</span><input id="iq" value="${esc(it.qty||'')}" placeholder="e.g. 2 kg" style="border:0;background:none;text-align:right;font-size:16px;color:var(--ink2);outline:none;max-width:50%"></label></div>
+  <h4>Store</h4><div class="cats" style="padding:0 0 4px;flex-wrap:wrap" id="icat">${b.cats.map(c=>`<button type="button" class="chip ${c==it.cat?'on':''}" data-x="cat" data-k="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+  <h4><span>Checklist</span><span id="sp"></span></h4><div class="g" id="subs"></div>
+  <button class="danger" data-x="del">Delete item</button></div>`);
+ const subs=focus=>{const cl=it.sub,dn=cl.filter(c=>c.done).length;$('#sp').textContent=cl.length?`${dn} of ${cl.length}`:'';
+  $('#subs').innerHTML=cl.map(c=>`<div class="row sub ${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-x="stog" data-s="${c.id}">${CHK}</button><input class="si" data-s="${c.id}" value="${esc(c.text)}"><button class="x" data-x="sdel" data-s="${c.id}" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`).join('')+
+  `<form class="row sadd" id="sadd"><span class="plus" style="background:var(--c)">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input placeholder="Add to checklist" enterkeyhint="done" autocomplete="off"></form>`;
+  if(focus)$('#sadd input').focus()};
+ subs();grow($('#tt'));
+ sh.oninput=e=>{const el=e.target;if(el.id=='tt'){it.text=el.value.replace(/\n/g,' ');grow(el)}else if(el.id=='iq')it.qty=el.value.trim();else if(el.classList.contains('si'))it.sub.find(c=>c.id==el.dataset.s).text=el.value;save()};
+ sh.onchange=null;
+ sh.onsubmit=e=>{e.preventDefault();const i=e.target.querySelector('input'),v=i.value.trim();if(!v)return;
+  v.split(/\s*,\s*/).filter(Boolean).forEach(x=>it.sub.push({id:uid(),text:x,done:false}));ui.exp.add(it.id);save();subs(true)};
+ sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;switch(a.dataset.x){
+  case'close':closeSheet();break;
+  case'done':it.done=!it.done;a.classList.toggle('on',it.done);save();break;
+  case'cat':it.cat=a.dataset.k;sh.querySelectorAll('#icat .chip').forEach(x=>x.classList.toggle('on',x===a));save();break;
+  case'stog':{const c=it.sub.find(x=>x.id==a.dataset.s);c.done=!c.done;save();subs();break}
+  case'sdel':it.sub=it.sub.filter(x=>x.id!=a.dataset.s);save();subs();break;
+  case'del':{const before=JSON.stringify(S);b.items=b.items.filter(x=>x!==it);closeSheet();toastSnap('Item deleted',before);break}}};
+}
 function taskSheet(bid,tid){
  let b=B(bid);const t=b.tasks.find(x=>x.id==tid);
  const qd=[['Today',0],['Tomorrow',1],['In a week',7]];
