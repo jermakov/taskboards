@@ -7,6 +7,7 @@ create table if not exists public.task_boards (
 );
 
 alter table public.task_boards enable row level security;
+grant select, insert, update, delete on table public.task_boards to authenticated;
 
 create policy "task_boards: read own"   on public.task_boards for select to authenticated using ((select auth.uid()) = user_id);
 create policy "task_boards: insert own" on public.task_boards for insert to authenticated with check ((select auth.uid()) = user_id);
