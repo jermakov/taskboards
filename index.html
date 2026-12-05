@@ -85,7 +85,7 @@ h1{margin:0;font-size:clamp(34px,5vw,44px);line-height:1.05;font-weight:800;lett
 .pull{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));z-index:31;transform:translate(-50%,-60px);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid var(--sep);color:var(--blue);box-shadow:0 8px 20px -8px var(--sh);pointer-events:none}
 </style>
 <div class="pull" id="pull"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div>
-<div class="sync-tip" id="stip" hidden>Войди, чтобы доски были одинаковыми на всех устройствах</div>
+<div class="sync-tip" id="stip" hidden>Войди или зарегистрируйся — доски будут на всех устройствах</div>
 <div class="fab" id="fab">
   <button class="fb cl" id="cbtn" data-s="off" aria-label="Синхронизация" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/></svg><i></i></button>
   <button class="fb" id="sbtn" aria-label="Поиск"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
@@ -299,6 +299,7 @@ function seed(){
    I('Батарейки AA','Для дома'),I('Губки','Для дома'),
    I('Сыр','Продукты','',true),I('Плиточный клей','Стройматериалы','25 кг',true)]}]};
 }
+const starter=()=>{const x=seed();x.boards.forEach(b=>{if(b.tasks)b.tasks=[];if(b.items)b.items=[]});return x};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.boards))S=seed();
 const save=()=>{S.v=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloud.push()};
@@ -315,7 +316,7 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
  async pull(){if(!this.user)return;this.set('sync');
   const{data,error}=await sb.from('task_boards').select('data,updated_at').eq('user_id',this.user.id).maybeSingle();
   if(error){this.set(navigator.onLine?'err':'offline');this.err=error.message;return}
-  if(!data){this.dirty=true;return this.flush()}
+  if(!data){if(!S.v){S=starter();render()}S.v=S.v||Date.now();try{localStorage.setItem('boards-synced-'+this.user.id,'1')}catch(e){}this.dirty=true;return this.flush()}
   const rv=Date.parse(data.updated_at),fk='boards-synced-'+this.user.id;let first=false;try{first=!localStorage.getItem(fk);localStorage.setItem(fk,'1')}catch(e){}
   if(first){const before=JSON.stringify(S);apply(data.data,rv);this.set('ok');toastSnap('Загружены доски из облака',before);return}
   if((S.v||0)>rv){this.dirty=true;return this.flush()}
@@ -558,33 +559,43 @@ function boardSheet(bid){
 /* account sheet */
 const fmtT=d=>d?`${pad(d.getHours())}:${pad(d.getMinutes())}`:'—';
 const ST={ok:'Синхронизировано',sync:'Синхронизация…',offline:'Нет сети — изменения сохранятся и уйдут позже',err:'Ошибка синхронизации',off:'Не подключено'};
-function acct(step='email',email='',msg='',ok=false){
+const RU=m=>{m=String(m||'');const t=[[/invalid login/i,'Неверный email или пароль'],[/already registered|already exists/i,'Этот email уже зарегистрирован — войди'],
+ [/signups? not allowed|signup.*disabled/i,'Регистрация закрыта в настройках Supabase'],[/at least 6|password should/i,'Пароль — минимум 6 символов'],
+ [/email not confirmed/i,'Email не подтверждён: в Supabase включено подтверждение почты'],[/rate limit|too many/i,'Слишком много попыток, подожди минуту'],
+ [/invalid.*email|unable to validate email/i,'Проверь email'],[/fetch|network/i,'Нет связи с сервером']];for(const[r,x]of t)if(r.test(m))return x;return m};
+function acct(mode='in',msg='',ok=false){
  const u=cloud.user;let body;
- if(u)body=`<div class="g"><div class="row"><span class="ico" style="--c:var(--green)">${sv('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/>',17,2.3)}</span><span class="l">${esc(u.email||'')}</span></div></div>
-  <p class="hint">${ST[cloud.state]||''}${cloud.state=='ok'?' · '+fmtT(cloud.last):''}${cloud.state=='err'&&cloud.err?'<br>'+esc(cloud.err):''}</p>
+ if(u){const nm=u.user_metadata&&u.user_metadata.name;
+  body=`<div class="g"><div class="row"><span class="ico" style="--c:var(--green)">${sv('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/>',17,2.3)}</span><span class="l">${nm?`<b>${esc(nm)}</b><br>`:''}<span style="color:var(--ink2);font-size:14px">${esc(u.email||'')}</span></span></div></div>
+  <p class="hint">${ST[cloud.state]||''}${cloud.state=='ok'?' · '+fmtT(cloud.last):''}${cloud.state=='err'&&cloud.err?'<br>'+esc(RU(cloud.err)):''}</p>
   <button class="btn s" data-x="now">Синхронизировать сейчас</button>
   <button class="btn s" data-x="wipe">Убрать демо-задачи</button>
-  <button class="danger" data-x="out">Выйти</button>`;
- else if(step=='email')body=`<p class="hint">Войди по email — доски будут одинаковыми на телефоне, планшете и ноутбуке. Пароль не нужен: придёт код.</p>
-  <form id="af"><div class="g"><input class="inp" id="ae" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="${esc(email)}" required></div>
-  <button class="btn" id="ab">Получить код</button></form>`;
- else body=`<p class="hint">Код отправлен на <b>${esc(email)}</b>. Введи его здесь — ссылку в письме открывать не нужно.</p>
-  <form id="af"><div class="g"><input class="inp code" id="ac" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" placeholder="••••••" required></div>
-  <button class="btn" id="ab">Войти</button><button type="button" class="btn s" data-x="back">Другой email</button></form>`;
- openSheet(`<div class="sh-h"><span></span><b>Синхронизация</b><button class="lnk b" data-x="close">Готово</button></div><div class="sh-b">${body}${msg?`<p class="msg ${ok?'ok':''}">${esc(msg)}</p>`:''}</div>`);
+  <button class="danger" data-x="out">Выйти</button>`}
+ else{const reg=mode=='up';
+  body=`<div class="segc" style="margin:4px 0 14px">${[['in','Вход'],['up','Регистрация']].map(([k,l])=>`<button type="button" data-x="mode" data-k="${k}" class="${mode==k?'on':''}">${l}</button>`).join('')}</div>
+  <p class="hint">${reg?'Создай аккаунт — твои доски будут на всех устройствах. Видишь их только ты.':'Войди, чтобы доски были одинаковыми на телефоне и компьютере.'}</p>
+  <form id="af"><div class="g">
+   ${reg?`<label class="row"><span class="l" style="flex:0 0 76px">Имя</span><input class="inp" id="an" style="padding:0" autocomplete="name" placeholder="Как тебя зовут" required></label>`:''}
+   <label class="row"><span class="l" style="flex:0 0 76px">Email</span><input class="inp" id="ae" style="padding:0" type="email" inputmode="email" autocomplete="${reg?'email':'username'}" placeholder="you@example.com" required></label>
+   <label class="row"><span class="l" style="flex:0 0 76px">Пароль</span><input class="inp" id="ap" style="padding:0" type="password" autocomplete="${reg?'new-password':'current-password'}" minlength="6" placeholder="${reg?'минимум 6 символов':'••••••'}" required></label>
+  </div><button class="btn" id="ab">${reg?'Создать аккаунт':'Войти'}</button></form>`}
+ openSheet(`<div class="sh-h"><span></span><b>${u?'Аккаунт':'Синхронизация'}</b><button class="lnk b" data-x="close">Готово</button></div><div class="sh-b">${body}${msg?`<p class="msg ${ok?'ok':''}">${esc(msg)}</p>`:''}</div>`);
  sh.oninput=sh.onchange=null;
- sh.onsubmit=async e=>{e.preventDefault();const b=$('#ab');b.disabled=true;
-  if(step=='email'){const em=$('#ae').value.trim();const{error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true}});
-   error?acct('email',em,error.message):acct('code',em)}
-  else{const{data,error}=await sb.auth.verifyOtp({email,token:$('#ac').value.trim(),type:'email'});
-   if(error)return acct('code',email,'Код не подошёл или устарел. '+error.message);
-   await cloud.start(data.user);acct('','', 'Готово, доски синхронизируются',true)}};
+ sh.onsubmit=async e=>{e.preventDefault();const b=$('#ab');b.disabled=true;b.textContent='Подожди…';
+  const em=$('#ae').value.trim(),pw=$('#ap').value;
+  if(mode=='up'){const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{data:{name:$('#an').value.trim()}}});
+   if(error)return acct('up',RU(error.message));
+   if(!data.session)return acct('in','Аккаунт создан, но в Supabase включено подтверждение почты — его нужно выключить, иначе войти не получится');
+   await cloud.start(data.user);acct('','Аккаунт создан, доски синхронизируются',true)}
+  else{const{data,error}=await sb.auth.signInWithPassword({email:em,password:pw});
+   if(error)return acct('in',RU(error.message));
+   await cloud.start(data.user);acct('','Готово, доски синхронизируются',true)}};
  sh.onclick=async e=>{const a=e.target.closest('[data-x]');if(!a)return;switch(a.dataset.x){
   case'close':closeSheet();break;
-  case'back':acct('email',email);break;
-  case'now':await cloud.pull();if(cloud.dirty)await cloud.flush();acct('','',cloud.state=='ok'?'Всё актуально':'',cloud.state=='ok');render();break;
+  case'mode':acct(a.dataset.k);break;
+  case'now':await cloud.pull();if(cloud.dirty)await cloud.flush();acct('',cloud.state=='ok'?'Всё актуально':'',cloud.state=='ok');render();break;
   case'wipe':{const before=JSON.stringify(S);S.boards.forEach(b=>{if(b.tasks)b.tasks=[];if(b.items)b.items=[]});save();closeSheet();toastSnap('Демо-задачи убраны',before);break}
-  case'out':await sb.auth.signOut();cloud.stop();acct('email')}}};
+  case'out':await sb.auth.signOut();cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();acct('in','Ты вышел. Доски остались в облаке')}}};
 if(sb){const cb=$('#cbtn'),tip=$('#stip');cb.hidden=false;cb.onclick=()=>{tip.hidden=true;acct()};tip.onclick=()=>{tip.hidden=true;acct()};
  setTimeout(()=>{if(!cloud.user)tip.hidden=false},1500);
  sb.auth.getSession().then(({data})=>{if(data.session)cloud.start(data.session.user)});
