@@ -532,6 +532,7 @@ function boardSheet(bid){
  openSheet.call(null,'');sh.innerHTML=`<div class="sh-h"><button class="lnk" data-x="cancel">Cancel</button><b>${isNew?'New board':'Board'}</b><button class="lnk b" data-x="ok">${isNew?'Create':'Done'}</button></div>
  <div class="sh-b" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">
   <div class="prev"><span class="bi" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${sv(ICON[ic],32,2)}</span></div>
+  ${isNew?`<button class="btn s" data-x="trello" style="margin:0 0 12px;display:flex;align-items:center;justify-content:center;gap:8px">${sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',18,2.4)}Import from Trello</button>`:''}
   <div class="g"><input class="inp" id="bn" placeholder="Board name" value="${esc(b.title)}" autocomplete="off"></div>
   ${isNew?`<div class="g"><div class="segc">${[['tasks','Tasks'],['list','Shopping list']].map(([k,l])=>`<button data-x="type" data-k="${k}" class="${b.type==k?'on':''}">${l}</button>`).join('')}</div></div>`:''}
   <div class="g"><div class="colors">${COLORS.map(c=>`<button data-x="col" data-k="${c}" class="${b.color==c?'on':''}" style="--k:var(--${c})" aria-label="${c}"></button>`).join('')}</div></div>
@@ -544,6 +545,7 @@ function boardSheet(bid){
  sh.oninput=sh.onchange=()=>keep();sh.onsubmit=e=>e.preventDefault();
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;keep();const i=S.boards.indexOf(b);switch(a.dataset.x){
   case'cancel':closeSheet();break;
+  case'trello':pickTrello();break;
   case'ok':if(!b.title.trim())b.title=b.type=='list'?'New list':'New board';if(isNew){if(b.type=='list'&&b.icon=='star')b.icon='cart';S.boards.push(b)}closeSheet();if(isNew)setTimeout(()=>boardsEl.scrollTo({left:boardsEl.scrollWidth,behavior:'smooth'}),420);break;
   case'type':b.type=a.dataset.k;draw();break;
   case'col':b.color=a.dataset.k;draw();break;
@@ -556,6 +558,52 @@ function boardSheet(bid){
 }
 
 /* header */
+/* ---------- Trello import ---------- */
+function pickTrello(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.multiple=true;
+ i.onchange=async()=>{const lists=[];let bad=[];
+  for(const f of i.files){try{lists.push(...parseTrello(JSON.parse(await f.text())))}catch(e){bad.push(f.name)}}
+  if(!lists.length)return toast(bad.length?'That file is not a Trello JSON export':'No lists found');
+  importSheet(lists,bad)};i.click()}
+function parseTrello(j){
+ if(!j||!Array.isArray(j.lists)||!Array.isArray(j.cards))throw 0;
+ const cls={};(j.checklists||[]).forEach(c=>cls[c.id]=c);
+ const lbl=c=>(c.labels||[]).map(l=>l.name).filter(Boolean);
+ const day=v=>{if(!v)return null;const d=new Date(v);return isNaN(d)?null:ymd(d)};
+ const bySort=(a,b)=>(a.pos||0)-(b.pos||0);
+ return j.lists.filter(l=>!l.closed).sort(bySort).map(l=>{
+  const cards=j.cards.filter(c=>c.idList===l.id).sort(bySort).map(c=>{
+   const ck=(c.idChecklists||[]).map(id=>cls[id]).filter(Boolean).sort(bySort);
+   const items=ck.flatMap(x=>(x.checkItems||[]).slice().sort(bySort).map(it=>({id:uid(),text:(ck.length>1?x.name+': ':'')+it.name,done:it.state==='complete'})));
+   const L=lbl(c);return{arch:!!c.closed,t:{id:uid(),title:c.name||'Untitled',done:!!c.dueComplete,bl:false,due:day(c.due),flag:false,
+    notes:[c.desc||'',L.length?'Labels: '+L.join(', '):''].filter(Boolean).join('\n\n'),checklist:items}}});
+  return{board:j.name||'Trello',name:l.name||'List',cards,bl:/backlog|someday|later|ideas|maybe|бэклог|когда|идеи|потом/i.test(l.name||'')}})}
+function importSheet(lists,bad){
+ const tb=S.boards.filter(b=>b.type=='tasks');let arch=false;
+ const cnt=x=>x.cards.filter(c=>arch||!c.arch).length;
+ const total=()=>lists.reduce((s,x)=>s+cnt(x),0);
+ openSheet(`<div class="sh-h"><button class="lnk" data-x="close">Cancel</button><b>Import from Trello</b><button class="lnk b" data-x="go">Import</button></div><div class="sh-b">
+  <p class="hint" id="ih"></p>${bad.length?`<p class="msg">Skipped (not a Trello export): ${esc(bad.join(', '))}</p>`:''}
+  ${lists.map((x,i)=>`<div class="g" style="padding:4px 0 10px">
+   <label class="row"><span class="l"><b>${esc(x.name)}</b><br><span style="color:var(--ink2);font-size:13px">${esc(x.board)} · <span data-n="${i}">${cnt(x)}</span> cards</span></span><input type="checkbox" class="sw" data-on="${i}" checked></label>
+   <div style="display:flex;gap:8px;padding:0 14px;flex-wrap:wrap">
+    <select data-to="${i}" style="flex:1 1 150px;height:36px;border-radius:10px;border:0;background:var(--fill);padding:0 10px;font-size:15px"><option value="">New board “${esc(x.name)}”</option>${tb.map(b=>`<option value="${b.id}">${esc(b.title)}</option>`).join('')}</select>
+    <div class="segc" style="margin:0;flex:0 0 170px">${[['now','Active'],['bl','Backlog']].map(([k,l])=>`<button type="button" data-x="sec" data-i="${i}" data-k="${k}" class="${(x.bl?'bl':'now')==k?'on':''}">${l}</button>`).join('')}</div>
+   </div></div>`).join('')}
+  <div class="g"><label class="row"><span class="l">Include archived cards</span><input type="checkbox" class="sw" id="iarch"></label></div>
+  <p class="hint">Checklists become subtasks, descriptions and labels go to notes, due dates are kept. Cards marked “due complete” come in as done.</p></div>`);
+ const hint=()=>{const on=lists.filter((x,i)=>sh.querySelector(`[data-on="${i}"]`).checked);$('#ih').textContent=`${on.length} of ${lists.length} lists · ${on.reduce((s,x)=>s+cnt(x),0)} cards will be imported`};hint();
+ sh.oninput=null;sh.onsubmit=e=>e.preventDefault();
+ sh.onchange=e=>{if(e.target.id=='iarch'){arch=e.target.checked;lists.forEach((x,i)=>sh.querySelector(`[data-n="${i}"]`).textContent=cnt(x))}hint()};
+ sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;
+  if(a.dataset.x=='close')return closeSheet();
+  if(a.dataset.x=='sec'){lists[+a.dataset.i].bl=a.dataset.k=='bl';a.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===a));return}
+  if(a.dataset.x=='go'){const before=JSON.stringify(S);let nb=0,nt=0;const made={};
+   lists.forEach((x,i)=>{if(!sh.querySelector(`[data-on="${i}"]`).checked)return;
+    const to=sh.querySelector(`[data-to="${i}"]`).value;let b=to&&B(to);
+    if(!b){const key=x.board+'/'+x.name;b=made[key];if(!b){b={id:uid(),title:x.name,icon:'list',color:COLORS[(S.boards.length+nb)%COLORS.length],type:'tasks',wide:false,tasks:[]};S.boards.push(b);made[key]=b;nb++}}
+    x.cards.filter(c=>arch||!c.arch).forEach(c=>{const t={...c.t,id:uid(),bl:x.bl,checklist:c.t.checklist.map(k=>({...k,id:uid()}))};b.tasks.push(t);nt++})});
+   save();closeSheet();toastSnap(`Imported ${nt} cards${nb?` into ${nb} new board${nb>1?'s':''}`:''}`,before)}};
+}
 /* account sheet */
 const fmtT=d=>d?`${pad(d.getHours())}:${pad(d.getMinutes())}`:'—';
 const ST={ok:'Synced',sync:'Syncing…',offline:'Offline — changes are saved and will sync later',err:'Sync error',off:'Not connected'};
