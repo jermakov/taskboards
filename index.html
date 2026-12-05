@@ -238,6 +238,9 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
+.stack{flex:0 0 300px;display:flex;flex-direction:column;gap:12px;scroll-snap-align:start}
+.stack>.board{flex:none;width:100%}
+@media(max-width:600px){.stack{flex-basis:calc(100vw - 52px)}}
 .menu{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 66px);z-index:32;min-width:250px;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border-radius:14px;box-shadow:0 20px 50px -12px rgba(0,0,0,.35),0 0 0 .5px var(--sep);overflow:hidden;transform-origin:85% 100%;animation:mpop .28s var(--ease)}
 @keyframes mpop{from{opacity:0;transform:scale(.85)}}
 .menu[hidden]{display:none}.fb.cl[data-s=none] i{display:none}
@@ -470,6 +473,16 @@ function listBoard(b){
  ${got.length?`<div class="grp-t"><span>In cart · ${got.length}</span><button data-act="iclear">Clear</button></div><div class="items">${got.map(row).join('')}</div>`:''}</div>
  <form class="add" data-iadd="${b.id}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="${esc(catHint(cur))}" autocomplete="off" enterkeyhint="done"></form></section>`}
 
+/* auto-stack short boards into one column when they fit on screen */
+function stackBoards(el){
+ const bs=[...el.children].filter(x=>x.classList.contains('board'));if(bs.length<2)return;
+ const pt=parseFloat(getComputedStyle(el).paddingTop)||0,avail=innerHeight-pt-96,gap=12;
+ const groups=[];let cur=null,h=0;
+ for(const b of bs){const bh=b.offsetHeight,wide=b.classList.contains('w');
+  if(cur&&!wide&&!cur.wide&&h+gap+bh<=avail){cur.items.push(b);h+=gap+bh}else{cur={items:[b],wide};groups.push(cur);h=bh}}
+ for(const g of groups){if(g.items.length<2)continue;const st=document.createElement('div');st.className='stack';g.items[0].before(st);g.items.forEach(b=>st.append(b))}}
+let rsT,rsWH=innerWidth+'x'+innerHeight;
+addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{const k=innerWidth+'x'+innerHeight;if(k!==rsWH){rsWH=k;render()}},180)});
 function render(){
  const el=$('#boards'),sl=el.scrollLeft,sc={};
  el.querySelectorAll('.board').forEach(x=>{const bb=x.querySelector('.bbody');if(bb)sc[x.dataset.id]=bb.scrollTop});
@@ -479,6 +492,7 @@ function render(){
   const vis=b.tasks.filter(t=>!t.done&&matchQ(t));
   return(!q||vis.length)?tasksBoard(b):''}).join('');
  el.scrollLeft=sl;el.querySelectorAll('.board').forEach(x=>{const bb=x.querySelector('.bbody');if(bb&&sc[x.dataset.id])bb.scrollTop=sc[x.dataset.id]});
+ stackBoards(el);el.scrollLeft=sl;
  ui.fresh=null;
  if(ui.focus){const[fb,fs]=ui.focus.split('|');const i=el.querySelector(fs?`[data-add="${fb}"][data-sec="${fs}"] input`:`[data-iadd="${fb}"] input`);ui.focus=null;i&&i.focus({preventScroll:true})}
 }
