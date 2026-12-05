@@ -268,6 +268,8 @@ body::before{display:none}
 .card:has(.flag) .cb{padding-right:40px}
 .card .up{position:absolute;right:12px;top:8px;margin:0;background:none}
 .card:has(.up) .cb{padding-right:44px}
+.card .up.dn{opacity:.55}.card:hover .up.dn{opacity:1}
+.card:has(.up) .flag{right:46px}.card:has(.up):has(.flag) .cb{padding-right:68px}
 .meta{gap:4px 6px}
 .due,.sp,.nt{background:none!important;padding:0;height:auto;font-size:15px;font-weight:400;color:var(--ink2);gap:3px}
 .due svg{display:none}
@@ -410,9 +412,9 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
   if((S.v||0)>rv){this.dirty=true;return this.flush()}
   if(rv>(S.v||0))apply(data.data,rv);this.set('ok')},
  listen(){if(this.ch)sb.removeChannel(this.ch);
-  this.ch=sb.channel('tb-'+this.user.id).on('postgres_changes',{event:'*',schema:'public',table:'task_boards',filter:'user_id=eq.'+this.user.id},p=>{
+  this.ch=sb.channel('tb-'+this.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'task_inbox',filter:'user_id=eq.'+this.user.id},()=>pullInbox()).on('postgres_changes',{event:'*',schema:'public',table:'task_boards',filter:'user_id=eq.'+this.user.id},p=>{
    const r=p.new;if(!r||!r.data||r.device===DEV)return;const rv=Date.parse(r.updated_at);if(rv>(S.v||0)){apply(r.data,rv);this.set('ok')}}).subscribe()},
- async start(u){this.user=u;const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen()},
+ async start(u){this.user=u;const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen();pullInbox()},
  stop(){this.user=null;if(this.ch)sb.removeChannel(this.ch);this.ch=null;this.set('off')}};
 function apply(d,rv){if(!d||!Array.isArray(d.boards))return;S=d;S.v=rv;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  if(document.getElementById('ov').hidden)render();else cloud.pend=true}
@@ -441,7 +443,7 @@ function card(t){
   <div class="cb"><div class="ct">${esc(t.title)}</div>
   ${(d||cl.length||t.notes)?`<div class="meta">${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}</div>`:''}
   ${open&&cl.length?`<ul class="subs">${cl.map(c=>`<li class="${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-act="stog" data-s="${c.id}">${CHK}</button><span>${esc(c.text)}</span></li>`).join('')}</ul>`:''}
-  </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="Make active" title="Make active">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
+  </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${!t.bl&&!t.done?`<button class="up dn" data-act="demote" aria-label="Move to backlog" title="Move to backlog">${sv('<path d="M12 5v14M6 13l6 6 6-6"/>',15,2.6)}</button>`:''}${t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="Make active" title="Make active">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
 function head(b,sub){return `<div class="bh"><span class="bi">${sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2>${esc(b.title)}</h2><p>${sub}</p></div><button class="ib" data-act="bmenu" aria-label="Board settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
 function tasksBoard(b){
  const done=b.tasks.filter(t=>t.done&&matchQ(t)),open=ui.showDone.has(b.id);
@@ -497,6 +499,7 @@ boardsEl.addEventListener('click',e=>{
   case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;save();render();toast('Task completed')},450)}else{t.done=false;ui.fresh=t.id;save();render()}break;
   case'expand':ui.exp.has(t.id)?ui.exp.delete(t.id):ui.exp.add(t.id);render();break;
   case'stog':{const s=t.checklist.find(x=>x.id==a.dataset.s);s.done=!s.done;save();render();if(t.checklist.every(x=>x.done))toast('All subtasks done — close the task'.replace(' ✓',''));break}
+  case'demote':t.bl=true;ui.blShut.delete(b.id);save();render();toast('Moved to backlog');break;
   case'promote':t.bl=false;ui.fresh=t.id;save();render();toast('Moved to active');break;
   case'bltog':ui.blShut.has(b.id)?ui.blShut.delete(b.id):ui.blShut.add(b.id);render();break;
   case'showdone':ui.showDone.has(b.id)?ui.showDone.delete(b.id):ui.showDone.add(b.id);render();break;
@@ -782,6 +785,40 @@ function quickSheet(){
    ui.qlast=b.id;save();closeSheet();
    setTimeout(()=>{const el=boardsEl.querySelector(`.board[data-id="${b.id}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'start',block:'nearest'})},420)}};
 }
+/* ---------- Siri inbox ---------- */
+let inboxBusy=false;
+async function pullInbox(){if(!sb||!cloud.user||inboxBusy)return;inboxBusy=true;
+ try{const{data:rows}=await sb.from('task_inbox').select('id').order('id');if(!rows||!rows.length)return;
+  const{data,error}=await sb.from('task_inbox').delete().in('id',rows.map(r=>r.id)).select('id,text');if(error||!data||!data.length)return;
+  const names=[];data.sort((a,b)=>a.id-b.id).forEach(r=>{const p=qParse(r.text);if(!p.body)return;const b=p.board;
+   if(b.type=='list'){const cat=ui.cat[b.id]||b.cats[0];qItems(b,p.body).reverse().forEach(i=>b.items.unshift({id:uid(),text:i.text,cat,qty:i.qty,done:false}))}
+   else{const t={id:uid(),title:cap(p.body),done:false,bl:p.bl,due:p.due,flag:false,notes:'',checklist:[]};b.tasks.unshift(t);ui.fresh=t.id}
+   names.push(cap(p.body))});
+  if(names.length){save();render();toast(names.length==1?`From Siri: ${names[0]}`:`From Siri: ${names.length} tasks added`)}}
+ finally{inboxBusy=false}}
+async function siriSheet(){
+ openSheet(`<div class="sh-h"><span></span><b>Siri shortcut</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b"><p class="hint">Loading…</p></div>`);
+ let{data}=await sb.from('quick_tokens').select('token').maybeSingle();
+ if(!data){const r=await sb.from('quick_tokens').insert({user_id:cloud.user.id}).select('token').single();data=r.data}
+ if(!data){$('.sh-b').innerHTML='<p class="msg">Could not create a key. Try again.</p>';return}
+ const tok=data.token,url=CFG.url+'/rest/v1/rpc/quick_add';
+ const row=(label,val,k)=>`<div class="row" style="align-items:center"><span class="l"><b style="font-size:15px">${label}</b><br><span style="font-size:13px;color:var(--ink2);word-break:break-all">${esc(val.length>46?val.slice(0,22)+'…'+val.slice(-14):val)}</span></span><button class="btn s" style="width:auto;min-height:36px;padding:0 14px;margin:0;font-size:15px" data-x="cp" data-k="${k}">Copy</button></div>`;
+ const vals={url,key:CFG.anon,tok,auth:'Bearer '+CFG.anon};
+ $('.sh-b').innerHTML=`<p class="hint">Say “Hey Siri, add to Boards”, dictate the task — it lands in the app, even if the app is closed. Same phrases as quick add: “на рабочую доску: позвонить Алексу завтра”.</p>
+  <h4>1 · Create the shortcut</h4><div class="g" style="padding:12px 14px;font-size:15px;line-height:1.55">
+  Shortcuts app → <b>+</b> → name it <b>Add to Boards</b>, then add three actions:<br>
+  <b>1. Dictate Text</b> — Language: Russian (or Default). Stop listening: After Pause.<br>
+  <b>2. Get Contents of URL</b> — paste the URL below. Tap <b>Show More</b>: Method <b>POST</b>.<br>
+  &nbsp;&nbsp;Headers: <b>apikey</b> = key, <b>Authorization</b> = the Authorization value below, <b>Content-Type</b> = application/json.<br>
+  &nbsp;&nbsp;Request Body: <b>JSON</b> → field <b>p_token</b> (Text) = token, field <b>p_text</b> (Text) = <i>Dictated Text</i>.<br>
+  <b>3. Show Notification</b> — “Added”.</div>
+  <h4>2 · Copy these into it</h4><div class="g">${row('URL',url,'url')}${row('Key (apikey)',CFG.anon,'key')}${row('Authorization',' Bearer …','auth')}${row('Token (p_token)',tok,'tok')}</div>
+  <p class="hint">The token lets anyone who has it add tasks to your boards (nothing else). If it leaks, make a new one.</p>
+  <button class="btn s" data-x="regen">Make a new token</button>`;
+ sh.onclick=async e=>{const a=e.target.closest('[data-x]');if(!a)return;
+  if(a.dataset.x=='close')return closeSheet();
+  if(a.dataset.x=='cp'){try{await navigator.clipboard.writeText(vals[a.dataset.k]);a.textContent='Copied';setTimeout(()=>a.textContent='Copy',1500)}catch(er){toast('Copy failed — long-press to select')}return}
+  if(a.dataset.x=='regen'){await sb.from('quick_tokens').delete().eq('user_id',cloud.user.id);siriSheet();toast('New token — update it in the shortcut')}}}
 /* account sheet */
 const fmtT=d=>d?`${pad(d.getHours())}:${pad(d.getMinutes())}`:'—';
 const ST={ok:'Synced',sync:'Syncing…',offline:'Offline — changes are saved and will sync later',err:'Sync error',off:'Not connected'};
@@ -827,6 +864,7 @@ function openMenu(){const u=cloud.user;const I=p=>sv(p,20,2);
  const rows=[['newb','New board','',I('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/>')],
   ['trello','Import from Trello','',I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')]];
  const acc=sb?(u?[['sync','Sync now',(ST[cloud.state]||'')+(cloud.state=='ok'?' · '+fmtT(cloud.last):''),I('<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 13a8 8 0 0 0 14.5 4.5L20 16M4 4v4h4M20 20v-4h-4"/>')],
+   ['siri','Siri shortcut','Add tasks by voice',I('<path d="M12 3a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')],
    ['acct',(u.user_metadata&&u.user_metadata.name)||'Account',u.email||'',I('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>')]]
   :[['acct','Sign in or sign up','Sync boards across devices',I('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>')]]):[];
  const row=([k,l,sub,ic])=>`<button data-m="${k}" role="menuitem"><span>${esc(l)}${sub?`<span class="sub">${esc(sub)}</span>`:''}</span>${ic}</button>`;
@@ -836,7 +874,7 @@ $('#cbtn').onclick=e=>{e.stopPropagation();const tp=$('#stip');if(tp)tp.hidden=t
 document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('#menu,#cbtn'))closeMenu()});
 addEventListener('keydown',e=>{if(e.key=='Escape')closeMenu()});
 menu.onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;closeMenu();
- if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='acct')acct();
+ if(k=='siri')siriSheet();else if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='acct')acct();
  else if(k=='sync'){await cloud.pull();if(cloud.dirty)await cloud.flush();render();toast(cloud.state=='ok'?'Up to date':(ST[cloud.state]||'Sync error'))}};
 if(sb){const cb=$('#cbtn'),tip=$('#stip');tip.onclick=()=>{tip.hidden=true;acct()};
  setTimeout(()=>{if(!cloud.user)tip.hidden=false},1500);
@@ -844,7 +882,7 @@ if(sb){const cb=$('#cbtn'),tip=$('#stip');tip.onclick=()=>{tip.hidden=true;acct(
  sb.auth.onAuthStateChange((ev,ses)=>{if(ev=='SIGNED_OUT')cloud.stop();else if(ev=='TOKEN_REFRESHED'&&ses&&!cloud.user)cloud.start(ses.user)});
  addEventListener('online',()=>{cloud.dirty?cloud.flush():cloud.pull()});
  addEventListener('offline',()=>cloud.set('offline'));
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&cloud.user)cloud.pull()})}
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&cloud.user)cloud.pull().then(()=>pullInbox())})}
 if(CFG.url&&!window.supabase)setTimeout(()=>toast('Sync unavailable: the Supabase library failed to load'),1200);
 /* floating search */
 let sOn=false;const sbar=$('#sbar'),qi=$('#q'),fab=$('#fab');
