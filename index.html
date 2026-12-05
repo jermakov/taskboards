@@ -238,6 +238,7 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
+.bdet{flex:none;margin:10px 14px 0 0;height:28px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ci,var(--c));background:color-mix(in srgb,var(--c) 12%,transparent)}
 .stack{flex:0 0 300px;display:flex;flex-direction:column;gap:12px;scroll-snap-align:start}
 .stack>.board{flex:none;width:100%}
 @media(max-width:600px){.stack{flex-basis:calc(100vw - 52px)}}
@@ -459,7 +460,7 @@ function tasksBoard(b){
  <div class="list" data-list="${b.id}" data-sec="now">${now.length?now.map(card).join(''):`<div class="empty">${ui.q?'Nothing found':'No active tasks — pull some from the backlog'}</div>`}</div>
  ${add('now','New task')}
  ${done.length?`<button class="donebtn ${open?'open':''}" data-act="showdone">${sv('<path d="m9 6 6 6-6 6"/>',14,2.6)}Done · ${done.length}</button>${open?`<div class="dlist">${done.map(card).join('')}</div>`:''}`:''}
- </div><div class="bl ${blOpen?'open':''}"><button class="blh" data-act="bltog">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>Backlog</span><b>${blN}</b></button>
+ </div><div class="bl ${blOpen?'open':''}"><div style="display:flex;align-items:center"><button class="blh" data-act="bltog" style="flex:1">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>Backlog</span><b>${blN}</b></button>${blN>=8?`<button class="bdet" data-act="detach" title="Detach backlog into its own board">Detach</button>`:''}</div>
  ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.length?bl.map(card).join(''):`<div class="empty">${ui.q?'Nothing found':'Empty. Everything “someday” goes here'}</div>`}</div>${add('bl','Add to backlog')}</div>`:''}</div></section>`}
 const CAT_HINT={cash:'Get some wine',rimi:'Milk or eggs',market:'Fresh fruits',depo:'Light bulb'};
 const catHint=c=>{const h=CAT_HINT[String(c).trim().toLowerCase()];return h?`${c}: ${h}…`:`Add to ${c}`};
@@ -476,9 +477,9 @@ function listBoard(b){
 /* auto-stack short boards into one column when they fit on screen */
 function stackBoards(el){
  const bs=[...el.children].filter(x=>x.classList.contains('board'));if(bs.length<2)return;
- const pt=parseFloat(getComputedStyle(el).paddingTop)||0,avail=innerHeight-pt-96,gap=12;
+ const pt=parseFloat(getComputedStyle(el).paddingTop)||0,gap=12,hs=bs.map(b=>b.offsetHeight),avail=Math.max(innerHeight-pt-24,...hs);
  const groups=[];let cur=null,h=0;
- for(const b of bs){const bh=b.offsetHeight,wide=b.classList.contains('w');
+ for(const[i,b]of bs.entries()){const bh=hs[i],wide=b.classList.contains('w');
   if(cur&&!wide&&!cur.wide&&h+gap+bh<=avail){cur.items.push(b);h+=gap+bh}else{cur={items:[b],wide};groups.push(cur);h=bh}}
  for(const g of groups){if(g.items.length<2)continue;const st=document.createElement('div');st.className='stack';g.items[0].before(st);g.items.forEach(b=>st.append(b))}}
 let rsT,rsWH=innerWidth+'x'+innerHeight;
@@ -515,6 +516,7 @@ boardsEl.addEventListener('click',e=>{
   case'stog':{const s=t.checklist.find(x=>x.id==a.dataset.s);s.done=!s.done;save();render();if(t.checklist.every(x=>x.done))toast('All subtasks done — close the task'.replace(' ✓',''));break}
   case'demote':t.bl=true;ui.blShut.delete(b.id);save();render();toast('Moved to backlog');break;
   case'promote':t.bl=false;ui.fresh=t.id;save();render();toast('Moved to active');break;
+  case'detach':detachBacklog(b.id);break;
   case'bltog':ui.blShut.has(b.id)?ui.blShut.delete(b.id):ui.blShut.add(b.id);render();break;
   case'showdone':ui.showDone.has(b.id)?ui.showDone.delete(b.id):ui.showDone.add(b.id);render();break;
   case'bmenu':boardSheet(b.id);break;
@@ -647,6 +649,7 @@ function boardSheet(bid){
   <div class="g"><div class="icons">${Object.keys(ICON).map(k=>`<button data-x="ic" data-k="${k}" class="${b.icon==k?'on':''}">${sv(ICON[k],20,2.1)}</button>`).join('')}</div></div>
   <div class="g"><label class="row"><span class="l">Wide column</span><input type="checkbox" class="sw" id="bw" ${b.wide?'checked':''}></label></div>
   ${b.type=='list'?`<h4>Categories, comma-separated</h4><div class="g"><input class="inp" id="bc" value="${esc(b.cats.join(', '))}"></div>`:''}
+  ${!isNew&&b.type=='tasks'&&b.tasks.some(t=>t.bl&&!t.done)?`<button class="btn s" data-x="detach" style="margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:8px">${sv('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="16" rx="2" stroke-dasharray="3 2.5"/>',18,2)}Detach backlog into its own board (${b.tasks.filter(t=>t.bl&&!t.done).length})</button>`:''}
   ${isNew?'':`<div class="g"><div class="mv"><button data-x="up">↑ Move up</button><button data-x="down">↓ Move down</button></div></div><button class="danger" data-x="bdel">Delete board</button>`}</div>`};
  ov.hidden=false;draw();requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add('show')));
  const keep=()=>{const n=$('#bn');if(n)b.title=n.value;const c=$('#bc');if(c)b.cats=c.value.split(',').map(s=>s.trim()).filter(Boolean);if(b.type=='list'&&!(b.cats&&b.cats.length))b.cats=['Misc'];const w=$('#bw');if(w)b.wide=w.checked};
@@ -654,6 +657,7 @@ function boardSheet(bid){
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;keep();const i=S.boards.indexOf(b);switch(a.dataset.x){
   case'cancel':closeSheet();break;
   case'trello':pickTrello();break;
+  case'detach':closeSheet();detachBacklog(b.id);break;
   case'ok':if(!b.title.trim())b.title=b.type=='list'?'New list':'New board';if(isNew){if(b.type=='list'&&b.icon=='star')b.icon='cart';S.boards.push(b)}closeSheet();if(isNew)setTimeout(()=>boardsEl.scrollTo({left:boardsEl.scrollWidth,behavior:'smooth'}),420);break;
   case'type':b.type=a.dataset.k;draw();break;
   case'col':b.color=a.dataset.k;draw();break;
@@ -833,6 +837,12 @@ async function siriSheet(){
   if(a.dataset.x=='close')return closeSheet();
   if(a.dataset.x=='cp'){try{await navigator.clipboard.writeText(vals[a.dataset.k]);a.textContent='Copied';setTimeout(()=>a.textContent='Copy',1500)}catch(er){toast('Copy failed — long-press to select')}return}
   if(a.dataset.x=='regen'){await sb.from('quick_tokens').delete().eq('user_id',cloud.user.id);siriSheet();toast('New token — update it in the shortcut')}}}
+function detachBacklog(bid){const b=B(bid);if(!b)return;const before=JSON.stringify(S);
+ const moved=b.tasks.filter(t=>t.bl&&!t.done);if(!moved.length)return;
+ const nb={id:uid(),title:b.title+' Backlog',icon:b.icon,color:b.color,type:'tasks',wide:false,tasks:moved.map(t=>({...t,bl:false}))};
+ b.tasks=b.tasks.filter(t=>!(t.bl&&!t.done));S.boards.splice(S.boards.indexOf(b)+1,0,nb);save();render();
+ toastSnap(`“${nb.title}” created · ${moved.length} tasks`,before);
+ setTimeout(()=>{const el=boardsEl.querySelector(`.board[data-id="${nb.id}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'nearest',block:'nearest'})},120)}
 /* account sheet */
 const fmtT=d=>d?`${pad(d.getHours())}:${pad(d.getMinutes())}`:'—';
 const ST={ok:'Synced',sync:'Syncing…',offline:'Offline — changes are saved and will sync later',err:'Sync error',off:'Not connected'};
