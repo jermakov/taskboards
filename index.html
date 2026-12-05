@@ -238,7 +238,8 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
-.bdet{flex:none;margin:10px 14px 0 0;height:28px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ci,var(--c));background:color-mix(in srgb,var(--c) 12%,transparent)}
+.bdet{display:inline-flex;align-items:center;gap:3px;flex:none;margin:10px 14px 0 0;height:28px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ci,var(--c));background:color-mix(in srgb,var(--c) 12%,transparent)}
+.bh .bdet{margin:2px 0 0}
 .stack{flex:0 0 300px;display:flex;flex-direction:column;gap:12px;scroll-snap-align:start}
 .stack>.board{flex:none;width:100%}
 @media(max-width:600px){.stack{flex-basis:calc(100vw - 52px)}}
@@ -422,7 +423,7 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
  stop(){this.user=null;if(this.ch)sb.removeChannel(this.ch);this.ch=null;this.set('off')}};
 function apply(d,rv){if(!d||!Array.isArray(d.boards))return;S=d;S.v=rv;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  if(document.getElementById('ov').hidden)render();else cloud.pend=true}
-const ui={q:'',blShut:new Set(),exp:new Set(),showDone:new Set(),cat:{},fresh:null,focus:null,cols:0};
+const ui={q:'',exp:new Set(),showDone:new Set(),cat:{},fresh:null,focus:null,cols:0};
 const B=id=>S.boards.find(b=>b.id===id);
 
 const dueInfo=t=>due(t);
@@ -439,7 +440,7 @@ function matchQ(t){const q=ui.q.trim().toLowerCase();if(!q)return true;
 
 function ring(done,total){const C=2*Math.PI*6,p=total?done/total:0;
  return `<svg class="ring" width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2.4"/><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}" transform="rotate(-90 8 8)"/></svg>`}
-function card(t){
+function card(t,b){const src=b&&b.blOf&&B(b.blOf);
  const d=due(t),cl=t.checklist,dn=cl.filter(c=>c.done).length,open=ui.exp.has(t.id);
  const st=t.done?'':d&&(d.st=='today'||d.st=='over')?'st-'+d.st:'';
  return `<div class="card ${st} ${t.done?'isdone':''} ${ui.fresh==t.id?'new':''}" data-task="${t.id}">
@@ -447,21 +448,24 @@ function card(t){
   <div class="cb"><div class="ct">${esc(t.title)}</div>
   ${(d||cl.length||t.notes)?`<div class="meta">${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}</div>`:''}
   ${open&&cl.length?`<ul class="subs">${cl.map(c=>`<li class="${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-act="stog" data-s="${c.id}">${CHK}</button><span>${esc(c.text)}</span></li>`).join('')}</ul>`:''}
-  </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${!t.bl&&!t.done?`<button class="up dn" data-act="demote" aria-label="Move to backlog" title="Move to backlog">${sv('<path d="M12 5v14M6 13l6 6 6-6"/>',15,2.6)}</button>`:''}${t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="Make active" title="Make active">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
-function head(b,sub){return `<div class="bh"><span class="bi">${sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2>${esc(b.title)}</h2><p>${sub}</p></div><button class="ib" data-act="bmenu" aria-label="Board settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
+  </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${src&&!t.done?`<button class="up" data-act="promote" aria-label="Move to ${esc(src.title)}" title="Move to ${esc(src.title)}">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}${!src&&!t.bl&&!t.done?`<button class="up dn" data-act="demote" aria-label="Move to backlog" title="Move to backlog">${sv('<path d="M12 5v14M6 13l6 6 6-6"/>',15,2.6)}</button>`:''}${!src&&t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="Make active" title="Make active">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
+function head(b,sub,extra=''){return `<div class="bh"><span class="bi">${sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2>${esc(b.title)}</h2><p>${sub}</p></div>${extra}<button class="ib" data-act="bmenu" aria-label="Board settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
 function tasksBoard(b){
  const done=b.tasks.filter(t=>t.done&&matchQ(t)),open=ui.showDone.has(b.id);
  const now=b.tasks.filter(t=>!t.done&&!t.bl&&matchQ(t)),bl=b.tasks.filter(t=>!t.done&&t.bl&&matchQ(t));
  const act=b.tasks.filter(t=>!t.done&&!t.bl),blN=b.tasks.filter(t=>!t.done&&t.bl).length,td=act.filter(isToday).length,ov=act.filter(isOver).length;
  const sub=`${act.length} active${td?` · ${td} today`:''}${ov?` · ${ov} overdue`:''}`;
- const blOpen=!ui.blShut.has(b.id)||!!ui.q;
+ const blOpen=!b.blClosed||!!ui.q,det=b.det&&B(b.det),src=b.blOf&&B(b.blOf),noBl=!!(det||src);
+ const sub2=src?`${act.length} · backlog of ${esc(src.title)}`:sub;
+ const C=x=>card(x,b);
+ const extra=src?`<button class="ib" data-act="attach" title="Attach back to ${esc(src.title)}" aria-label="Attach back to ${esc(src.title)}" style="background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--ci,var(--c))">${sv('<path d="M15 6l-6 6 6 6"/>',16,2.6)}</button>`:'';
  const add=(sec,ph)=>`<form class="add s-${sec}" data-add="${b.id}" data-sec="${sec}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="${ph}" autocomplete="off" enterkeyhint="done"></form>`;
- return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,sub)}<div class="bbody">
- <div class="list" data-list="${b.id}" data-sec="now">${now.length?now.map(card).join(''):`<div class="empty">${ui.q?'Nothing found':'No active tasks — pull some from the backlog'}</div>`}</div>
+ return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,sub2,extra)}<div class="bbody">
+ <div class="list" data-list="${b.id}" data-sec="now">${now.length?now.map(C).join(''):`<div class="empty">${ui.q?'Nothing found':(src?'Backlog is empty':'No active tasks — pull some from the backlog')}</div>`}</div>
  ${add('now','New task')}
- ${done.length?`<button class="donebtn ${open?'open':''}" data-act="showdone">${sv('<path d="m9 6 6 6-6 6"/>',14,2.6)}Done · ${done.length}</button>${open?`<div class="dlist">${done.map(card).join('')}</div>`:''}`:''}
- </div><div class="bl ${blOpen?'open':''}"><div style="display:flex;align-items:center"><button class="blh" data-act="bltog" style="flex:1">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>Backlog</span><b>${blN}</b></button>${blN>=8?`<button class="bdet" data-act="detach" title="Detach backlog into its own board">Detach</button>`:''}</div>
- ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.length?bl.map(card).join(''):`<div class="empty">${ui.q?'Nothing found':'Empty. Everything “someday” goes here'}</div>`}</div>${add('bl','Add to backlog')}</div>`:''}</div></section>`}
+ ${done.length?`<button class="donebtn ${open?'open':''}" data-act="showdone">${sv('<path d="m9 6 6 6-6 6"/>',14,2.6)}Done · ${done.length}</button>${open?`<div class="dlist">${done.map(C).join('')}</div>`:''}`:''}
+ </div>${noBl?'</section>':`<div class="bl ${blOpen?'open':''}"><div style="display:flex;align-items:center"><button class="blh" data-act="bltog" style="flex:1">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>Backlog</span><b>${blN}</b></button>${blN?`<button class="bdet" data-act="detach" title="Detach backlog into its own board">${sv('<path d="M9 6l6 6-6 6"/>',13,2.6)}Detach</button>`:''}</div>
+ ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.length?bl.map(C).join(''):`<div class="empty">${ui.q?'Nothing found':'Empty. Everything “someday” goes here'}</div>`}</div>${add('bl','Add to backlog')}</div>`:''}</div></section>`}`}
 const CAT_HINT={cash:'Get some wine',rimi:'Milk or eggs',market:'Fresh fruits',depo:'Light bulb'};
 const catHint=c=>{const h=CAT_HINT[String(c).trim().toLowerCase()];return h?`${c}: ${h}…`:`Add to ${c}`};
 function listBoard(b){
@@ -514,10 +518,11 @@ boardsEl.addEventListener('click',e=>{
   case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;save();render();toast('Task completed')},450)}else{t.done=false;ui.fresh=t.id;save();render()}break;
   case'expand':ui.exp.has(t.id)?ui.exp.delete(t.id):ui.exp.add(t.id);render();break;
   case'stog':{const s=t.checklist.find(x=>x.id==a.dataset.s);s.done=!s.done;save();render();if(t.checklist.every(x=>x.done))toast('All subtasks done — close the task'.replace(' ✓',''));break}
-  case'demote':t.bl=true;ui.blShut.delete(b.id);save();render();toast('Moved to backlog');break;
-  case'promote':t.bl=false;ui.fresh=t.id;save();render();toast('Moved to active');break;
+  case'demote':{const db=b.det&&B(b.det);if(db){b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;db.tasks.unshift(t);save();render();toast(`Moved to ${db.title}`)}else{t.bl=true;delete b.blClosed;save();render();toast('Moved to backlog')}break}
+  case'promote':{const sb2=b.blOf&&B(b.blOf);if(sb2){b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;sb2.tasks.unshift(t);ui.fresh=t.id;save();render();toast(`Moved to ${sb2.title}`)}else{t.bl=false;ui.fresh=t.id;save();render();toast('Moved to active')}break}
+  case'attach':attachBacklog(b.id);break;
   case'detach':detachBacklog(b.id);break;
-  case'bltog':ui.blShut.has(b.id)?ui.blShut.delete(b.id):ui.blShut.add(b.id);render();break;
+  case'bltog':b.blClosed?delete b.blClosed:(b.blClosed=true);save();render();break;
   case'showdone':ui.showDone.has(b.id)?ui.showDone.delete(b.id):ui.showDone.add(b.id);render();break;
   case'bmenu':boardSheet(b.id);break;
   case'cat':ui.cat[b.id]=a.dataset.c;render();break;
@@ -531,7 +536,7 @@ boardsEl.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,inp=f.t;let v=inp.value.trim();if(!v)return;
  if(f.dataset.add){const b=B(f.dataset.add);let d=null;
   const m=v.match(/\s+(today|tomorrow|сегодня|завтра|послезавтра)$/i);if(m){d=addD({today:0,tomorrow:1,сегодня:0,завтра:1,послезавтра:2}[m[1].toLowerCase()]);v=v.slice(0,m.index)}
-  const t={id:uid(),title:v,done:false,bl:f.dataset.sec=='bl',due:d,flag:false,notes:'',checklist:[]};b.tasks.unshift(t);ui.fresh=t.id;ui.focus=b.id+'|'+f.dataset.sec}
+  const t={id:uid(),title:v,done:false,bl:f.dataset.sec=='bl',due:d,flag:false,notes:'',checklist:[]};placeTask(b,t);ui.fresh=t.id;ui.focus=b.id+'|'+f.dataset.sec}
  else{const b=B(f.dataset.iadd),cur=ui.cat[b.id]||b.cats[0];let q='';
   const m=v.match(/\s+((?:[x×х]\s?\d+)|(?:\d+(?:[.,]\d+)?\s*(?:kg|g|lb|oz|l|ml|pcs|pc|pack|bag|roll|m²|m2|m|кг|г|л|мл|шт|м²|м2|м|уп|меш|рул)\.?))$/i);
   if(m){q=m[1].replace(/^[xх]\s?/i,'×');v=v.slice(0,m.index)}
@@ -649,7 +654,7 @@ function boardSheet(bid){
   <div class="g"><div class="icons">${Object.keys(ICON).map(k=>`<button data-x="ic" data-k="${k}" class="${b.icon==k?'on':''}">${sv(ICON[k],20,2.1)}</button>`).join('')}</div></div>
   <div class="g"><label class="row"><span class="l">Wide column</span><input type="checkbox" class="sw" id="bw" ${b.wide?'checked':''}></label></div>
   ${b.type=='list'?`<h4>Categories, comma-separated</h4><div class="g"><input class="inp" id="bc" value="${esc(b.cats.join(', '))}"></div>`:''}
-  ${!isNew&&b.type=='tasks'&&b.tasks.some(t=>t.bl&&!t.done)?`<button class="btn s" data-x="detach" style="margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:8px">${sv('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="16" rx="2" stroke-dasharray="3 2.5"/>',18,2)}Detach backlog into its own board (${b.tasks.filter(t=>t.bl&&!t.done).length})</button>`:''}
+  ${!isNew&&b.type=='tasks'&&!b.blOf&&!(b.det&&B(b.det))&&b.tasks.some(t=>t.bl&&!t.done)?`<button class="btn s" data-x="detach" style="margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:8px">${sv('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="16" rx="2" stroke-dasharray="3 2.5"/>',18,2)}Detach backlog into its own board (${b.tasks.filter(t=>t.bl&&!t.done).length})</button>`:''}
   ${isNew?'':`<div class="g"><div class="mv"><button data-x="up">↑ Move up</button><button data-x="down">↓ Move down</button></div></div><button class="danger" data-x="bdel">Delete board</button>`}</div>`};
  ov.hidden=false;draw();requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add('show')));
  const keep=()=>{const n=$('#bn');if(n)b.title=n.value;const c=$('#bc');if(c)b.cats=c.value.split(',').map(s=>s.trim()).filter(Boolean);if(b.type=='list'&&!(b.cats&&b.cats.length))b.cats=['Misc'];const w=$('#bw');if(w)b.wide=w.checked};
@@ -665,7 +670,7 @@ function boardSheet(bid){
   case'up':if(i>0){S.boards.splice(i,1);S.boards.splice(i-1,0,b);save();render()}break;
   case'down':if(i<S.boards.length-1){S.boards.splice(i,1);S.boards.splice(i+1,0,b);save();render()}break;
   case'reset':{const before=JSON.stringify(S);S=seed();closeSheet();toastSnap('Demo reset',before);break}
-  case'bdel':{const before=JSON.stringify(S);S.boards.splice(i,1);closeSheet();toastSnap('Board deleted',before);break}}};
+  case'bdel':{const before=JSON.stringify(S);S.boards.splice(i,1);S.boards.forEach(x=>{if(x.det===b.id)delete x.det;if(x.blOf===b.id)delete x.blOf});closeSheet();toastSnap('Board deleted',before);break}}};
  if(isNew)setTimeout(()=>$('#bn')?.focus(),350);
 }
 
@@ -799,7 +804,7 @@ function quickSheet(){
    rec.onerror=()=>{toast('Dictation isn’t available here — use the 🎙 on the keyboard')};rec.start();a.style.background='color-mix(in srgb,var(--red) 20%,transparent)'}catch(er){toast('Dictation isn’t available here — use the 🎙 on the keyboard')}return}
   if(x=='go'){const{r,b,bl,due,its,title}=draw();if(!r.body)return;rec&&rec.stop();
    if(b.type=='list'){const cat=ui.cat[b.id]||b.cats[0];its.reverse().forEach(i=>b.items.unshift({id:uid(),text:i.text,cat,qty:i.qty,done:false}));toast(`Added ${its.length} to ${b.title}`)}
-   else{const t={id:uid(),title,done:false,bl,due,flag:false,notes:'',checklist:[]};b.tasks.unshift(t);ui.fresh=t.id;if(bl)ui.blShut.delete(b.id);toast(`Added to ${b.title}${bl?' · backlog':''}${due?' · '+dueInfo({due}).l:''}`)}
+   else{const t={id:uid(),title,done:false,bl,due,flag:false,notes:'',checklist:[]};placeTask(b,t);ui.fresh=t.id;toast(`Added to ${b.title}${bl?' · backlog':''}${due?' · '+dueInfo({due}).l:''}`)}
    ui.qlast=b.id;save();closeSheet();
    setTimeout(()=>{const el=boardsEl.querySelector(`.board[data-id="${b.id}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'start',block:'nearest'})},420)}};
 }
@@ -810,7 +815,7 @@ async function pullInbox(){if(!sb||!cloud.user||inboxBusy)return;inboxBusy=true;
   const{data,error}=await sb.from('task_inbox').delete().in('id',rows.map(r=>r.id)).select('id,text');if(error||!data||!data.length)return;
   const names=[];data.sort((a,b)=>a.id-b.id).forEach(r=>{const p=qParse(r.text);if(!p.body)return;const b=p.board;
    if(b.type=='list'){const cat=ui.cat[b.id]||b.cats[0];qItems(b,p.body).reverse().forEach(i=>b.items.unshift({id:uid(),text:i.text,cat,qty:i.qty,done:false}))}
-   else{const t={id:uid(),title:cap(p.body),done:false,bl:p.bl,due:p.due,flag:false,notes:'',checklist:[]};b.tasks.unshift(t);ui.fresh=t.id}
+   else{const t={id:uid(),title:cap(p.body),done:false,bl:p.bl,due:p.due,flag:false,notes:'',checklist:[]};placeTask(b,t);ui.fresh=t.id}
    names.push(cap(p.body))});
   if(names.length){save();render();toast(names.length==1?`From Siri: ${names[0]}`:`From Siri: ${names.length} tasks added`)}}
  finally{inboxBusy=false}}
@@ -837,12 +842,16 @@ async function siriSheet(){
   if(a.dataset.x=='close')return closeSheet();
   if(a.dataset.x=='cp'){try{await navigator.clipboard.writeText(vals[a.dataset.k]);a.textContent='Copied';setTimeout(()=>a.textContent='Copy',1500)}catch(er){toast('Copy failed — long-press to select')}return}
   if(a.dataset.x=='regen'){await sb.from('quick_tokens').delete().eq('user_id',cloud.user.id);siriSheet();toast('New token — update it in the shortcut')}}}
-function detachBacklog(bid){const b=B(bid);if(!b)return;const before=JSON.stringify(S);
- const moved=b.tasks.filter(t=>t.bl&&!t.done);if(!moved.length)return;
- const nb={id:uid(),title:b.title+' Backlog',icon:b.icon,color:b.color,type:'tasks',wide:false,tasks:moved.map(t=>({...t,bl:false}))};
- b.tasks=b.tasks.filter(t=>!(t.bl&&!t.done));S.boards.splice(S.boards.indexOf(b)+1,0,nb);save();render();
- toastSnap(`“${nb.title}” created · ${moved.length} tasks`,before);
+function placeTask(b,t){const db=t.bl&&b.det&&B(b.det);if(db){t.bl=false;db.tasks.unshift(t)}else{if(t.bl)delete b.blClosed;b.tasks.unshift(t)}}
+function detachBacklog(bid){const b=B(bid);if(!b||(b.det&&B(b.det)))return;const before=JSON.stringify(S);
+ const moved=b.tasks.filter(t=>t.bl);
+ const nb={id:uid(),title:b.title+' Backlog',icon:b.icon,color:b.color,type:'tasks',wide:false,blOf:b.id,tasks:moved.map(t=>({...t,bl:false}))};
+ b.tasks=b.tasks.filter(t=>!t.bl);b.det=nb.id;S.boards.splice(S.boards.indexOf(b)+1,0,nb);save();render();
+ toastSnap(`“${nb.title}” detached · ${moved.filter(t=>!t.done).length} tasks`,before);
  setTimeout(()=>{const el=boardsEl.querySelector(`.board[data-id="${nb.id}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'nearest',block:'nearest'})},120)}
+function attachBacklog(id){const nb=B(id),b=nb&&B(nb.blOf);if(!b)return;const before=JSON.stringify(S);
+ b.tasks.push(...nb.tasks.map(t=>({...t,bl:true})));delete b.det;delete b.blClosed;S.boards.splice(S.boards.indexOf(nb),1);save();render();
+ toastSnap(`Backlog attached back to ${b.title}`,before)}
 /* account sheet */
 const fmtT=d=>d?`${pad(d.getHours())}:${pad(d.getMinutes())}`:'—';
 const ST={ok:'Synced',sync:'Syncing…',offline:'Offline — changes are saved and will sync later',err:'Sync error',off:'Not connected'};
