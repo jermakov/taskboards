@@ -538,9 +538,9 @@ function boardSheet(bid){
   <div class="g"><div class="icons">${Object.keys(ICON).map(k=>`<button data-x="ic" data-k="${k}" class="${b.icon==k?'on':''}">${sv(ICON[k],20,2.1)}</button>`).join('')}</div></div>
   <div class="g"><label class="row"><span class="l">Широкая колонка</span><input type="checkbox" class="sw" id="bw" ${b.wide?'checked':''}></label></div>
   ${b.type=='list'?`<h4>Категории через запятую</h4><div class="g"><input class="inp" id="bc" value="${esc(b.cats.join(', '))}"></div>`:''}
-  ${isNew?'':`<div class="g"><div class="mv"><button data-x="up">↑ Выше</button><button data-x="down">↓ Ниже</button></div></div><button class="danger" data-x="bdel">Удалить доску</button>`}<p style="text-align:center;font-size:13px;color:var(--ink2);margin:16px 0 0">Демо-данные для примера, сохраняются в этом браузере · <button class="lnk" style="font-size:13px;min-height:0" data-x="reset">Сбросить демо</button></p></div>`};
+  ${isNew?'':`<div class="g"><div class="mv"><button data-x="up">↑ Выше</button><button data-x="down">↓ Ниже</button></div></div><button class="danger" data-x="bdel">Удалить доску</button>`}</div>`};
  ov.hidden=false;draw();requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add('show')));
- const keep=()=>{const n=$('#bn');if(n)b.title=n.value;const c=$('#bc');if(c)b.cats=c.value.split(',').map(s=>s.trim()).filter(Boolean);if(!b.cats.length)b.cats=['Разное'];const w=$('#bw');if(w)b.wide=w.checked};
+ const keep=()=>{const n=$('#bn');if(n)b.title=n.value;const c=$('#bc');if(c)b.cats=c.value.split(',').map(s=>s.trim()).filter(Boolean);if(b.type=='list'&&!(b.cats&&b.cats.length))b.cats=['Разное'];const w=$('#bw');if(w)b.wide=w.checked};
  sh.oninput=sh.onchange=()=>keep();sh.onsubmit=e=>e.preventDefault();
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;keep();const i=S.boards.indexOf(b);switch(a.dataset.x){
   case'cancel':closeSheet();break;
