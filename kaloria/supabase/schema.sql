@@ -141,32 +141,38 @@ create policy kaloria_foods_write on public.kaloria_foods for all to authenticat
 -- POST /rest/v1/rpc/kaloria_ingest_activity
 -- {"p_token":"…","p_day":"2026-12-03","p_active_kcal":540,"p_steps":8420}
 -- =====================================================================
+drop function if exists public.kaloria_ingest_activity(text, date, numeric, int);
 create or replace function public.kaloria_ingest_activity(
-  p_token text, p_day date, p_active_kcal numeric, p_steps int default null
+  p_token text, p_day date, p_active_kcal numeric default null, p_steps int default null,
+  p_weight_kg numeric default null, p_weight_day date default null
 ) returns text
 language plpgsql security definer set search_path = public as $$
-declare uid uuid;
+declare uid uuid; wday date;
 begin
   select user_id into uid from public.kaloria_tokens where token = p_token;
-  if uid is null then
-    raise exception 'invalid token' using errcode = '28000';
+  if uid is null then raise exception 'invalid token' using errcode = '28000'; end if;
+  if p_day < current_date - 7 or p_day > current_date + 1 then raise exception 'day out of range'; end if;
+  if p_active_kcal is not null or p_steps is not null then
+    insert into public.kaloria_activity (user_id, day, active_kcal, steps, updated_at)
+    values (uid, p_day, greatest(coalesce(p_active_kcal, 0), 0), p_steps, now())
+    on conflict (user_id, day) do update
+      -- за день значения только растут: пустое чтение (iPhone заблокирован) не затирает реальные данные
+      set active_kcal = greatest(public.kaloria_activity.active_kcal, excluded.active_kcal),
+          steps       = greatest(coalesce(public.kaloria_activity.steps, 0), coalesce(excluded.steps, 0)),
+          updated_at  = now();
   end if;
-  if p_day < current_date - 7 or p_day > current_date + 1 then
-    raise exception 'day out of range';
+  if p_weight_kg is not null and p_weight_kg > 20 and p_weight_kg < 400 then
+    wday := coalesce(p_weight_day, p_day);
+    if wday between current_date - 30 and current_date + 1 then
+      insert into public.kaloria_weights (user_id, day, kg) values (uid, wday, round(p_weight_kg, 1))
+      on conflict (user_id, day) do update set kg = excluded.kg;
+    end if;
   end if;
-  insert into public.kaloria_activity (user_id, day, active_kcal, steps, updated_at)
-  values (uid, p_day, greatest(coalesce(p_active_kcal, 0), 0), p_steps, now())
-  on conflict (user_id, day) do update
-    -- за день значения только растут: берём максимум, чтобы пустое чтение
-    -- (iPhone заблокирован → Health недоступен) не затёрло реальные данные
-    set active_kcal = greatest(public.kaloria_activity.active_kcal, excluded.active_kcal),
-        steps       = greatest(coalesce(public.kaloria_activity.steps, 0), coalesce(excluded.steps, 0)),
-        updated_at  = now();
   return 'ok';
 end $$;
 
-revoke all on function public.kaloria_ingest_activity(text, date, numeric, int) from public;
-grant execute on function public.kaloria_ingest_activity(text, date, numeric, int) to anon, authenticated;
+revoke all on function public.kaloria_ingest_activity(text, date, numeric, int, numeric, date) from public;
+grant execute on function public.kaloria_ingest_activity(text, date, numeric, int, numeric, date) to anon, authenticated;
 
 -- ---------- права для API (общий проект Family Cal) ----------
 grant select, insert, update, delete on public.kaloria_settings, public.kaloria_foods, public.kaloria_favorites, public.kaloria_entries,
