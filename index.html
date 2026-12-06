@@ -239,6 +239,17 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
+.meta .rc{color:var(--ci,var(--c))!important;font-weight:600}
+.tp{position:fixed;inset:0;z-index:80;background:#000;color:#fff;display:flex;flex-direction:column}
+.tp-txt::before{content:"";display:block;height:36vh}.tp-txt::after{content:"";display:block;height:60vh}
+.tp-txt{flex:1;min-height:0;overflow-y:auto;padding:0 7vw;font-size:var(--fs,40px);line-height:1.45;font-weight:600;white-space:pre-wrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tp-txt::-webkit-scrollbar{display:none}
+.tp.mir .tp-txt{transform:scaleX(-1)}
+.tp::before{content:"";position:absolute;left:0;right:0;top:38vh;height:3px;background:rgba(255,203,36,.6);pointer-events:none}
+.tp-bar{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 12px max(14px,env(safe-area-inset-bottom));background:rgba(28,28,30,.92)}
+.tp-bar button{min-width:42px;height:44px;padding:0 10px;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-size:16px;font-weight:600}
+.tp-bar button.pp{background:#FFCB24;color:#2B2200;min-width:64px}
+.tp-bar span{font-size:14px;color:rgba(255,255,255,.7);min-width:58px;text-align:center}
 .dpill{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 7px);z-index:30;display:flex;align-items:center;gap:7px;height:40px;padding:0 8px 0 14px;border-radius:999px;background:var(--green);color:#fff;font-weight:600;font-size:15px;box-shadow:0 10px 24px -10px var(--sh)}
 .dpill[hidden]{display:none}
 .dpill span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.25);font-size:12px}
@@ -455,7 +466,7 @@ function card(t,b){const src=b&&b.blOf&&B(b.blOf);
  return `<div class="card ${st} ${t.done?'isdone':''} ${ui.fresh==t.id?'new':''}" data-task="${t.id}">
   <button class="chk ${t.done?'on':''}" data-act="toggle" aria-label="Done">${CHK}</button>
   <div class="cb"><div class="ct">${esc(t.title)}</div>
-  ${(d||cl.length||t.notes||(t.done&&t.doneAt&&ui.doneMode))?`<div class="meta">${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}${t.done&&t.doneAt&&ui.doneMode?`<span class="nt">Completed ${MON[new Date(t.doneAt).getMonth()]} ${new Date(t.doneAt).getDate()}</span>`:''}</div>`:''}
+  ${(d||cl.length||t.notes||t.cat||t.script||(t.done&&t.doneAt&&ui.doneMode))?`<div class="meta">${t.cat&&b&&b.reels?`<span class="nt rc">${esc(t.cat)}</span>`:''}${t.script&&b&&b.reels?`<span class="nt">${sv('<path d="M7 5v14l12-7z"/>',12,2.4)}${fmtDur(wordCount(t.script))}</span>`:''}${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}${t.done&&t.doneAt&&ui.doneMode?`<span class="nt">Completed ${MON[new Date(t.doneAt).getMonth()]} ${new Date(t.doneAt).getDate()}</span>`:''}</div>`:''}
   ${open&&cl.length?`<ul class="subs">${cl.map(c=>`<li class="${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-act="stog" data-s="${c.id}">${CHK}</button><span>${esc(c.text)}</span></li>`).join('')}</ul>`:''}
   </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${src&&!t.done?`<button class="up" data-act="promote" aria-label="Move to ${esc(src.title)}" title="Move to ${esc(src.title)}">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}${!src&&!t.bl&&!t.done?`<button class="up dn" data-act="demote" aria-label="Move to backlog" title="Move to backlog">${sv('<path d="M12 5v14M6 13l6 6 6-6"/>',15,2.6)}</button>`:''}${!src&&t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="Make active" title="Make active">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
 function head(b,sub,extra=''){return `<div class="bh"><span class="bi">${sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2>${esc(b.title)}</h2><p>${sub}</p></div>${extra}<button class="ib" data-act="bmenu" aria-label="Board settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
@@ -467,14 +478,16 @@ function tasksBoard(b){
  const blOpen=!b.blClosed||!!ui.q,det=b.det&&B(b.det),src=b.blOf&&B(b.blOf),noBl=!!(det||src);
  const sub2=src?`${act.length} · backlog of ${esc(src.title)}`:sub;
  const C=x=>card(x,b);
+ const tf=b.reels&&ui.tagf&&ui.tagf[b.id];const byTag=x=>!tf||x.cat===tf;
+ const chips=b.reels&&(b.tags||[]).length?`<div class="cats" style="padding:0 16px 8px">${['',...b.tags].map(c=>`<button class="chip ${(tf||'')===c?'on':''}" data-act="tagf" data-c="${esc(c)}">${c?esc(c):'All'}</button>`).join('')}</div>`:'';
  const extra=src?`<button class="ib" data-act="attach" title="Attach back to ${esc(src.title)}" aria-label="Attach back to ${esc(src.title)}" style="background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--ci,var(--c))">${sv('<path d="M15 6l-6 6 6 6"/>',16,2.6)}</button>`:'';
  const add=(sec,ph)=>`<form class="add s-${sec}" data-add="${b.id}" data-sec="${sec}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="${ph}" autocomplete="off" enterkeyhint="done"></form>`;
- return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,sub2,extra)}<div class="bbody">
- <div class="list" data-list="${b.id}" data-sec="now">${now.length?now.map(C).join(''):`<div class="empty">${ui.q?'Nothing found':(src?'Backlog is empty':'No active tasks — pull some from the backlog')}</div>`}</div>
+ return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,sub2,extra)}${chips}<div class="bbody">
+ <div class="list" data-list="${b.id}" data-sec="now">${now.filter(byTag).length?now.filter(byTag).map(C).join(''):`<div class="empty">${ui.q?'Nothing found':(src?'Backlog is empty':'No active tasks — pull some from the backlog')}</div>`}</div>
  ${add('now','New task')}
  ${done.length?`<button class="donebtn ${open?'open':''}" data-act="showdone">${sv('<path d="m9 6 6 6-6 6"/>',14,2.6)}Done · ${done.length}</button>${open?`<div class="dlist">${done.map(C).join('')}</div>`:''}`:''}
  </div>${noBl?'</section>':`<div class="bl ${blOpen?'open':''}"><div style="display:flex;align-items:center"><button class="blh" data-act="bltog" style="flex:1">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>Backlog</span><b>${blN}</b></button>${blN?`<button class="bdet" data-act="detach" title="Detach backlog into its own board">${sv('<path d="M9 6l6 6-6 6"/>',13,2.6)}Detach</button>`:''}</div>
- ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.length?bl.map(C).join(''):`<div class="empty">${ui.q?'Nothing found':'Empty. Everything “someday” goes here'}</div>`}</div>${add('bl','Add to backlog')}</div>`:''}</div></section>`}`}
+ ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.filter(byTag).length?bl.filter(byTag).map(C).join(''):`<div class="empty">${ui.q?'Nothing found':'Empty. Everything “someday” goes here'}</div>`}</div>${add('bl','Add to backlog')}</div>`:''}</div></section>`}`}
 const CAT_HINT={cash:'Get some wine',rimi:'Milk or eggs',market:'Fresh fruits',depo:'Light bulb',other:'Anything else'};
 const catHint=c=>{const h=CAT_HINT[String(c).trim().toLowerCase()];return h?`${c}: ${h}…`:`Add to ${c}`};
 function listBoard(b){
@@ -545,6 +558,7 @@ boardsEl.addEventListener('click',e=>{
   case'promote':{const sb2=b.blOf&&B(b.blOf);if(sb2){b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;sb2.tasks.unshift(t);ui.fresh=t.id;save();render();toast(`Moved to ${sb2.title}`)}else{t.bl=false;ui.fresh=t.id;save();render();toast('Moved to active')}break}
   case'attach':attachBacklog(b.id);break;
   case'detach':detachBacklog(b.id);break;
+  case'tagf':ui.tagf=ui.tagf||{};ui.tagf[b.id]=a.dataset.c||'';render();break;
   case'bltog':b.blClosed?delete b.blClosed:(b.blClosed=true);save();render();break;
   case'showdone':ui.showDone.has(b.id)?ui.showDone.delete(b.id):ui.showDone.add(b.id);render();break;
   case'bmenu':boardSheet(b.id);break;
@@ -650,6 +664,31 @@ function itemSheet(bid,iid){
   case'sdel':it.sub=it.sub.filter(x=>x.id!=a.dataset.s);save();subs();break;
   case'del':{const before=JSON.stringify(S);b.items=b.items.filter(x=>x!==it);closeSheet();toastSnap('Item deleted',before);break}}};
 }
+const wordCount=s=>String(s||'').trim().split(/\s+/).filter(Boolean).length;
+const fmtDur=w=>{const sec=Math.round(w/150*60);return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`};
+function teleprompter(t){
+ let st={};try{st=JSON.parse(localStorage.getItem('boards-tp')||'{}')}catch(e){}
+ let speed=st.speed||40,fs=st.fs||40,mir=!!st.mir,play=false,raf=0,last=0,lock=null;
+ const keep=()=>{try{localStorage.setItem('boards-tp',JSON.stringify({speed,fs,mir}))}catch(e){}};
+ const el=document.createElement('div');el.className='tp'+(mir?' mir':'');
+ el.innerHTML=`<div class="tp-txt" style="--fs:${fs}px">${esc((t.script||'').trim()||'No script yet. Paste it into the Script field.')}</div>
+ <div class="tp-bar"><button data-t="x" aria-label="Close">✕</button><button data-t="s-">−</button><span id="tps">${speed} px/s</span><button data-t="s+">+</button>
+ <button data-t="pp" class="pp">▶</button><button data-t="f-">A−</button><button data-t="f+">A+</button><button data-t="m" aria-label="Mirror">⇋</button><button data-t="r" aria-label="Restart">↺</button></div>`;
+ document.body.append(el);const tx=el.querySelector('.tp-txt'),pp=el.querySelector('[data-t=pp]');
+ const tick=ts=>{if(!play)return;const dt=last?(ts-last)/1000:0;last=ts;tx.scrollTop+=speed*dt;if(tx.scrollTop+tx.clientHeight>=tx.scrollHeight-2){setPlay(false)}else raf=requestAnimationFrame(tick)};
+ const setPlay=v=>{play=v;pp.textContent=v?'❚❚':'▶';last=0;cancelAnimationFrame(raf);if(v){raf=requestAnimationFrame(tick);try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}}else if(lock){lock.release().catch(()=>{});lock=null}};
+ tx.addEventListener('click',()=>setPlay(!play));
+ el.querySelector('.tp-bar').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;switch(b.dataset.t){
+  case'x':setPlay(false);el.remove();break;
+  case'pp':setPlay(!play);break;
+  case's-':speed=Math.max(10,speed-5);break;case's+':speed=Math.min(200,speed+5);break;
+  case'f-':fs=Math.max(20,fs-4);tx.style.setProperty('--fs',fs+'px');break;case'f+':fs=Math.min(96,fs+4);tx.style.setProperty('--fs',fs+'px');break;
+  case'm':mir=!mir;el.classList.toggle('mir',mir);break;
+  case'r':tx.scrollTop=0;setPlay(false);break}
+  el.querySelector('#tps').textContent=speed+' px/s';keep()};
+ const kd=e=>{if(!document.body.contains(el))return removeEventListener('keydown',kd);if(e.key==' '){e.preventDefault();setPlay(!play)}else if(e.key=='Escape'){setPlay(false);el.remove()}};
+ addEventListener('keydown',kd);
+ try{el.requestFullscreen&&el.requestFullscreen().catch(()=>{})}catch(e){}}
 function taskSheet(bid,tid){
  let b=B(bid);const t=b.tasks.find(x=>x.id==tid);
  const qd=[['Today',0],['Tomorrow',1],['In a week',7]];
@@ -663,19 +702,24 @@ function taskSheet(bid,tid){
    <div class="quick" id="qd">${qd.map(([l,n])=>`<button data-x="qd" data-n="${n}" class="${t.due==addD(n)?'on':''}">${l}</button>`).join('')}<button data-x="qd" data-n="" class="${t.due?'':'on'}">No date</button></div>
    <label class="row"><span class="ico" style="--c:var(--orange);--on:var(--orange-on)">${sv(I_FLAG,17,2.3)}</span><span class="l">Flag</span><input type="checkbox" class="sw" id="sf" ${t.flag?'checked':''}></label>
   </div>
-  <h4><span>Subtasks</span><span id="sp"></span></h4><div class="bar"><i id="bar"></i></div>
+  ${b.reels?`<h4>Category</h4><div class="cats" id="rcat" style="padding:0 0 4px;flex-wrap:wrap">${(b.tags||[]).length?(b.tags||[]).map(c=>`<button type="button" class="chip ${t.cat==c?'on':''}" data-x="rcat" data-k="${esc(c)}">${esc(c)}</button>`).join(''):'<span class="hint" style="margin:0">Add categories in the board settings (⋯)</span>'}</div>`:''}
+  <h4><span>${b.reels?'Talking points':'Subtasks'}</span><span id="sp"></span></h4><div class="bar"><i id="bar"></i></div>
   <div class="g" id="subs"></div>
+  ${b.reels?`<h4><span>Script</span><span id="scm"></span></h4><div class="g"><textarea class="notes" id="scr" style="min-height:180px;font-size:17px;line-height:1.5" placeholder="Paste the full teleprompter script">${esc(t.script||'')}</textarea></div>
+  <button class="btn" data-x="prompt" style="display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 6px">${sv('<path d="M7 5v14l12-7z"/>',18,2.2)}Open teleprompter</button>`:''}
   <h4>Notes</h4><div class="g"><textarea class="notes" id="sn" placeholder="Add a note">${esc(t.notes)}</textarea></div>
   <button class="danger" data-x="del">Delete task</button></div>`);
  const subs=(focus)=>{const cl=t.checklist,dn=cl.filter(c=>c.done).length;
   $('#sp').textContent=cl.length?`${dn} of ${cl.length}`:'';$('#bar').style.width=cl.length?dn/cl.length*100+'%':'0';
   $('#subs').innerHTML=cl.map(c=>`<div class="row sub ${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-x="stog" data-s="${c.id}">${CHK}</button><input class="si" data-s="${c.id}" value="${esc(c.text)}"><button class="x" data-x="sdel" data-s="${c.id}" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`).join('')+
-  `<form class="row sadd" id="sadd"><span class="plus" style="background:var(--blue)">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input placeholder="Add subtask" enterkeyhint="done" autocomplete="off"></form>`;
+  `<form class="row sadd" id="sadd"><span class="plus" style="background:var(--blue)">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input placeholder="${b.reels?'Add a talking point':'Add subtask'}" enterkeyhint="done" autocomplete="off"></form>`;
   if(focus)$('#sadd input').focus()};
  subs();const tta=$('#tt');grow(tta);
+ const scm=()=>{const m=$('#scm');if(m){const w=wordCount(t.script);m.textContent=w?`${w} words · ~${fmtDur(w)}`:''}};scm();
  sh.oninput=e=>{const el=e.target;
   if(el.id=='tt'){t.title=el.value.replace(/\n/g,' ');grow(el)}
   else if(el.id=='sn')t.notes=el.value;
+  else if(el.id=='scr'){t.script=el.value;scm()}
   else if(el.classList.contains('si'))t.checklist.find(c=>c.id==el.dataset.s).text=el.value;save()};
  sh.onchange=e=>{const el=e.target;
   if(el.id=='sd'){t.due=el.value||null;sh.querySelectorAll('#qd button').forEach(x=>x.classList.toggle('on',x.dataset.n===''?!t.due:t.due==addD(+x.dataset.n)))}
@@ -687,6 +731,8 @@ function taskSheet(bid,tid){
   case'close':closeSheet();break;
   case'done':t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;a.classList.toggle('on',t.done);save();break;
   case'qd':t.due=a.dataset.n===''?null:addD(+a.dataset.n);$('#sd').value=t.due||'';sh.querySelectorAll('#qd button').forEach(x=>x.classList.toggle('on',x===a));save();break;
+  case'rcat':t.cat=t.cat==a.dataset.k?undefined:a.dataset.k;if(!t.cat)delete t.cat;sh.querySelectorAll('#rcat .chip').forEach(x=>x.classList.toggle('on',x.dataset.k===t.cat));save();break;
+  case'prompt':teleprompter(t);break;
   case'sec':t.bl=a.dataset.k=='1';sh.querySelectorAll('#sst button').forEach(x=>x.classList.toggle('on',x===a));save();break;
   case'stog':{const s=t.checklist.find(c=>c.id==a.dataset.s);s.done=!s.done;save();subs();break}
   case'sdel':t.checklist=t.checklist.filter(c=>c.id!=a.dataset.s);save();subs();break;
@@ -705,11 +751,13 @@ function boardSheet(bid){
   <div class="g"><div class="colors">${COLORS.map(c=>`<button data-x="col" data-k="${c}" class="${b.color==c?'on':''}" style="--k:var(--${c})" aria-label="${c}"></button>`).join('')}</div></div>
   <div class="g"><div class="icons">${Object.keys(ICON).map(k=>`<button data-x="ic" data-k="${k}" class="${b.icon==k?'on':''}">${sv(ICON[k],20,2.1)}</button>`).join('')}</div></div>
   <div class="g"><label class="row"><span class="l">Wide column</span><input type="checkbox" class="sw" id="bw" ${b.wide?'checked':''}></label></div>
+  ${b.type=='tasks'?`<div class="g"><label class="row"><span class="l">Reels board<br><span style="font-size:13px;color:var(--ink2)">Script, teleprompter and categories</span></span><input type="checkbox" class="sw" id="brl" ${b.reels?'checked':''}></label></div>
+  ${b.reels?`<h4>Reel categories, comma-separated</h4><div class="g"><input class="inp" id="btg" placeholder="e.g. Tips, Behind the scenes, Story" value="${esc((b.tags||[]).join(', '))}"></div>`:''}`:''}
   ${b.type=='list'?`<h4>Categories, comma-separated</h4><div class="g"><input class="inp" id="bc" value="${esc(b.cats.join(', '))}"></div>`:''}
   ${!isNew&&b.type=='tasks'&&!b.blOf&&!(b.det&&B(b.det))&&b.tasks.some(t=>t.bl&&!t.done)?`<button class="btn s" data-x="detach" style="margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:8px">${sv('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="16" rx="2" stroke-dasharray="3 2.5"/>',18,2)}Detach backlog into its own board (${b.tasks.filter(t=>t.bl&&!t.done).length})</button>`:''}
   ${isNew?'':`<div class="g"><div class="mv"><button data-x="up">↑ Move up</button><button data-x="down">↓ Move down</button></div></div><button class="danger" data-x="bdel">Delete board</button>`}</div>`};
  ov.hidden=false;draw();requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add('show')));
- const keep=()=>{const n=$('#bn');if(n)b.title=n.value;const c=$('#bc');if(c)b.cats=c.value.split(',').map(s=>s.trim()).filter(Boolean);if(b.type=='list'&&!(b.cats&&b.cats.length))b.cats=['Misc'];const w=$('#bw');if(w)b.wide=w.checked};
+ const keep=()=>{const n=$('#bn');if(n)b.title=n.value;const c=$('#bc');if(c)b.cats=c.value.split(',').map(s=>s.trim()).filter(Boolean);if(b.type=='list'&&!(b.cats&&b.cats.length))b.cats=['Misc'];const w=$('#bw');if(w)b.wide=w.checked;const rl=$('#brl');if(rl){const was=!!b.reels;b.reels=rl.checked;if(!b.reels)delete b.reels;if(was!==!!b.reels)setTimeout(draw,0)}const tg=$('#btg');if(tg)b.tags=tg.value.split(',').map(x=>x.trim()).filter(Boolean)};
  sh.oninput=sh.onchange=()=>keep();sh.onsubmit=e=>e.preventDefault();
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;keep();const i=S.boards.indexOf(b);switch(a.dataset.x){
   case'cancel':closeSheet();break;
