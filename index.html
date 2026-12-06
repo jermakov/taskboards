@@ -239,6 +239,7 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
+.card.ex{cursor:pointer}.card.ex .exf{width:22px;height:22px;margin-top:11px;border-radius:6px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--ci,var(--c));background:color-mix(in srgb,var(--c) 14%,transparent)}
 .meta .rc{color:var(--ci,var(--c))!important;font-weight:600}
 .tp{position:fixed;inset:0;z-index:80;background:#000;color:#fff;display:flex;flex-direction:column}
 .tp-txt::before{content:"";display:block;height:36vh}.tp-txt::after{content:"";display:block;height:60vh}
@@ -439,8 +440,8 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
  listen(){if(this.ch)sb.removeChannel(this.ch);
   this.ch=sb.channel('tb-'+this.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'task_inbox',filter:'user_id=eq.'+this.user.id},()=>pullInbox()).on('postgres_changes',{event:'*',schema:'public',table:'task_boards',filter:'user_id=eq.'+this.user.id},p=>{
    const r=p.new;if(!r||!r.data||r.device===DEV)return;const rv=Date.parse(r.updated_at);if(rv>(S.v||0)){apply(r.data,rv);this.set('ok')}}).subscribe()},
- async start(u){this.user=u;const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen();pullInbox()},
- stop(){this.user=null;if(this.ch)sb.removeChannel(this.ch);this.ch=null;this.set('off')}};
+ async start(u){this.user=u;const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen();pullInbox();fetchEx()},
+ stop(){this.user=null;ui.ex=null;if(this.ch)sb.removeChannel(this.ch);this.ch=null;this.set('off')}};
 function apply(d,rv){if(!d||!Array.isArray(d.boards))return;S=d;S.v=rv;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  if(document.getElementById('ov').hidden)render();else cloud.pend=true}
 const ui={q:'',exp:new Set(),showDone:new Set(),cat:{},fresh:null,focus:null,cols:0};
@@ -514,7 +515,37 @@ function stackBoards(el){
  for(const g of groups){if(g.items.length<2)continue;const st=document.createElement('div');st.className='stack';g.items[0].before(st);g.items.forEach(b=>st.append(b))}}
 let rsT,rsWH=innerWidth+'x'+innerHeight;
 addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{const k=innerWidth+'x'+innerHeight;if(k!==rsWH){rsWH=k;render()}},180)});
-function doneBoard(b){
+/* ---------- Brand board (read from Editorix) ---------- */
+const EX_DAYS=7,EX_FMT={video:'Video',long:'Long video',post:'Post',carousel:'Carousel',image:'Image',poll:'Poll',article:'Article',task:'Task',engage:'Engage'};
+const exOpen=d=>!/done|publish|posted|complete|archiv|cancel/i.test(d.status||'');
+let exT=0;
+async function fetchEx(){if(!sb||!cloud.user||!S.boards.some(b=>b.type=='editorix'))return;
+ const{data,error}=await sb.from('editorix_items').select('id,data');if(error){ui.exErr=error.message;render();return}
+ ui.ex=(data||[]).map(r=>({...r.data,id:r.id}));ui.exErr=null;render()}
+setInterval(()=>{if(document.visibilityState=='visible')fetchEx()},5*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')fetchEx()});
+function exItems(){const today=ymd(new Date()),to=addD(EX_DAYS);
+ return(ui.ex||[]).filter(d=>d.date&&d.date<=to&&exOpen(d)&&(d.date>=today||true)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time||'').localeCompare(String(b.time||'')))}
+function exBoard(b){if(!ui.ex&&!ui.exErr&&!ui.exLoading&&sb&&cloud.user){ui.exLoading=1;setTimeout(()=>fetchEx().finally(()=>ui.exLoading=0),0)}const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;
+ const q=ui.q.trim().toLowerCase();const its=exItems().filter(d=>!q||(d.title+' '+(d.hook||'')).toLowerCase().includes(q));
+ const body=!sb||!cloud.user?`<div class="empty">Sign in to see Editorix tasks</div>`:ui.exErr?`<div class="empty">Couldn’t load Editorix: ${esc(ui.exErr)}</div>`:!ui.ex?`<div class="empty">Loading…</div>`:
+  its.length?its.map(d=>{const di=due({due:d.date,done:false}),ck=d.check||[],dn=ck.filter(c=>c.d).length;
+   return `<div class="card ex ${di&&(di.st=='today'||di.st=='over')?'st-'+di.st:''}" data-ex="${esc(d.id)}"><span class="exf">${esc((EX_FMT[d.fmt]||d.fmt||'•').slice(0,1))}</span>
+   <div class="cb"><div class="ct">${esc(d.title||d.hook||'Untitled')}</div><div class="meta"><span class="due ${di?di.st:''}">${di?di.l:''}${d.time?' · '+esc(d.time):''}</span><span class="nt">${esc(EX_FMT[d.fmt]||d.fmt||'')}${d.status&&d.status!='todo'?' · '+esc(d.status):''}</span>${ck.length?`<span class="sp">${ring(dn,ck.length)}${dn}/${ck.length}</span>`:''}</div></div></div>`}).join('')
+  :`<div class="empty">Nothing in Editorix for the next ${EX_DAYS} days</div>`;
+ return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,ui.ex?`${its.length} · next ${EX_DAYS} days · Editorix`:'From Editorix')}<div class="bbody"><div class="list">${body}</div></div></section>`}
+function exSheet(id){const d=(ui.ex||[]).find(x=>x.id==id);if(!d)return;const b=S.boards.find(x=>x.type=='editorix')||{color:'purple'};const di=due({due:d.date,done:false});
+ const ck=d.check||[],plats=(d.plats||[]).join(', ');
+ openSheet(`<div class="sh-h"><span></span><b>Editorix</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b" style="--c:var(--${b.color})">
+  <div style="font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.25;padding:6px 2px 12px">${esc(d.title||'Untitled')}</div>
+  <div class="g">${[['Date',(di?di.l:'')+(d.time?' · '+d.time:'')],['Format',EX_FMT[d.fmt]||d.fmt],['Status',d.status],['Phase',d.phase],['Platforms',plats]].filter(x=>x[1]).map(([l,v])=>`<div class="row"><span class="l">${l}</span><span style="color:var(--ink2)">${esc(v)}</span></div>`).join('')}</div>
+  ${d.hook?`<h4>Hook</h4><div class="g" style="padding:12px 14px;font-size:17px;font-weight:600">${esc(d.hook)}</div>`:''}
+  ${ck.length?`<h4><span>Checklist</span><span>${ck.filter(c=>c.d).length} of ${ck.length}</span></h4><div class="g">${ck.map(c=>`<div class="row"><span class="chk sm ${c.d?'on':''}" style="--k:var(--c)">${CHK}</span><span class="l" style="${c.d?'color:var(--ink2)':''}">${esc(c.t)}</span></div>`).join('')}</div>`:''}
+  ${d.notes?`<h4>Notes</h4><div class="g" style="padding:12px 14px;white-space:pre-wrap">${esc(d.notes)}</div>`:''}
+  ${d.script?`<h4>Script</h4><div class="g" style="padding:12px 14px;white-space:pre-wrap;font-size:16px;line-height:1.5;max-height:40vh;overflow:auto">${esc(d.script)}</div>`:''}
+  <p class="hint" style="margin-top:12px">Read-only here. Edit and mark progress in Editorix.</p></div>`);
+ sh.oninput=sh.onchange=null;sh.onsubmit=e=>e.preventDefault();sh.onclick=e=>{if(e.target.closest('[data-x=close]'))closeSheet()}}
+function doneBoard(b){if(b.type=='editorix')return '';
  const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;
  if(b.type=='list'){const got=b.items.filter(i=>i.done&&(!ui.q||i.text.toLowerCase().includes(ui.q.trim().toLowerCase())));
   return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,`${got.length} in cart`)}<div class="bbody">
@@ -529,6 +560,7 @@ function render(){
  el.querySelectorAll('.board').forEach(x=>{const bb=x.querySelector('.bbody');if(bb)sc[x.dataset.id]=bb.scrollTop});
  const q=ui.q.trim().toLowerCase();
  el.innerHTML=ui.doneMode?S.boards.map(doneBoard).join(''):S.boards.map(b=>{
+  if(b.type=='editorix')return exBoard(b);
   if(b.type=='list')return(!q||b.items.some(i=>i.text.toLowerCase().includes(q)))?listBoard(b):'';
   const vis=b.tasks.filter(t=>!t.done&&matchQ(t));
   return(!q||vis.length)?tasksBoard(b):''}).join('');
@@ -549,6 +581,7 @@ const boardsEl=$('#boards');let suppress=false;
 boardsEl.addEventListener('click',e=>{
  if(suppress)return;
  const a=e.target.closest('[data-act]'),cEl=e.target.closest('.card'),bEl=e.target.closest('.board');if(a&&a.dataset.act=='newb')return boardSheet(null);if(!bEl)return;
+ {const xc=e.target.closest('[data-ex]');if(xc&&!a)return exSheet(xc.dataset.ex);if(B(bEl.dataset.id)?.type=='editorix'&&!(a&&a.dataset.act=='bmenu'))return}
  const b=B(bEl.dataset.id),t=cEl&&b.tasks?.find(x=>x.id==cEl.dataset.task),iEl=e.target.closest('.item'),it=iEl&&b.items?.find(x=>x.id==iEl.dataset.item);
  if(a){switch(a.dataset.act){
   case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;t.doneAt=Date.now();save();render();toast('Task completed')},450)}else{t.done=false;delete t.doneAt;ui.fresh=t.id;save();render();if(ui.doneMode)toast('Restored to '+(t.bl?'backlog':'active'))}break;
@@ -828,7 +861,7 @@ const QSYN={work:['работ','рабоч','офис','work','job'],home:['до
 const QE='(?=$|[\\s,.;:!?])';
 const stem=w=>w.toLowerCase().replace(/[«»"']/g,'').slice(0,Math.min(4,w.length));
 function qBoard(word){if(!word)return null;const w=word.toLowerCase().replace(/[«»"':,.]/g,'');if(w.length<3)return null;
- for(const b of S.boards){const tws=b.title.toLowerCase().split(/\s+/).filter(x=>x.length>=3);
+ for(const b of S.boards){if(b.type=='editorix')continue;const tws=b.title.toLowerCase().split(/\s+/).filter(x=>x.length>=3);
   if(tws.some(tw=>w.startsWith(stem(tw))||tw.startsWith(stem(w))))return b;
   if((QSYN[b.icon]||[]).some(sy=>w.startsWith(sy)))return b}
  return null}
@@ -882,7 +915,7 @@ function quickSheet(){
   $('#qpv').innerHTML=r.body?`<h4>Will add</h4><div class="g" style="padding:12px 14px">
    ${isList?its.map(i=>`<div style="font-size:17px;font-weight:600;padding:2px 0">${esc(i.text)}${i.qty?` <span class="qty" style="--c:var(--${b.color})">${esc(i.qty)}</span>`:''}</div>`).join(''):`<div style="font-size:18px;font-weight:600;line-height:1.3">${esc(title)}</div>`}
    </div><h4>Board${r.why=='default'&&!ov2.board?' <span style="font-weight:400">· not named, using default</span>':''}</h4>
-   <div class="cats" style="padding:0 0 4px;flex-wrap:wrap">${S.boards.map(x=>`<button type="button" class="chip ${x===b?'on':''}" style="--c:var(--${x.color});--on:var(--${x.color}-on,#fff)" data-x="qb" data-k="${x.id}">${esc(x.title)}</button>`).join('')}</div>
+   <div class="cats" style="padding:0 0 4px;flex-wrap:wrap">${S.boards.filter(x=>x.type!='editorix').map(x=>`<button type="button" class="chip ${x===b?'on':''}" style="--c:var(--${x.color});--on:var(--${x.color}-on,#fff)" data-x="qb" data-k="${x.id}">${esc(x.title)}</button>`).join('')}</div>
    ${isList?'':`<h4>Section and date</h4><div class="cats" style="padding:0;flex-wrap:wrap">
     <button type="button" class="chip ${!bl?'on':''}" data-x="qs" data-k="0">Active</button><button type="button" class="chip ${bl?'on':''}" data-x="qs" data-k="1">Backlog</button>
     <span style="width:10px"></span>${[['Today',0],['Tomorrow',1]].map(([l,n])=>`<button type="button" class="chip ${due==addD(n)?'on':''}" data-x="qd" data-k="${n}">${l}</button>`).join('')}
