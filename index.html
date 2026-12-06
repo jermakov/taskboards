@@ -85,6 +85,7 @@ h1{margin:0;font-size:clamp(34px,5vw,44px);line-height:1.05;font-weight:800;lett
 .pull{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));z-index:31;transform:translate(-50%,-60px);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid var(--sep);color:var(--blue);box-shadow:0 8px 20px -8px var(--sh);pointer-events:none}
 </style>
 <div class="pull" id="pull"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div>
+<button class="dpill" id="dmode" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Completed<span>✕</span></button>
 <div class="sync-tip" id="stip" hidden>Sign in or sign up to keep your boards on every device</div>
 <div class="menu" id="menu" hidden role="menu"></div>
 <div class="fab" id="fab">
@@ -238,6 +239,10 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
+.dpill{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 7px);z-index:30;display:flex;align-items:center;gap:7px;height:40px;padding:0 8px 0 14px;border-radius:999px;background:var(--green);color:#fff;font-weight:600;font-size:15px;box-shadow:0 10px 24px -10px var(--sh)}
+.dpill[hidden]{display:none}
+.dpill span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.25);font-size:12px}
+body.donemode .bh h2::after{content:" · done";font-weight:500;color:var(--ink3);font-size:.6em}
 .item .ib2{flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:8px 0;gap:2px;min-width:0}
 .item .ib2 .it{padding:0;cursor:pointer;width:100%}
 .item.hs{align-items:flex-start}.item.hs>.chk{margin-top:11px}.item.hs>.qty,.item.hs>.x{margin-top:7px}
@@ -450,7 +455,7 @@ function card(t,b){const src=b&&b.blOf&&B(b.blOf);
  return `<div class="card ${st} ${t.done?'isdone':''} ${ui.fresh==t.id?'new':''}" data-task="${t.id}">
   <button class="chk ${t.done?'on':''}" data-act="toggle" aria-label="Done">${CHK}</button>
   <div class="cb"><div class="ct">${esc(t.title)}</div>
-  ${(d||cl.length||t.notes)?`<div class="meta">${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}</div>`:''}
+  ${(d||cl.length||t.notes||(t.done&&t.doneAt&&ui.doneMode))?`<div class="meta">${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}${t.done&&t.doneAt&&ui.doneMode?`<span class="nt">Completed ${MON[new Date(t.doneAt).getMonth()]} ${new Date(t.doneAt).getDate()}</span>`:''}</div>`:''}
   ${open&&cl.length?`<ul class="subs">${cl.map(c=>`<li class="${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-act="stog" data-s="${c.id}">${CHK}</button><span>${esc(c.text)}</span></li>`).join('')}</ul>`:''}
   </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${src&&!t.done?`<button class="up" data-act="promote" aria-label="Move to ${esc(src.title)}" title="Move to ${esc(src.title)}">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}${!src&&!t.bl&&!t.done?`<button class="up dn" data-act="demote" aria-label="Move to backlog" title="Move to backlog">${sv('<path d="M12 5v14M6 13l6 6 6-6"/>',15,2.6)}</button>`:''}${!src&&t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="Make active" title="Make active">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
 function head(b,sub,extra=''){return `<div class="bh"><span class="bi">${sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2>${esc(b.title)}</h2><p>${sub}</p></div>${extra}<button class="ib" data-act="bmenu" aria-label="Board settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
@@ -496,11 +501,21 @@ function stackBoards(el){
  for(const g of groups){if(g.items.length<2)continue;const st=document.createElement('div');st.className='stack';g.items[0].before(st);g.items.forEach(b=>st.append(b))}}
 let rsT,rsWH=innerWidth+'x'+innerHeight;
 addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{const k=innerWidth+'x'+innerHeight;if(k!==rsWH){rsWH=k;render()}},180)});
+function doneBoard(b){
+ const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;
+ if(b.type=='list'){const got=b.items.filter(i=>i.done&&(!ui.q||i.text.toLowerCase().includes(ui.q.trim().toLowerCase())));
+  return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,`${got.length} in cart`)}<div class="bbody">
+  ${got.length?`<div class="items">${got.map(i=>`<div class="item d" data-item="${i.id}"><button class="chk sm on" data-act="itog">${CHK}</button><div class="ib2"><span class="it" data-act="iopen">${esc(i.text)}</span></div><span class="qty">${esc(i.cat||'')}${i.qty?' · '+esc(i.qty):''}</span></div>`).join('')}</div>`:`<div class="empty">Nothing bought yet</div>`}</div></section>`}
+ const done=b.tasks.filter(t=>t.done&&matchQ(t)).sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
+ return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,`${done.length} completed`)}<div class="bbody">
+  <div class="list">${done.length?done.map(t=>card(t,b)).join(''):`<div class="empty">${ui.q?'Nothing found':'Nothing completed yet'}</div>`}</div></div></section>`}
+try{ui.doneMode=localStorage.getItem('boards-donemode')=='1'}catch(e){}
+function setDoneMode(on){ui.doneMode=on;try{localStorage.setItem('boards-donemode',on?'1':'0')}catch(e){}document.body.classList.toggle('donemode',on);$('#dmode').hidden=!on;render();scrollTo({top:0})}
 function render(){
  const el=$('#boards'),sl=el.scrollLeft,sc={};
  el.querySelectorAll('.board').forEach(x=>{const bb=x.querySelector('.bbody');if(bb)sc[x.dataset.id]=bb.scrollTop});
  const q=ui.q.trim().toLowerCase();
- el.innerHTML=S.boards.map(b=>{
+ el.innerHTML=ui.doneMode?S.boards.map(doneBoard).join(''):S.boards.map(b=>{
   if(b.type=='list')return(!q||b.items.some(i=>i.text.toLowerCase().includes(q)))?listBoard(b):'';
   const vis=b.tasks.filter(t=>!t.done&&matchQ(t));
   return(!q||vis.length)?tasksBoard(b):''}).join('');
@@ -523,7 +538,7 @@ boardsEl.addEventListener('click',e=>{
  const a=e.target.closest('[data-act]'),cEl=e.target.closest('.card'),bEl=e.target.closest('.board');if(a&&a.dataset.act=='newb')return boardSheet(null);if(!bEl)return;
  const b=B(bEl.dataset.id),t=cEl&&b.tasks?.find(x=>x.id==cEl.dataset.task),iEl=e.target.closest('.item'),it=iEl&&b.items?.find(x=>x.id==iEl.dataset.item);
  if(a){switch(a.dataset.act){
-  case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;save();render();toast('Task completed')},450)}else{t.done=false;ui.fresh=t.id;save();render()}break;
+  case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;t.doneAt=Date.now();save();render();toast('Task completed')},450)}else{t.done=false;delete t.doneAt;ui.fresh=t.id;save();render();if(ui.doneMode)toast('Restored to '+(t.bl?'backlog':'active'))}break;
   case'expand':ui.exp.has(t.id)?ui.exp.delete(t.id):ui.exp.add(t.id);render();break;
   case'stog':{const s=t.checklist.find(x=>x.id==a.dataset.s);s.done=!s.done;save();render();if(t.checklist.every(x=>x.done))toast('All subtasks done — close the task'.replace(' ✓',''));break}
   case'demote':{const db=b.det&&B(b.det);if(db){b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;db.tasks.unshift(t);save();render();toast(`Moved to ${db.title}`)}else{t.bl=true;delete b.blClosed;save();render();toast('Moved to backlog')}break}
@@ -558,7 +573,7 @@ boardsEl.addEventListener('contextmenu',e=>{if(e.target.closest('.card'))e.preve
 
 /* drag & drop (mouse + long-press on touch) */
 let dg=null;
-boardsEl.addEventListener('pointerdown',e=>{
+boardsEl.addEventListener('pointerdown',e=>{if(ui.doneMode)return;
  const c=e.target.closest('.card');if(!c||e.target.closest('button,input,textarea')||e.button>0)return;
  dg={c,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,touch:e.pointerType!='mouse',on:false,bid:c.closest('.board').dataset.id,tid:c.dataset.task};
  if(dg.touch)dg.tm=setTimeout(()=>dg&&start(),300);
@@ -670,7 +685,7 @@ function taskSheet(bid,tid){
  sh.onsubmit=e=>{e.preventDefault();const i=e.target.querySelector('input'),v=i.value.trim();if(!v)return;t.checklist.push({id:uid(),text:v,done:false});save();subs(true)};
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;switch(a.dataset.x){
   case'close':closeSheet();break;
-  case'done':t.done=!t.done;a.classList.toggle('on',t.done);save();break;
+  case'done':t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;a.classList.toggle('on',t.done);save();break;
   case'qd':t.due=a.dataset.n===''?null:addD(+a.dataset.n);$('#sd').value=t.due||'';sh.querySelectorAll('#qd button').forEach(x=>x.classList.toggle('on',x===a));save();break;
   case'sec':t.bl=a.dataset.k=='1';sh.querySelectorAll('#sst button').forEach(x=>x.classList.toggle('on',x===a));save();break;
   case'stog':{const s=t.checklist.find(c=>c.id==a.dataset.s);s.done=!s.done;save();subs();break}
@@ -931,7 +946,7 @@ function acct(mode='in',msg='',ok=false){
   case'out':await sb.auth.signOut();cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();acct('in','Signed out. Your boards stay in the cloud')}}};
 const menu=$('#menu');
 function openMenu(){const u=cloud.user;const I=p=>sv(p,20,2);
- const rows=[['newb','New board','',I('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/>')],
+ const rows=[['dmode',ui.doneMode?'Show active tasks':'Show completed',ui.doneMode?'Back to your boards':'All boards switch to done tasks',I(ui.doneMode?'<path d="M4 6h16M4 12h16M4 18h10"/>':'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5.2"/>')],['newb','New board','',I('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/>')],
   ['trello','Import from Trello','',I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')]];
  const acc=sb?(u?[['sync','Sync now',(ST[cloud.state]||'')+(cloud.state=='ok'?' · '+fmtT(cloud.last):''),I('<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 13a8 8 0 0 0 14.5 4.5L20 16M4 4v4h4M20 20v-4h-4"/>')],
    ['siri','Siri shortcut','Add tasks by voice',I('<path d="M12 3a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')],
@@ -944,7 +959,7 @@ $('#cbtn').onclick=e=>{e.stopPropagation();const tp=$('#stip');if(tp)tp.hidden=t
 document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('#menu,#cbtn'))closeMenu()});
 addEventListener('keydown',e=>{if(e.key=='Escape')closeMenu()});
 menu.onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;closeMenu();
- if(k=='siri')siriSheet();else if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='acct')acct();
+ if(k=='dmode')setDoneMode(!ui.doneMode);else if(k=='siri')siriSheet();else if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='acct')acct();
  else if(k=='sync'){await cloud.pull();if(cloud.dirty)await cloud.flush();render();toast(cloud.state=='ok'?'Up to date':(ST[cloud.state]||'Sync error'))}};
 if(sb){const cb=$('#cbtn'),tip=$('#stip');tip.onclick=()=>{tip.hidden=true;acct()};
  setTimeout(()=>{if(!cloud.user)tip.hidden=false},1500);
@@ -970,6 +985,7 @@ boardsEl.addEventListener('touchmove',e=>{if(py==null||dg&&dg.on||sOn)return;con
  if(k>=1&&!fired){fired=true;navigator.vibrate?.(8)}},{passive:true});
 boardsEl.addEventListener('touchend',()=>{if(py==null)return;pull.style.transition='transform .4s var(--ease)';pull.style.transform='translate(-50%,-60px)';pull.style.background='';pull.style.color='';if(fired&&!sOn)openSearch();py=null;fired=false});
 $('#addBoard').onclick=()=>quickSheet();
+$('#dmode').onclick=()=>setDoneMode(false);if(ui.doneMode){document.body.classList.add('donemode');$('#dmode').hidden=false}
 addEventListener('keydown',e=>{if(!ov.hidden||e.target.closest('input,textarea,select'))return;const st=e.key=='ArrowRight'?1:e.key=='ArrowLeft'?-1:0;if(st)boardsEl.scrollBy({left:st*314,behavior:'smooth'})});
 render();setTimeout(()=>document.body.classList.remove('boot'),900);
 }
