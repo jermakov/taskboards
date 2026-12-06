@@ -544,7 +544,7 @@ function exSheet(id){const d=(ui.ex||[]).find(x=>x.id==id);if(!d)return;const b=
   ${ck.length?`<h4><span>Checklist</span><span>${ck.filter(c=>c.d).length} of ${ck.length}</span></h4><div class="g">${ck.map(c=>`<div class="row"><span class="chk sm ${c.d?'on':''}" style="--k:var(--c)">${CHK}</span><span class="l" style="${c.d?'color:var(--ink2)':''}">${esc(c.t)}</span></div>`).join('')}</div>`:''}
   ${d.notes?`<h4>Notes</h4><div class="g" style="padding:12px 14px;white-space:pre-wrap">${esc(d.notes)}</div>`:''}
   ${d.script?`<h4>Script</h4><div class="g" style="padding:12px 14px;white-space:pre-wrap;font-size:16px;line-height:1.5;max-height:40vh;overflow:auto">${esc(d.script)}</div>`:''}
-  <p class="hint" style="margin-top:12px">Read-only here. Edit and mark progress in Editorix.</p></div>`);
+  <a class="btn" href="editorix/" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px;background:#FFCB24;color:#2B2200">Open in Editorix</a><p class="hint" style="margin-top:8px">Read-only here. Edit and mark progress in Editorix.</p></div>`);
  sh.oninput=sh.onchange=null;sh.onsubmit=e=>e.preventDefault();sh.onclick=e=>{if(e.target.closest('[data-x=close]'))closeSheet()}}
 function doneBoard(b){if(b.type=='editorix')return '';
  const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;
