@@ -239,6 +239,10 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
+.bh h2{cursor:pointer;display:inline-flex;align-items:center;gap:6px;-webkit-user-select:none;user-select:none}
+.bh h2 .chev{color:var(--ink3);transition:transform .3s var(--ease);flex:none}
+.board.col .bh h2 .chev{transform:rotate(-90deg)}
+.board.col{padding-bottom:10px}.board.col .bh{padding-bottom:4px}
 .bh .bi .exi{width:32px;height:32px;border-radius:8px;display:block;box-shadow:0 2px 6px -2px rgba(0,0,0,.25)}
 .card.ex{cursor:pointer}.card.ex .exf{width:22px;height:22px;margin-top:11px;border-radius:6px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--ci,var(--c));background:color-mix(in srgb,var(--c) 14%,transparent)}
 .meta .rc{color:var(--ci,var(--c))!important;font-weight:600}
@@ -471,7 +475,7 @@ function card(t,b){const src=b&&b.blOf&&B(b.blOf);
   ${(d||cl.length||t.notes||t.cat||t.script||(t.done&&t.doneAt&&ui.doneMode))?`<div class="meta">${t.cat&&b&&b.reels?`<span class="nt rc">${esc(t.cat)}</span>`:''}${t.script&&b&&b.reels?`<span class="nt">${sv('<path d="M7 5v14l12-7z"/>',12,2.4)}${fmtDur(wordCount(t.script))}</span>`:''}${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}${t.done&&t.doneAt&&ui.doneMode?`<span class="nt">Completed ${MON[new Date(t.doneAt).getMonth()]} ${new Date(t.doneAt).getDate()}</span>`:''}</div>`:''}
   ${open&&cl.length?`<ul class="subs">${cl.map(c=>`<li class="${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-act="stog" data-s="${c.id}">${CHK}</button><span>${esc(c.text)}</span></li>`).join('')}</ul>`:''}
   </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${src&&!t.done?`<button class="up" data-act="promote" aria-label="Move to ${esc(src.title)}" title="Move to ${esc(src.title)}">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}${!src&&!t.bl&&!t.done?`<button class="up dn" data-act="demote" aria-label="Move to backlog" title="Move to backlog">${sv('<path d="M12 5v14M6 13l6 6 6-6"/>',15,2.6)}</button>`:''}${!src&&t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="Make active" title="Make active">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
-function head(b,sub,extra=''){return `<div class="bh"><span class="bi">${b.type=='editorix'?'<img class="exi" src="editorix-icon.png" alt="" width="32" height="32">':sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2>${esc(b.title)}</h2><p>${sub}</p></div>${extra}<button class="ib" data-act="bmenu" aria-label="Board settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
+function head(b,sub,extra=''){return `<div class="bh"><span class="bi">${b.type=='editorix'?'<img class="exi" src="editorix-icon.png" alt="" width="32" height="32">':sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2 data-act="bcol" title="${b.collapsed?'Expand':'Collapse'}">${esc(b.title)}<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></h2><p>${sub}</p></div>${extra}<button class="ib" data-act="bmenu" aria-label="Board settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
 function tasksBoard(b){
  const done=b.tasks.filter(t=>t.done&&matchQ(t)),open=ui.showDone.has(b.id);
  const now=b.tasks.filter(t=>!t.done&&!t.bl&&matchQ(t)),bl=b.tasks.filter(t=>!t.done&&t.bl&&matchQ(t));
@@ -546,6 +550,11 @@ function exSheet(id){const d=(ui.ex||[]).find(x=>x.id==id);if(!d)return;const b=
   ${d.script?`<h4>Script</h4><div class="g" style="padding:12px 14px;white-space:pre-wrap;font-size:16px;line-height:1.5;max-height:40vh;overflow:auto">${esc(d.script)}</div>`:''}
   <a class="btn" href="editorix/" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px;background:#FFCB24;color:#2B2200">Open in Editorix</a><p class="hint" style="margin-top:8px">Read-only here. Edit and mark progress in Editorix.</p></div>`);
  sh.oninput=sh.onchange=null;sh.onsubmit=e=>e.preventDefault();sh.onclick=e=>{if(e.target.closest('[data-x=close]'))closeSheet()}}
+function colBoard(b){const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;let sub;
+ if(b.type=='list'){const l=b.items.filter(i=>!i.done).length;sub=`${l} to buy`}
+ else if(b.type=='editorix'){sub=ui.ex?`${exItems().length} · next ${EX_DAYS} days`:'Editorix'}
+ else{const act=b.tasks.filter(t=>!t.done&&!t.bl),td=act.filter(isToday).length,ov=act.filter(isOver).length;sub=`${act.length} active${td?` · ${td} today`:''}${ov?` · ${ov} overdue`:''}`}
+ return `<section class="board col ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,sub)}</section>`}
 function doneBoard(b){if(b.type=='editorix')return '';
  const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;
  if(b.type=='list'){const got=b.items.filter(i=>i.done&&(!ui.q||i.text.toLowerCase().includes(ui.q.trim().toLowerCase())));
@@ -560,7 +569,8 @@ function render(){
  const el=$('#boards'),sl=el.scrollLeft,sc={};
  el.querySelectorAll('.board').forEach(x=>{const bb=x.querySelector('.bbody');if(bb)sc[x.dataset.id]=bb.scrollTop});
  const q=ui.q.trim().toLowerCase();
- el.innerHTML=ui.doneMode?S.boards.map(doneBoard).join(''):S.boards.map(b=>{
+ el.innerHTML=ui.doneMode?S.boards.map(b=>b.collapsed&&!q?colBoard(b):doneBoard(b)).join(''):S.boards.map(b=>{
+  if(b.collapsed&&!q)return colBoard(b);
   if(b.type=='editorix')return exBoard(b);
   if(b.type=='list')return(!q||b.items.some(i=>i.text.toLowerCase().includes(q)))?listBoard(b):'';
   const vis=b.tasks.filter(t=>!t.done&&matchQ(t));
@@ -582,7 +592,7 @@ const boardsEl=$('#boards');let suppress=false;
 boardsEl.addEventListener('click',e=>{
  if(suppress)return;
  const a=e.target.closest('[data-act]'),cEl=e.target.closest('.card'),bEl=e.target.closest('.board');if(a&&a.dataset.act=='newb')return boardSheet(null);if(!bEl)return;
- {const xc=e.target.closest('[data-ex]');if(xc&&!a)return exSheet(xc.dataset.ex);if(B(bEl.dataset.id)?.type=='editorix'&&!(a&&a.dataset.act=='bmenu'))return}
+ {const xc=e.target.closest('[data-ex]');if(xc&&!a)return exSheet(xc.dataset.ex);if(B(bEl.dataset.id)?.type=='editorix'&&!(a&&/^(bmenu|bcol)$/.test(a.dataset.act)))return}
  const b=B(bEl.dataset.id),t=cEl&&b.tasks?.find(x=>x.id==cEl.dataset.task),iEl=e.target.closest('.item'),it=iEl&&b.items?.find(x=>x.id==iEl.dataset.item);
  if(a){switch(a.dataset.act){
   case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;t.doneAt=Date.now();save();render();toast('Task completed')},450)}else{t.done=false;delete t.doneAt;ui.fresh=t.id;save();render();if(ui.doneMode)toast('Restored to '+(t.bl?'backlog':'active'))}break;
@@ -596,6 +606,7 @@ boardsEl.addEventListener('click',e=>{
   case'bltog':b.blClosed?delete b.blClosed:(b.blClosed=true);save();render();break;
   case'showdone':ui.showDone.has(b.id)?ui.showDone.delete(b.id):ui.showDone.add(b.id);render();break;
   case'bmenu':boardSheet(b.id);break;
+  case'bcol':if(b.collapsed)delete b.collapsed;else b.collapsed=true;save();render();break;
   case'cat':ui.cat[b.id]=a.dataset.c;render();break;
   case'iopen':itemSheet(b.id,it.id);break;
   case'iexp':ui.exp.has(it.id)?ui.exp.delete(it.id):ui.exp.add(it.id);render();break;
