@@ -511,7 +511,8 @@ function listBoard(b){
  <form class="add" data-iadd="${b.id}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="${esc(catHint(cur))}" autocomplete="off" enterkeyhint="done"></form></section>`}
 
 /* auto-stack short boards into one column when they fit on screen */
-function stackBoards(el){
+try{ui.layout=localStorage.getItem('boards-layout')||'stack'}catch(e){ui.layout='stack'}
+function stackBoards(el){if(ui.layout=='row')return;
  const bs=[...el.children].filter(x=>x.classList.contains('board'));if(bs.length<2)return;
  const pt=parseFloat(getComputedStyle(el).paddingTop)||0,gap=12,hs=bs.map(b=>b.offsetHeight),avail=Math.max(innerHeight-pt-24,...hs);
  const groups=[];let cur=null,h=0;
@@ -1039,7 +1040,7 @@ function acct(mode='in',msg='',ok=false){
   case'out':await sb.auth.signOut();cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();acct('in','Signed out. Your boards stay in the cloud')}}};
 const menu=$('#menu');
 function openMenu(){const u=cloud.user;const I=p=>sv(p,20,2);
- const rows=[['dmode',ui.doneMode?'Show active tasks':'Show completed',ui.doneMode?'Back to your boards':'All boards switch to done tasks',I(ui.doneMode?'<path d="M4 6h16M4 12h16M4 18h10"/>':'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5.2"/>')],['newb','New board','',I('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/>')],
+ const rows=[['layout',ui.layout=='row'?'Stack short boards':'Boards in one row',ui.layout=='row'?'Short boards go one under another':'Side by side, like Trello',I(ui.layout=='row'?'<rect x="4" y="3.5" width="7" height="7" rx="1.8"/><rect x="4" y="13.5" width="7" height="7" rx="1.8"/><rect x="14" y="3.5" width="6" height="17" rx="1.8"/>':'<rect x="3" y="4" width="5" height="16" rx="1.6"/><rect x="9.5" y="4" width="5" height="11" rx="1.6"/><rect x="16" y="4" width="5" height="7" rx="1.6"/>')],['dmode',ui.doneMode?'Show active tasks':'Show completed',ui.doneMode?'Back to your boards':'All boards switch to done tasks',I(ui.doneMode?'<path d="M4 6h16M4 12h16M4 18h10"/>':'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5.2"/>')],['newb','New board','',I('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/>')],
   ['trello','Import from Trello','',I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')]];
  const acc=sb?(u?[['sync','Sync now',(ST[cloud.state]||'')+(cloud.state=='ok'?' · '+fmtT(cloud.last):''),I('<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 13a8 8 0 0 0 14.5 4.5L20 16M4 4v4h4M20 20v-4h-4"/>')],
    ['siri','Siri shortcut','Add tasks by voice',I('<path d="M12 3a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')],
@@ -1052,7 +1053,7 @@ $('#cbtn').onclick=e=>{e.stopPropagation();const tp=$('#stip');if(tp)tp.hidden=t
 document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('#menu,#cbtn'))closeMenu()});
 addEventListener('keydown',e=>{if(e.key=='Escape')closeMenu()});
 menu.onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;closeMenu();
- if(k=='dmode')setDoneMode(!ui.doneMode);else if(k=='siri')siriSheet();else if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='acct')acct();
+ if(k=='layout'){ui.layout=ui.layout=='row'?'stack':'row';try{localStorage.setItem('boards-layout',ui.layout)}catch(e){}render();toast(ui.layout=='row'?'Boards in one row':'Short boards stacked')}else if(k=='dmode')setDoneMode(!ui.doneMode);else if(k=='siri')siriSheet();else if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='acct')acct();
  else if(k=='sync'){await cloud.pull();if(cloud.dirty)await cloud.flush();render();toast(cloud.state=='ok'?'Up to date':(ST[cloud.state]||'Sync error'))}};
 if(sb){const cb=$('#cbtn'),tip=$('#stip');tip.onclick=()=>{tip.hidden=true;acct()};
  setTimeout(()=>{if(!cloud.user)tip.hidden=false},1500);
