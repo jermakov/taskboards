@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.3.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -40,7 +40,10 @@ const I = {
   star: (on) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>`,
   flame: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 3s0-4 0-7z"/></svg>',
   steps: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4c-2 0-3 2-3 5s1 5 3 5 2-2 2-5-1-5-2-5zM15 10c-2 0-2 2-2 5s1 5 3 5 2-2 2-5-1-5-3-5z"/></svg>',
+  camera: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   moon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  sun: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  check: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   spark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>',
   today: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   stats: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>',
@@ -260,9 +263,287 @@ async function addWithFast(food, grams, meal) {
   return { k, note };
 }
 
+/* ================= profile-like store over Supabase (metrics, alcohol, morning) ================= */
+const settings = () => S.settings;
+async function loadExtras() {
+  const from = addDays(dayKey(), -60);
+  const [m, w, a, al, mo] = await Promise.all([
+    sb.from('kaloria_metrics').select('day,key,value,src').gte('day', from),
+    sb.from('kaloria_weights').select('day,kg').gte('day', from),
+    sb.from('kaloria_activity').select('day,active_kcal,steps').gte('day', from),
+    sb.from('kaloria_alcohol').select('day,had').gte('day', from),
+    sb.from('kaloria_morning').select('state').maybeSingle(),
+  ]);
+  const P = { metrics: {}, weights: {}, activity: {}, alcohol: {}, morning: null };
+  for (const r of m.data || []) (P.metrics[r.day] ||= {})[r.key] = { v: Number(r.value), src: r.src };
+  for (const r of w.data || []) P.weights[r.day] = Number(r.kg);
+  for (const r of a.data || []) P.activity[r.day] = { kcal: Number(r.active_kcal), steps: r.steps };
+  for (const r of al.data || []) P.alcohol[r.day] = r.had;
+  P.morning = mo.data?.state && Object.keys(mo.data.state).length ? mo.data.state : { levels: { tyson: 10 }, variants: { tyson: 0 }, log: {}, deload: true, active: ['tyson'], v2: true };
+  P.morning.levels ||= {}; P.morning.variants ||= {}; P.morning.log ||= {};
+  S.P = P;
+}
+async function saveMorning() {
+  const { error } = await sb.from('kaloria_morning').upsert({ user_id: S.user.id, state: S.P.morning, updated_at: new Date().toISOString() });
+  if (error) fail(error);
+}
+
+/* ---------- morning routine ---------- */
+const EX = [
+  { id: 'tyson', perLeg: false, mult: 1, names: ['Отжимания Тайсона', 'Тайсон с паузой внизу', 'Тайсон с хлопком'],
+    tips: ['Классически — на кулаках, корпус прямой как доска, быстрый темп вниз-вверх. Болят запястья — делай на ладонях.', 'Внизу задержись на 1 секунду, грудь в 2–3 см от пола.', 'Взрывной толчок, хлопок, мягкое приземление на согнутые руки.'] },
+  { id: 'lunge', perLeg: true, mult: 1, names: ['Выпады назад', 'Болгарские выпады', 'Выпады с прыжком'],
+    tips: ['Шаг назад, оба колена под 90°, переднее колено не уходит за носок. Корпус вертикально.', 'Задняя нога на стуле или диване, опускайся медленно.', 'Из выпада — прыжок со сменой ног, приземление мягкое.'] },
+  { id: 'climber', perLeg: true, mult: 1, names: ['Скалолаз', 'Скалолаз крест-накрест', 'Скалолаз с отжиманием'],
+    tips: ['Упор лёжа, таз не задирай, колено к груди поочерёдно, темп ровный.', 'Колено тянешь к противоположному локтю.', 'Каждые 4 шага — одно отжимание.'] },
+  { id: 'squat', perLeg: false, mult: 1, names: ['Приседания', 'Приседания с паузой', 'Прыжковые приседания'],
+    tips: ['Стопы на ширине плеч, вес на пятках, спина прямая, бёдра до параллели с полом.', 'Внизу пауза 2 секунды, без отбива.', 'Из приседа — прыжок вверх, приземление в присед.'] },
+  { id: 'bridge', perLeg: false, mult: 1.5, names: ['Ягодичный мостик', 'Мостик с паузой', 'Мостик на одной ноге'],
+    tips: ['Лёжа на спине, стопы у таза, поднимай таз за счёт ягодиц, вверху сожми на секунду. Поясница не прогибается.', 'Вверху держи 2 секунды.', 'Одна нога на весу, повторы на каждую ногу.'] },
+  { id: 'superman', perLeg: false, mult: 1, names: ['Супермен', 'Супермен с паузой 3 с', 'Супермен «пловец»'],
+    tips: ['Лёжа на животе, одновременно подними прямые руки и ноги, задержись на секунду, опусти. Шея в продолжение спины.', 'Наверху держи 3 секунды.', 'Наверху поочерёдно поднимай противоположные руку и ногу, как при плавании.'] },
+  { id: 'bicycle', perLeg: true, mult: 1, names: ['Велосипед', 'Велосипед медленный', 'Велосипед с паузой'],
+    tips: ['Лёжа на спине, руки за головой, локоть к противоположному колену, вторая нога выпрямляется. Поясница прижата.', 'Каждое касание — 2 секунды, без рывков.', 'Пауза 1 с в каждой точке касания.'] },
+  { id: 'burpee', perLeg: false, mult: 0.6, names: ['Бёрпи', 'Бёрпи с отжиманием', 'Бёрпи с прыжком колени к груди'],
+    tips: ['Присед, руки на пол, ноги назад в упор, обратно в присед, прыжок вверх.', 'В упоре — одно полное отжимание.', 'Вверху — прыжок с подтягиванием коленей к груди.'] },
+  { id: 'pike', perLeg: false, mult: 0.8, names: ['Пайк-отжимания', 'Пайк с ногами на возвышении', 'Пайк с паузой внизу'],
+    tips: ['Таз вверх «домиком», руки шире плеч, опускай голову к полу между ладоней, локти назад.', 'Стопы на диване или стуле — нагрузка на плечи выше.', 'Внизу пауза 1 секунду.'] },
+  { id: 'ytw', perLeg: false, mult: 0.8, names: ['Y-T-W', 'Y-T-W с паузой', 'Y-T-W медленно'],
+    tips: ['Лёжа на животе, подними руки буквой Y, потом T, потом W, лопатки сводятся. Один цикл = 1 повтор.', 'В каждой букве держи 2 секунды.', 'Каждая буква — 3 секунды вверх и 3 вниз.'] },
+];
+const DEFAULT_ACTIVE = ['tyson'];
+const activeEX = () => EX.filter((ex) => (S.P.morning.active || DEFAULT_ACTIVE).includes(ex.id));
+const planIds = (d) => Object.keys(d?.plan || {});
+const dayFull = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res?.[id]);
+const START_LEVEL = 5;
+function planFor(ex, level, deload) {
+  let sets, reps;
+  if (level <= 20) { sets = 1; reps = level; }
+  else if (level <= 29) { sets = 2; reps = level - 9; }
+  else { sets = 3; reps = Math.min(20, level - 15); }
+  reps = Math.max(1, Math.round(reps * ex.mult * (deload ? 0.6 : 1)));
+  return { sets, reps };
+}
+function morningDayIndex() { return Object.values(S.P.morning.log).filter((d) => d.closed).length; }
+function ensureMorning(k = dayKey()) {
+  const M = S.P.morning;
+  if (M.log[k]) return M.log[k];
+  // apply results of the most recent previous log to levels
+  const prevKey = Object.keys(M.log).filter((d) => d < k).sort().pop();
+  const prev = prevKey && M.log[prevKey];
+  for (const ex of EX) {
+    M.levels[ex.id] ??= START_LEVEL; M.variants[ex.id] ??= 0;
+    if (prev && !prev.deload && prev.res?.[ex.id] === 'ok' && !prev.applied?.[ex.id]) {
+      M.levels[ex.id] += 1;
+      if (M.levels[ex.id] > 35 && M.variants[ex.id] < ex.names.length - 1) { M.variants[ex.id] += 1; M.levels[ex.id] = 10; }
+      M.levels[ex.id] = Math.min(M.levels[ex.id], 35);
+      (prev.applied ||= {})[ex.id] = true;
+    }
+  }
+  const doneDays = Object.values(M.log).filter(dayFull).length;
+  const deload = !!M.deload && doneDays > 0 && doneDays % 7 === 6;
+  M.log[k] = { deload, checks: {}, sets: {}, res: {}, plan: Object.fromEntries(activeEX().map((ex) => [ex.id, { level: M.levels[ex.id], variant: M.variants[ex.id], ...planFor(ex, M.levels[ex.id], deload) }])) };
+  const cut = addDays(k, -120); for (const d of Object.keys(M.log)) if (d < cut) delete M.log[d];
+  return M.log[k];
+}
+let restTimer = null;
+function startRest(sec = 45) {
+  clearInterval(restTimer?.id);
+  const end = Date.now() + sec * 1000;
+  const tick = () => {
+    const el = document.getElementById('restBox'); const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    if (el) { el.classList.remove('hidden'); el.querySelector('b').textContent = `0:${pad(left)}`; el.querySelector('i').style.width = (left / sec * 100) + '%'; }
+    if (left <= 0) { clearInterval(restTimer?.id); if (el) el.classList.add('hidden'); navigator.vibrate?.([80, 60, 80]); }
+  };
+  restTimer = { id: setInterval(tick, 250) }; tick();
+}
+function morningStreak() {
+  const L = S.P.morning.log; let n = 0, k = dayKey();
+  const full = dayFull;
+  if (!full(L[k])) k = addDays(k, -1);
+  while (full(L[k])) { n++; k = addDays(k, -1); }
+  return n;
+}
+function viewMorning() {
+  const today = dayKey(), D = ensureMorning(today), M = S.P.morning;
+  const checks = [['water', 'Стакан воды'], ['vitamins', 'Витамины'], ['warmup', 'Разминка 60 с: руки, таз, наклоны']];
+  const allDone = dayFull(D);
+  const total = Object.values(M.log).filter(dayFull).length;
+  const strip = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13)).map((k) => {
+    const d = M.log[k], ids = planIds(d), n = ids.filter((id) => d.res?.[id] === 'ok').length, f = ids.filter((id) => d.res?.[id]).length;
+    const cls = ids.length && n === ids.length ? 'full' : f > 0 ? 'part' : '';
+    return `<div class="dstrip ${cls} ${k === today ? 'today' : ''}"><i></i><small>${parseDay(k).getDate()}</small></div>`;
+  }).join('');
+  const exCards = EX.filter((ex) => D.plan[ex.id]).map((ex) => {
+    const pl = D.plan[ex.id], done = D.sets[ex.id] || 0, res = D.res[ex.id];
+    const name = ex.names[pl.variant] || ex.names[0];
+    const unit = ex.perLeg ? ' на каждую ногу' : '';
+    const planTxt = pl.sets > 1 ? `${pl.sets} × ${pl.reps}${unit}` : `${pl.reps}${unit}`;
+    const chips = Array.from({ length: pl.sets }, (_, i) => `<button class="setchip ${i < done ? 'on' : ''}" data-act="mset" data-ex="${ex.id}" data-i="${i}" ${res ? 'disabled' : ''} aria-label="Подход ${i + 1}">${i < done ? I.check : `${pl.reps}`}</button>`).join('');
+    return `<section class="excard ${res === 'ok' ? 'ok' : res === 'fail' ? 'fail' : ''}">
+      <div class="exhead"><div style="min-width:0"><b>${name}</b><span class="s">${planTxt} · уровень ${pl.level}${pl.variant ? ' · ступень ' + (pl.variant + 1) : ''}</span></div>
+        <button class="link" data-act="mtip" data-ex="${ex.id}" aria-label="Техника: ${name}" style="padding:0 4px;min-height:36px">Техника</button></div>
+      ${S.mtip === ex.id ? `<p class="foot" style="padding:0;margin:0">${esc(ex.tips[pl.variant] || ex.tips[0])}</p>` : ''}
+      <div class="setrow">${chips}
+        ${res === 'fail' ? '<span class="muted" style="font-size:13px">Не дожал — завтра тот же уровень</span>' : res === 'ok' ? '<span style="font-size:13px;color:var(--green);font-weight:600">Готово — завтра +1</span>' : `<button class="link red" data-act="mfail" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">Не дожал</button>`}
+        ${res ? `<button class="link" data-act="mundo" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">Отменить</button>` : ''}</div>
+    </section>`;
+  }).join('');
+  return `<main class="view">
+    <header class="head"><div><div class="eyebrow">${esc(parseDay(today).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>Утро</h1></div></header>
+    <section class="card" style="display:flex;justify-content:space-between;gap:12px">
+      <div><div class="muted" style="font-size:13px">Подряд</div><b class="num" style="font-size:28px">${morningStreak()}</b><span class="muted"> дн.</span></div>
+      <div><div class="muted" style="font-size:13px">Всего утр</div><b class="num" style="font-size:28px">${total}</b></div>
+      <div style="text-align:right"><div class="muted" style="font-size:13px">Сегодня</div><b style="font-size:17px;color:${D.deload ? 'var(--indigo)' : 'inherit'}">${D.deload ? 'Лёгкий день' : 'Обычный'}</b></div>
+    </section>
+    <div class="stripwrap">${strip}</div>
+    ${allDone ? `<section class="card" style="background:var(--green);color:#fff"><b style="font-size:20px">Утро закрыто.</b><div style="font-size:15px;opacity:.95">Завтра план вырастет там, где ты всё сделал. ${D.deload ? 'Сегодня был лёгкий день — уровни не меняются.' : ''}</div></section>` : ''}
+    <div class="list">${checks.map(([k, l]) => `<button class="row" data-act="mcheck" data-k="${k}"><span class="tick ${D.checks[k] ? 'on' : ''}">${D.checks[k] ? I.check : ''}</span><span class="grow"><span class="t">${l}</span></span></button>`).join('')}</div>
+    ${D.deload ? '<p class="foot">Лёгкий день: 60% объёма. Связкам нужно догнать мышцы — не добавляй сверху.</p>' : ''}
+    ${exCards}
+    <div id="restBox" class="restbox hidden" role="timer"><span>Отдых</span><b class="num">0:45</b><span class="restbar"><i></i></span><button class="link" data-act="mrest0" style="color:#fff">Пропустить</button></div>
+    <div class="caption">Настройки</div>
+    <div class="list">
+      <button class="row" data-act="mdeload"><span class="grow"><span class="t">Лёгкий день каждый 7-й</span><span class="s">60% объёма, уровни не растут</span></span><span class="tick ${M.deload ? 'on' : ''}">${M.deload ? I.check : ''}</span></button>
+      ${activeEX().map((ex) => `<div class="row"><span class="grow"><span class="t">${ex.names[M.variants[ex.id] || 0]}</span><span class="s">уровень ${M.levels[ex.id] ?? START_LEVEL} · с завтрашнего дня</span></span>
+        <button class="round" data-act="mlvl" data-ex="${ex.id}" data-d="-1" aria-label="Уровень ниже">${I.minus}</button><button class="round" data-act="mlvl" data-ex="${ex.id}" data-d="1" aria-label="Уровень выше">${I.plus}</button>
+        ${activeEX().length > 1 ? `<button class="round" data-act="mtoggle" data-ex="${ex.id}" aria-label="Убрать из рутины" style="color:var(--red)">${I.minus}</button>` : ''}</div>`).join('')}
+    </div>
+    <div class="caption">Добавить упражнение</div>
+    <div class="list">${EX.filter((ex) => !activeEX().includes(ex)).map((ex) => `<button class="row" data-act="mtoggle" data-ex="${ex.id}"><span class="grow"><span class="t">${ex.names[0]}</span><span class="s">${esc(ex.tips[0].split('.')[0])}</span></span><span style="color:var(--blue);display:flex">${I.plusC}</span></button>`).join('')}</div>
+    <p class="foot">Новое упражнение появится в плане с завтрашнего утра, со старта 5 повторов. Сделал всё — завтра +1. Не дожал — тот же уровень. Пропустил день — без штрафа. После 20 повторов — 2 подхода, потом 3, потом упражнение усложняется.</p>
+  </main>`;
+}
+
+/* ---------- health metrics & alcohol ---------- */
+// [key, label, unit, decimals, better: 1 up, -1 down, 0 neutral]
+const METRICS = [
+  ['weight_kg', 'Вес', 'кг', 1, -1], ['body_fat_pct', 'Жир', '%', 1, -1], ['muscle_kg', 'Мышцы', 'кг', 1, 1], ['visceral_fat', 'Висцеральный жир', '', 0, -1],
+  ['water_pct', 'Вода в теле', '%', 1, 1], ['bmi', 'ИМТ', '', 1, -1],
+  ['sleep_h', 'Сон', 'ч', 1, 1], ['sleep_score', 'Качество сна', '%', 0, 1], ['deep_h', 'Глубокий сон', 'ч', 1, 1], ['rem_h', 'REM-сон', 'ч', 1, 1],
+  ['recovery_pct', 'Восстановление', '%', 0, 1], ['hrv', 'HRV', 'мс', 0, 1], ['rhr', 'Пульс покоя', 'уд/мин', 0, -1], ['spo2', 'SpO₂', '%', 0, 1], ['resp_rate', 'Дыхание', '/мин', 1, 0],
+  ['strain', 'Нагрузка Whoop', '', 1, 0], ['steps', 'Шаги', '', 0, 1], ['active_kcal', 'Активные ккал', 'ккал', 0, 1], ['total_kcal', 'Общий расход', 'ккал', 0, 0],
+  ['exercise_min', 'Тренировки', 'мин', 0, 1], ['stand_h', 'Часы с разминкой', 'ч', 0, 1], ['vo2max', 'VO₂max', '', 1, 1],
+];
+const MET = Object.fromEntries(METRICS.map((m) => [m[0], m]));
+const SRC = { whoop: 'Whoop', apple_health: 'Apple Health', apple_fitness: 'Фитнес', zepp_life: 'Zepp Life', other: 'скриншот', kaloria: 'Kaloria' };
+const ALC_RE = /(^|[^а-яё])(вин(о|а|ный|ные)?|пив[оа]|просекк|шампанск|игрист|коньяк|водк|виски|ром|джин|текил|ликёр|ликер|сидр|мартини|коктейл|бренди|граппа|абсент|сангри|глинтвейн|апероль|кампари|негрони|шприц|кальвадос|саке|портвейн|херес|вермут|мукузани|киндзмараули|хванчкар|саперави|риох|кьянти)|\b(wine|beer|prosecco|champagne|whisk|vodka|rum|gin|tequila|cognac|brandy|aperol|spritz|cider|sake)\b/i;
+const isAlcohol = (name) => ALC_RE.test(String(name).toLowerCase()) && !/винегрет|безалкоголь|0[,.]0|alcohol.?free/i.test(name);
+function alcoholOf(k, entries) {
+  if (S.P.alcohol[k] === true || S.P.alcohol[k] === false) return { v: S.P.alcohol[k], manual: true, items: (entries || []).filter((e) => isAlcohol(e.name)) };
+  if (!entries || !entries.length) return { v: null, items: [] };
+  const items = entries.filter((e) => isAlcohol(e.name));
+  return { v: items.length > 0, items };
+}
+function metricVal(k, key, docs) {
+  if (key === 'weight_kg' && S.P.weights[k] != null) return Number(S.P.weights[k]);
+  const m = S.P.metrics[k]?.[key]; if (m && m.v != null) return Number(m.v);
+  if (key === 'active_kcal' && S.P.activity[k]?.kcal) return Number(S.P.activity[k].kcal);
+  if (key === 'steps' && S.P.activity[k]?.steps != null) return Number(S.P.activity[k].steps);
+  return null;
+}
+
+
+function sheetDevices(sh) {
+  const list = sh.shots.map((x, i) => `<div class="row"><span class="grow"><span class="t">${esc(x.name)}</span><span class="s">${x.status === 'busy' ? 'Распознаю…' : x.status === 'err' ? esc(x.err) : `${SRC[x.res.source] || 'скриншот'} · ${x.res.notes ? esc(x.res.notes) : 'готово'}`}</span></span>${x.status === 'busy' ? '<div class="spin" style="margin:0;width:18px;height:18px"></div>' : x.status === 'err' ? '<span style="color:var(--orange)">!</span>' : '<span style="color:var(--green)">✓</span>'}</div>`).join('');
+  const days = Object.keys(sh.merged).sort().reverse();
+  const groups = days.map((d) => {
+    const lbl = d === dayKey() ? 'Сегодня' : d === addDays(dayKey(), -1) ? 'Вчера' : parseDay(d).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
+    const rows = METRICS.filter(([k]) => sh.merged[d][k]).map(([k, label]) => `<div class="row"><span class="grow"><span class="t">${label}</span><span class="s">${SRC[sh.merged[d][k].src] || ''}</span></span><b class="num">${fmtM(k, sh.merged[d][k].v)}</b><button class="addq" data-act="drm" data-d="${d}" data-k="${k}" aria-label="Убрать: ${label}" style="color:var(--text2)">${I.minus}</button></div>`).join('');
+    return rows ? `<div class="caption">${lbl}</div><div class="list">${rows}</div>` : '';
+  }).join('');
+  const total = days.reduce((t, d) => t + Object.keys(sh.merged[d]).length, 0);
+  const busy = sh.shots.some((x) => x.status === 'busy');
+  const warnTotal = days.some((d) => sh.merged[d].total_kcal && !sh.merged[d].active_kcal);
+  return `<div class="inner">
+    <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">Данные с устройств</div><span></span></div>
+    <label class="shotbtn" for="devMore">${I.camera}<span>Добавить скриншоты<small>Whoop, Apple Health, Фитнес, Zepp Life</small></span></label>
+    <input id="devMore" class="sr" type="file" accept="image/*" multiple data-ch="dev">
+    ${list ? `<div class="list">${list}</div>` : ''}
+    ${warnTotal ? '<div class="shotinfo warn">Где есть только общий расход (как главное число Calories в Whoop), он сохранится как «Общий расход», но в лимит калорий не пойдёт — туда идут только активные.</div>' : ''}
+    ${groups || (busy ? '' : '<div class="empty">Пока ничего не распознано.</div>')}
+    <p class="foot">Проверь цифры и убери лишнее. Сон, восстановление, HRV и пульс покоя относятся к утру, когда ты проснулся.</p>
+  </div>
+  <div class="bottom"><button class="primary" data-act="dsave" ${busy || !total ? 'disabled' : ''}>${busy ? 'Распознаю…' : `Сохранить ${total} ${plural(total, 'показатель', 'показателя', 'показателей')}`}</button></div>`;
+}
+function cleanDev(v) {
+  const t = dayKey(), lo = addDays(t, -60);
+  const lim = { weight_kg: [20, 400], body_fat_pct: [2, 70], muscle_kg: [10, 150], visceral_fat: [0, 60], water_pct: [20, 80], bmi: [10, 70], sleep_h: [0, 16], sleep_score: [0, 100], deep_h: [0, 8], rem_h: [0, 8],
+    recovery_pct: [0, 100], hrv: [5, 300], rhr: [25, 140], spo2: [70, 100], resp_rate: [5, 40], strain: [0, 21], steps: [0, 100000], active_kcal: [0, 6000], total_kcal: [500, 12000], exercise_min: [0, 900], stand_h: [0, 24], vo2max: [10, 90] };
+  const src = ['whoop', 'apple_health', 'apple_fitness', 'zepp_life'].includes(v?.source) ? v.source : 'other';
+  const days = (Array.isArray(v?.days) ? v.days : []).map((d) => {
+    const date = typeof d?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.date <= t && d.date >= lo ? d.date : null;
+    const m = {};
+    for (const [k, [a, b]] of Object.entries(lim)) { const y = Number(String(d?.metrics?.[k] ?? '').replace(',', '.').replace(/\s/g, '')); if (d?.metrics?.[k] != null && d.metrics[k] !== '' && Number.isFinite(y) && y >= a && y <= b) m[k] = y; }
+    return { date, m };
+  }).filter((d) => Object.keys(d.m).length);
+  return { source: src, days, notes: String(v?.notes || '').slice(0, 120) };
+}
+async function processDevFiles(files) {
+  if (top()?.type !== 'devices') push({ type: 'devices', shots: [], merged: {} });
+  const sh = top();
+  const items = [...files].map((f) => ({ f, name: f.name || 'скриншот', status: 'busy' }));
+  sh.shots.push(...items); renderSheet(false);
+  for (const it of items) {
+    try {
+      const image = await shrinkImage(it.f);
+      const { data, error } = await sb.functions.invoke('kaloria-estimate', { body: { mode: 'dev', image, today: dayKey() } });
+      if (error) { let m = ''; try { m = (await error.context?.json())?.message; } catch {} throw new Error(m || 'Не получилось распознать'); }
+      const r = cleanDev(data);
+      it.res = r; it.status = r.days.length ? 'ok' : 'err'; if (!r.days.length) it.err = 'Не нашёл показателей на этом скрине';
+      for (const d of r.days) { const k = d.date || S.day; sh.merged[k] ||= {}; for (const [key, val] of Object.entries(d.m)) sh.merged[k][key] = { v: val, src: r.source }; }
+    } catch (e) { it.status = 'err'; it.err = e.message || 'Не получилось распознать'; }
+    delete it.f; if (top() === sh) renderSheet(false);
+  }
+}
+
+
 /* ================= missed calories ================= */
 const MEAL_HOUR = { breakfast: [8, 30], lunch: [13, 30], snack: [16, 30], dinner: [19, 30] };
 const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
+function sheetActivity(sh) {
+  const day = sh.day || S.day, a = sh.cur || {}, r = sh.res || {};
+  const v = (k, fb) => (r[k] != null ? r[k] : fb ?? '');
+  const dayLbl = day === dayKey() ? 'Сегодня' : day === addDays(dayKey(), -1) ? 'Вчера' : parseDay(day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  const srcName = { whoop: 'Whoop', apple_health: 'Apple Health', apple_fitness: 'Фитнес', other: 'скриншот' }[r.source] || 'скриншот';
+  let info = '';
+  if (sh.busy) info = '<div class="shotinfo"><div class="spin" style="margin:0"></div><span>Распознаю скриншот…</span></div>';
+  else if (sh.err) info = `<div class="shotinfo warn">${esc(sh.err)}</div>`;
+  else if (sh.res) {
+    const found = [r.active_kcal != null && `активные ${fmt(r.active_kcal)} ккал`, r.steps != null && `шаги ${fmt(r.steps)}`, r.weight_kg != null && `вес ${r1(r.weight_kg)} кг`].filter(Boolean);
+    info = `<div class="shotinfo ok"><b>${srcName}${r.date ? ' · ' + esc(dayLbl) : ''}</b><span>${found.length ? 'Нашёл: ' + found.join(', ') + '. Проверь и сохрани.' : 'Цифр для Kaloria не нашёл.'}</span>${r.notes ? `<span class="muted">${esc(r.notes)}</span>` : ''}</div>`;
+    if (r.active_kcal == null && r.total_kcal != null) info += `<div class="shotinfo warn">На скрине общий расход ${fmt(r.total_kcal)} ккал — это вместе с базовым обменом, в лимит его добавлять нельзя. Нужны именно активные калории: в Whoop — в разделе активности, в Apple Health — «Активная энергия».</div>`;
+  }
+  return `<form class="inner" data-form="activity">
+    <div class="nav"><button type="button" class="link l" data-act="close">Отмена</button><div class="ttl">Активность<small>${esc(dayLbl)}</small></div><button class="link b r" type="submit">Сохранить</button></div>
+    <label class="shotbtn" for="shotIn">${I.camera}<span>Распознать скриншот<small>Whoop или Apple Health</small></span></label>
+    <input id="shotIn" class="sr" type="file" accept="image/*" data-ch="shot">
+    ${info}
+    <div class="list form">
+      <div class="row"><label for="a_k">Активные ккал</label><input id="a_k" name="kcal" type="text" inputmode="numeric" placeholder="0" value="${v('active_kcal', a.active_kcal != null ? Math.round(a.active_kcal) : '')}"></div>
+      <div class="row"><label for="a_s">Шаги</label><input id="a_s" name="steps" type="text" inputmode="numeric" placeholder="0" value="${v('steps', a.steps)}"></div>
+      <div class="row"><label for="a_w">Вес, кг</label><input id="a_w" name="weight" type="text" inputmode="decimal" placeholder="—" value="${r.weight_kg != null ? r1(r.weight_kg) : (sh.curW != null ? r1(sh.curW) : '')}"></div></div>
+    <button type="button" class="secondary" data-act="sync">Синхронизировать с Apple Health</button>
+    <p class="foot">В бюджет пойдёт ${S.settings.activity_pct}% от активных калорий. Синхронизация запускает команду «${esc(S.settings.shortcut_name)}».</p>
+  </form>`;
+}
+async function openActivity(day = S.day) {
+  const [a, w] = await Promise.all([
+    sb.from('kaloria_activity').select('*').eq('day', day).maybeSingle(),
+    sb.from('kaloria_weights').select('kg').eq('day', day).maybeSingle(),
+  ]);
+  const sh = top()?.type === 'activity' ? top() : null;
+  const data = { type: 'activity', day, cur: a.data || {}, curW: w.data?.kg ?? null };
+  if (sh) { Object.assign(sh, data); renderSheet(false); } else push(data);
+}
+async function shrinkImage(file) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+
 function sheetMissed(sh) {
   if (sh.stage === 'result') return sheetMissedResult(sh);
   return `<div class="inner">
@@ -298,16 +579,108 @@ function sheetMissedResult(sh) {
     <button class="primary" data-act="madd" ${sh.items.length ? '' : 'disabled'}>Добавить ${sh.items.length} ${plural(sh.items.length, 'запись', 'записи', 'записей')}</button></div>`;
 }
 
+function fmtM(key, v) { const m = MET[key]; if (v == null || !Number.isFinite(v)) return '—'; return (m[3] ? r1(Math.round(v * 10 ** m[3]) / 10 ** m[3]) : fmt(v)) + (m[2] ? ' ' + m[2] : ''); }
+function weekStats() {
+  const docs = S.stats.docs || [], t = dayKey();
+  const ent = (k) => docs.find((d) => d.day === k)?.entries;
+  const win = (a, b) => { const out = []; for (let i = a; i <= b; i++) out.push(addDays(t, -i)); return out; };
+  const cur = win(0, 6), prev = win(7, 13);
+  const avg = (keys, f) => { const v = keys.map(f).filter((x) => x != null && Number.isFinite(x)); return v.length ? { a: v.reduce((x, y) => x + y, 0) / v.length, n: v.length } : null; };
+  const rows = METRICS.map(([key]) => ({ key, c: avg(cur, (k) => metricVal(k, key)), p: avg(prev, (k) => metricVal(k, key)) })).filter((r) => r.c || r.p);
+  const eaten = (k) => { const e = ent(k); return e && e.length ? e.reduce((t2, x) => t2 + Number(x.kcal), 0) : null; };
+  const alc = (keys) => keys.map((k) => alcoholOf(k, ent(k)).v).filter((v) => v != null);
+  return { rows, eatC: avg(cur, eaten), eatP: avg(prev, eaten), alcC: alc(cur), alcP: alc(prev) };
+}
+function deltaCell(key, c, p) {
+  if (!c || !p) return '<span class="muted">—</span>';
+  const d = c.a - p.a, m = MET[key] || [key, '', '', 0, 0], dir = m[4];
+  const tiny = Math.abs(d) < (m[3] ? 0.05 : 0.5);
+  const good = tiny || dir === 0 ? 'var(--text2)' : (d > 0) === (dir > 0) ? 'var(--green)' : 'var(--red)';
+  return `<b class="num" style="color:${good}">${tiny ? '≈' : (d > 0 ? '+' : '−') + (m[3] ? r1(Math.abs(d)) : fmt(Math.abs(d)))}</b>`;
+}
+function weeklyBlock() {
+  const w = weekStats();
+  const row = (label, c, p, cell) => `<div class="mrow3"><span>${label}</span><span class="num">${c}</span><span class="num muted">${p}</span><span>${cell}</span></div>`;
+  const alcRow = row('Дни с алкоголем', w.alcC.length ? `${w.alcC.filter(Boolean).length} из ${w.alcC.length}` : '—', w.alcP.length ? `${w.alcP.filter(Boolean).length} из ${w.alcP.length}` : '—',
+    w.alcC.length && w.alcP.length ? (() => { const d = w.alcC.filter(Boolean).length - w.alcP.filter(Boolean).length; return `<b class="num" style="color:${d === 0 ? 'var(--text2)' : d < 0 ? 'var(--green)' : 'var(--red)'}">${d === 0 ? '≈' : (d > 0 ? '+' : '−') + Math.abs(d)}</b>`; })() : '<span class="muted">—</span>');
+  const mornN = (a, b) => { let n = 0; for (let i = a; i <= b; i++) { const d = S.P.morning.log[addDays(dayKey(), -i)]; if (dayFull(d)) n++; } return n; };
+  const mc = mornN(0, 6), mp = mornN(7, 13);
+  const mornRow = row('Утренние тренировки', `${mc} из 7`, `${mp} из 7`, `<b class="num" style="color:${mc === mp ? 'var(--text2)' : mc > mp ? 'var(--green)' : 'var(--red)'}">${mc === mp ? '≈' : (mc > mp ? '+' : '−') + Math.abs(mc - mp)}</b>`);
+  const eatRow = row('Съедено, ккал/день', w.eatC ? fmt(w.eatC.a) : '—', w.eatP ? fmt(w.eatP.a) : '—', deltaCell('__eat', w.eatC, w.eatP));
+  const rows = w.rows.map((r) => row(MET[r.key][1], r.c ? fmtM(r.key, r.c.a) : '—', r.p ? fmtM(r.key, r.p.a) : '—', deltaCell(r.key, r.c, r.p))).join('');
+  const empty = !w.rows.length;
+  return `<div class="sec"><h2>Неделя к неделе</h2><span class="muted" style="font-size:13px">7 дн. vs прошлые 7</span></div>
+    <section class="card" style="padding:6px 14px">
+      <div class="mrow3 head"><span></span><span>Эта</span><span>Прошлая</span><span>Δ</span></div>
+      ${mornRow}${eatRow}${alcRow}${rows}
+      ${empty ? '<p class="foot" style="padding:10px 0">Загрузи скриншоты Whoop, Apple Health или Zepp Life — здесь появятся сон, пульс, HRV, вес, состав тела и остальное.</p>' : ''}
+    </section>`;
+}
+function alcoholStats() {
+  const docs = S.stats.docs || [], t = dayKey();
+  const NEXT = ['sleep_score', 'sleep_h', 'deep_h', 'recovery_pct', 'hrv', 'rhr'];
+  const g = { yes: {}, no: {} }, cnt = { yes: 0, no: 0 }, wd = { yes: [], no: [] }, eat = { yes: [], no: [] };
+  for (let i = 1; i <= 59; i++) {
+    const k = addDays(t, -i), nx = addDays(k, 1);
+    const e = docs.find((d) => d.day === k)?.entries;
+    const a = alcoholOf(k, e).v; if (a == null) continue;
+    const key = a ? 'yes' : 'no'; cnt[key]++;
+    for (const m of NEXT) { const v = metricVal(nx, m); if (v != null) (g[key][m] ||= []).push(v); }
+    const w0 = metricVal(k, 'weight_kg'), w1 = metricVal(nx, 'weight_kg'); if (w0 != null && w1 != null) wd[key].push(w1 - w0);
+    if (e && e.length) eat[key].push(e.reduce((t2, x) => t2 + Number(x.kcal), 0));
+  }
+  const mean = (a) => (a && a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  return { NEXT, g, cnt, wd, eat, mean };
+}
+function alcoholBlock() {
+  const st = alcoholStats(), { mean } = st;
+  const enough = (a, b) => (a?.length || 0) >= 3 && (b?.length || 0) >= 3;
+  const line = (label, ya, na, fmtv, dir) => {
+    const y = mean(ya), n = mean(na), ok = enough(ya, na);
+    let diff = '<span class="muted">мало данных</span>';
+    if (ok) { const d = y - n, bad = dir === 0 ? null : (d > 0) !== (dir > 0); diff = `<b class="num" style="color:${Math.abs(d) < 1e-9 ? 'var(--text2)' : bad ? 'var(--red)' : 'var(--green)'}">${d > 0 ? '+' : '−'}${fmtv(Math.abs(d))}</b>`; }
+    return `<div class="mrow3"><span>${label}</span><span class="num">${y != null ? fmtv(y) : '—'}<small class="muted"> ${ya?.length || 0}</small></span><span class="num">${n != null ? fmtv(n) : '—'}<small class="muted"> ${na?.length || 0}</small></span><span>${diff}</span></div>`;
+  };
+  const rows = st.NEXT.map((m) => line(MET[m][1] + ' (утро после)', st.g.yes[m], st.g.no[m], (v) => fmtM(m, v), MET[m][4])).join('')
+    + line('Вес за ночь', st.wd.yes, st.wd.no, (v) => r1(v) + ' кг', -1)
+    + line('Съедено в этот день', st.eat.yes, st.eat.no, (v) => fmt(v) + ' ккал', -1);
+  return `<div class="sec"><h2>Алкоголь</h2><span class="muted" style="font-size:13px">60 дней</span></div>
+    <section class="card" style="padding:6px 14px">
+      <div class="mrow3 head"><span>Дней: ${st.cnt.yes} с / ${st.cnt.no} без</span><span>С алк.</span><span>Без</span><span>Δ</span></div>
+      ${rows}
+    </section>
+    <p class="foot">День с алкоголем Kaloria отмечает сама по записям (вино, пиво, крепкое…) — или вручную на «Сегодня». Сон, HRV и пульс берутся за утро после. Разница считается, когда в каждой группе есть хотя бы 3 дня; маленькие цифры рядом — сколько дней в группе. Это сравнение, а не доказательство: в такие дни меняется и всё остальное — еда, время отбоя, стресс.</p>`;
+}
+function reviewBlock() {
+  const r = S.stats.review;
+  return `<section class="card review"><div class="k" style="display:flex;align-items:center;gap:8px;color:var(--indigo);font-weight:600">${I.spark}Разбор от Kaloria</div>
+    ${r?.busy ? '<div class="spin" style="margin:10px auto"></div>' : r?.text ? `<div class="rtext">${esc(r.text)}</div>` : r?.err ? `<p class="foot" style="color:var(--orange);padding:0">${esc(r.err)}</p>` : '<p class="foot" style="padding:0">Claude посмотрит на неделю целиком: калории, активность, сон, восстановление, вес и алкоголь — и скажет, что реально меняется и что с этим делать.</p>'}
+    <button class="secondary" data-act="review" ${r?.busy ? 'disabled' : ''}>${r?.text ? 'Обновить разбор' : 'Сделать разбор недели'}</button></section>`;
+}
+async function makeReview() {
+  const w = weekStats(), a = alcoholStats(), s = settings();
+  const data = {
+    goals: { kcal_limit: s.kcal_limit, protein_g: s.protein_g, activity_pct_counted: s.activity_pct },
+    this_week_vs_last: Object.fromEntries([['eaten_kcal_per_day', [w.eatC?.a, w.eatP?.a]], ...w.rows.map((r) => [r.key, [r.c?.a ?? null, r.p?.a ?? null]])].map(([k, v]) => [k, v.map((x) => (x == null ? null : Math.round(x * 10) / 10))])),
+    alcohol_days: { this_week: w.alcC.filter(Boolean).length, last_week: w.alcP.filter(Boolean).length },
+    alcohol_vs_not_60d: Object.fromEntries([...a.NEXT.map((m) => [m + '_next_morning', [a.mean(a.g.yes[m]), a.g.yes[m]?.length || 0, a.mean(a.g.no[m]), a.g.no[m]?.length || 0]]), ['weight_change_overnight', [a.mean(a.wd.yes), a.wd.yes.length, a.mean(a.wd.no), a.wd.no.length]], ['eaten_kcal', [a.mean(a.eat.yes), a.eat.yes.length, a.mean(a.eat.no), a.eat.no.length]]]),
+  };
+  const { data: out, error } = await sb.functions.invoke('kaloria-estimate', { body: { mode: 'review', data } });
+  if (error) { let m = ''; try { m = (await error.context?.json())?.message; } catch {} throw new Error(m || 'Не получилось сделать разбор.'); }
+  return String(out?.text || '').trim();
+}
+
+
 /* ================= views ================= */
 function render() {
   if (!configured) return renderSetup();
   if (!S.user) return renderLogin();
-  const views = { today: viewToday, stats: viewStats, weight: viewWeight, profile: viewProfile };
+  const views = { today: viewToday, morning: viewMorning, stats: viewStats, weight: viewWeight, profile: viewProfile };
   $app.innerHTML = views[S.tab]() + tabbar();
 }
 function tabbar() {
-  const t = (id, label) => `<button data-act="tab" data-tab="${id}" class="${S.tab === id ? 'on' : ''}" ${S.tab === id ? 'aria-current="page"' : ''}>${I[id === 'profile' ? 'user' : id]}<span>${label}</span></button>`;
-  return `<nav class="tabbar">${t('today', 'Сегодня')}${t('stats', 'Статистика')}${t('weight', 'Вес')}${t('profile', 'Профиль')}</nav>`;
+  const t = (id, label) => `<button data-act="tab" data-tab="${id}" class="${S.tab === id ? 'on' : ''}" ${S.tab === id ? 'aria-current="page"' : ''}>${I[id === 'profile' ? 'user' : id === 'morning' ? 'sun' : id]}<span>${label}</span></button>`;
+  return `<nav class="tabbar">${t('today', 'Сегодня')}${t('morning', 'Утро')}${t('stats', 'Анализ')}${t('weight', 'Вес')}${t('profile', 'Профиль')}</nav>`;
 }
 function renderSetup() {
   $app.innerHTML = `<div class="login"><h1>Почти готово</h1><p class="muted">Открой <b>config.js</b> и вставь URL и anon key своего проекта Supabase. Подробно — в README.</p></div>`;
@@ -325,6 +698,18 @@ function dayTitle() {
   if (S.day === t) return 'Сегодня';
   if (S.day === addDays(t, -1)) return 'Вчера';
   return parseDay(S.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+}
+function alcoholCard() {
+  const al = alcoholOf(S.day, S.entries), m = S.P.alcohol[S.day];
+  const names = al.items.map((e) => e.name.replace(/\s*\(.*?\)/, '')).slice(0, 3).join(', ');
+  const kc = al.items.reduce((t, e) => t + Number(e.kcal), 0);
+  const state = al.v == null ? 'Нет записей за день' : al.v ? `Был: ${esc(names || 'отмечено вручную')}${kc ? ` · ${fmt(kc)} ккал` : ''}` : 'Не было';
+  return `<section class="card" style="display:flex;flex-direction:column;gap:10px;padding:14px 16px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-weight:600">Алкоголь</b><span class="muted" style="font-size:13px;text-align:right">${state}${m == null && al.v != null ? ' · авто' : ''}</span></div>
+    <div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <button class="${m === false ? 'on' : ''}" data-act="alc" data-v="no">Не было</button>
+      <button class="${m == null ? 'on' : ''}" data-act="alc" data-v="auto">Авто</button>
+      <button class="${m === true ? 'on' : ''}" data-act="alc" data-v="yes">Был</button></div></section>`;
 }
 function viewToday() {
   const b = budget(), s = S.settings;
@@ -368,9 +753,12 @@ function viewToday() {
     </section>
     ${fastCard()}
     <div class="tiles">
-      <button class="tile" data-act="sync" aria-label="Синхронизировать с Apple Health"><span class="k" style="color:var(--orange)">${I.flame}Активные ккал</span><span class="v num">${fmt(b.raw)}</span><span class="s">${synced}</span></button>
-      <button class="tile" data-act="sync" aria-label="Синхронизировать шаги"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">Цель ${fmt(s.steps_goal)}</span></button>
+      <button class="tile" data-act="activity" aria-label="Активность: открыть"><span class="k" style="color:var(--orange)">${I.flame}Активные ккал</span><span class="v num">${fmt(b.raw)}</span><span class="s">${synced}</span></button>
+      <button class="tile" data-act="activity" aria-label="Шаги: открыть"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">Цель ${fmt(s.steps_goal)}</span></button>
     </div>
+    <label class="shotbtn" for="devMain">${I.camera}<span>Данные с устройств<small>Скриншоты Whoop, Apple Health, Фитнес, Zepp Life — можно несколько</small></span></label>
+    <input id="devMain" class="sr" type="file" accept="image/*" multiple data-ch="dev">
+    ${S.P ? alcoholCard() : ''}
     <div class="sec"><h2>Питание</h2><span class="muted num" style="font-size:15px">${fmt(b.eaten)} ккал</span></div>
     ${meals}
     <button class="card missed" data-act="missed"><span class="k">${I.spark}Пропущенные калории</span><span class="s">Забыл записать? Опиши словами, что ел — Kaloria оценит граммы и калории.</span></button>
@@ -394,11 +782,14 @@ async function loadStats() {
     days.push({ k, eaten, protein, act, budget: S.settings.kcal_limit + act });
   }
   S.stats.days = days;
+  const { data: docs } = await sb.from('kaloria_entries').select('day,name,kcal,protein').gte('day', addDays(dayKey(), -59));
+  const by = {}; for (const r of docs || []) (by[r.day] ||= []).push(r);
+  S.stats.docs = Object.entries(by).map(([day, entries]) => ({ day, entries }));
 }
 function viewStats() {
   const days = S.stats.days;
   const seg = `<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-act="range" data-n="7" class="${S.stats.range === 7 ? 'on' : ''}">7 дней</button><button data-act="range" data-n="30" class="${S.stats.range === 30 ? 'on' : ''}">30 дней</button></div>`;
-  if (!days) return `<main class="view"><header class="head"><h1>Статистика</h1></header>${seg}<div class="spin"></div></main>`;
+  if (!days) return `<main class="view"><header class="head"><h1>Анализ</h1></header>${seg}<div class="spin"></div></main>`;
   const logged = days.filter((d) => d.eaten > 0);
   const avg = (arr, f) => arr.length ? arr.reduce((t, d) => t + f(d), 0) / arr.length : 0;
   const balance = logged.reduce((t, d) => t + (d.budget - d.eaten), 0);
@@ -410,7 +801,12 @@ function viewStats() {
     return `<i class="${cls}" style="height:${d.eaten ? Math.max(2, d.eaten / max * 100) : 2}%"></i>`;
   }).join('');
   const lbls = days.map((d, i) => `<small>${showLbl(i) ? (S.stats.range === 7 ? parseDay(d.k).toLocaleDateString('ru-RU', { weekday: 'short' }) : parseDay(d.k).getDate()) : ''}</small>`).join('');
-  return `<main class="view"><header class="head"><h1>Статистика</h1></header>${seg}
+  return `<main class="view"><header class="head"><h1>Анализ</h1></header>
+    ${weeklyBlock()}
+    ${alcoholBlock()}
+    ${reviewBlock()}
+    <div class="sec" style="margin-top:4px"><h2>Калории</h2></div>
+    ${seg}
     <section class="card"><div class="bars" role="img" aria-label="Калории по дням"><div class="budget" style="bottom:${(S.settings.kcal_limit / max * 100).toFixed(1)}%"></div>${bars}</div>
       <div class="lbls">${lbls}</div>
       <p class="foot" style="padding:8px 0 0">Пунктир — базовый лимит ${fmt(S.settings.kcal_limit)}. Красный — день сверх бюджета с учётом активности.</p></section>
@@ -492,7 +888,7 @@ function renderSheet(animate) {
   const sh = top();
   if (!sh) { $sheet.innerHTML = ''; document.body.style.overflow = ''; return; }
   document.body.style.overflow = 'hidden';
-  const html = { add: sheetAdd, product: sheetProduct, scan: sheetScan, custom: sheetCustom, fasting: sheetFasting, missed: sheetMissed }[sh.type](sh);
+  const html = { add: sheetAdd, product: sheetProduct, scan: sheetScan, custom: sheetCustom, fasting: sheetFasting, missed: sheetMissed, activity: sheetActivity, devices: sheetDevices }[sh.type](sh);
   $sheet.innerHTML = `<div class="sheet ${sh.type === 'scan' ? '' : ''}" ${animate ? '' : 'style="animation:none"'} role="dialog" aria-modal="true">${html}</div>`;
   if (sh.type === 'add') { renderAddList(); if (animate && sh.focus) setTimeout(() => $('#q')?.focus(), 300); }
   if (sh.type === 'scan') startScan();
@@ -693,9 +1089,73 @@ async function onCode(code) {
 
 /* ================= events ================= */
 const actions = {
-  async tab(el) { S.tab = el.dataset.tab; render(); window.scrollTo(0, 0); await loadTab(); },
+  async tab(el) {
+    S.tab = el.dataset.tab; if (S.tab === 'stats') S.stats.days = null;
+    if (S.tab === 'morning' && S.P) { const had = !!S.P.morning.log[dayKey()]; ensureMorning(); if (!had) saveMorning(); }
+    render(); window.scrollTo(0, 0); await loadTab();
+  },
   async prev() { S.day = addDays(S.day, -1); S.followToday = false; await refreshDay(); },
   async next() { S.day = addDays(S.day, 1); S.followToday = S.day === dayKey(); await refreshDay(); },
+  async activity() { await openActivity(); },
+  async alc(el) {
+    const v = el.dataset.v;
+    const r = v === 'auto' ? await sb.from('kaloria_alcohol').delete().eq('day', S.day) : await sb.from('kaloria_alcohol').upsert({ user_id: S.user.id, day: S.day, had: v === 'yes' });
+    if (r.error) throw r.error;
+    if (v === 'auto') delete S.P.alcohol[S.day]; else S.P.alcohol[S.day] = v === 'yes';
+    render();
+  },
+  drm(el) { const sh = top(); delete sh.merged[el.dataset.d][el.dataset.k]; if (!Object.keys(sh.merged[el.dataset.d]).length) delete sh.merged[el.dataset.d]; renderSheet(false); },
+  async dsave(el) {
+    const sh = top(); el.disabled = true; let n = 0;
+    const mrows = [], wrows = [], acts = {};
+    for (const [d, ms] of Object.entries(sh.merged)) {
+      for (const [k, x] of Object.entries(ms)) {
+        n++; mrows.push({ user_id: S.user.id, day: d, key: k, value: x.v, src: x.src, updated_at: new Date().toISOString() });
+        (S.P.metrics[d] ||= {})[k] = { v: x.v, src: x.src };
+        if (k === 'weight_kg') { wrows.push({ user_id: S.user.id, day: d, kg: round1(x.v) }); S.P.weights[d] = round1(x.v); }
+        if (k === 'active_kcal') (acts[d] ||= {}).active_kcal = Math.round(x.v);
+        if (k === 'steps') (acts[d] ||= {}).steps = Math.round(x.v);
+      }
+    }
+    try {
+      if (mrows.length) { const r = await sb.from('kaloria_metrics').upsert(mrows); if (r.error) throw r.error; }
+      if (wrows.length) { const r = await sb.from('kaloria_weights').upsert(wrows); if (r.error) throw r.error; }
+      for (const [d, a] of Object.entries(acts)) {
+        const cur = S.P.activity[d] || {};
+        const row = { user_id: S.user.id, day: d, active_kcal: a.active_kcal ?? cur.kcal ?? 0, steps: a.steps ?? cur.steps ?? null, source: 'screenshot', updated_at: new Date().toISOString() };
+        const r = await sb.from('kaloria_activity').upsert(row); if (r.error) throw r.error;
+        S.P.activity[d] = { kcal: row.active_kcal, steps: row.steps };
+      }
+    } catch (e) { el.disabled = false; throw e; }
+    await loadDay(); closeAll(); toast(`Сохранено: ${n} ${plural(n, 'показатель', 'показателя', 'показателей')}`);
+  },
+  async review() {
+    S.stats.review = { busy: true }; render();
+    try { const text = await makeReview(); S.stats.review = text ? { text } : { err: 'Пустой ответ — попробуй ещё раз.' }; }
+    catch (e) { S.stats.review = { err: e.message || 'Не получилось сделать разбор.' }; }
+    if (S.tab === 'stats') render();
+  },
+  async mcheck(el) { const D = ensureMorning(); D.checks[el.dataset.k] = !D.checks[el.dataset.k]; render(); await saveMorning(); },
+  async mset(el) {
+    const D = ensureMorning(), id = el.dataset.ex, i = Number(el.dataset.i), pl = D.plan[id];
+    const cur = D.sets[id] || 0; D.sets[id] = i < cur ? i : i + 1;
+    if (D.sets[id] >= pl.sets) { D.res[id] = 'ok'; navigator.vibrate?.(30); } else if (D.sets[id] > cur) startRest(45);
+    if (dayFull(D)) D.closed = true;
+    render(); await saveMorning();
+  },
+  async mfail(el) { const D = ensureMorning(); D.res[el.dataset.ex] = 'fail'; if (dayFull(D)) D.closed = true; render(); await saveMorning(); },
+  async mundo(el) { const D = ensureMorning(); delete D.res[el.dataset.ex]; D.sets[el.dataset.ex] = 0; D.closed = false; render(); await saveMorning(); },
+  mtip(el) { S.mtip = S.mtip === el.dataset.ex ? null : el.dataset.ex; render(); },
+  mrest0() { clearInterval(restTimer?.id); document.getElementById('restBox')?.classList.add('hidden'); },
+  async mtoggle(el) {
+    const M = S.P.morning, id = el.dataset.ex; M.active = [...(M.active || DEFAULT_ACTIVE)];
+    if (M.active.includes(id)) { if (M.active.length > 1) M.active = M.active.filter((x) => x !== id); }
+    else { M.active.push(id); M.levels[id] ??= START_LEVEL; }
+    render(); await saveMorning(); toast(M.active.includes(id) ? 'Добавлено — появится завтра утром' : 'Убрано с завтрашнего дня');
+  },
+  async mdeload() { S.P.morning.deload = !S.P.morning.deload; render(); await saveMorning(); },
+  async mlvl(el) { const M = S.P.morning, id = el.dataset.ex; M.levels[id] = Math.max(1, Math.min(35, (M.levels[id] ?? START_LEVEL) + Number(el.dataset.d))); render(); await saveMorning(); },
+
   sync() { location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.shortcut_name)}`; },
   add(el) { push({ type: 'add', meal: el.dataset.meal, tab: 'recent', q: '', focus: false }); },
   edit(el) {
@@ -854,6 +1314,28 @@ document.addEventListener('input', (ev) => {
   }
 });
 document.addEventListener('change', async (ev) => {
+  if (ev.target.dataset?.ch === 'dev') {
+    const files = [...(ev.target.files || [])]; ev.target.value = '';
+    if (files.length) await processDevFiles(files);
+    return;
+  }
+  if (ev.target.dataset?.ch === 'shot') {
+    const file = ev.target.files?.[0]; ev.target.value = '';
+    if (!file) return;
+    if (top()?.type !== 'activity') await openActivity();
+    const sh = top();
+    sh.busy = true; sh.err = null; sh.res = null; renderSheet(false);
+    try {
+      const image = await shrinkImage(file);
+      const { data, error } = await sb.functions.invoke('kaloria-estimate', { body: { mode: 'shot', image, today: dayKey() } });
+      if (error) { let m = ''; try { m = (await error.context?.json())?.message; } catch {} throw new Error(m || 'Не получилось распознать. Попробуй другой скриншот.'); }
+      if (top() !== sh) return;
+      if (data.active_kcal == null && data.steps == null && data.weight_kg == null && data.total_kcal == null) sh.err = 'Не нашёл на скриншоте калорий, шагов или веса. Попробуй экран с дневной сводкой.';
+      else { sh.res = data; if (data.date && data.date !== sh.day) { sh.busy = false; await openActivity(data.date); sh.res = data; } }
+    } catch (e) { sh.err = e.message; }
+    sh.busy = false; if (top() === sh) renderSheet(false);
+    return;
+  }
   if (ev.target.dataset?.ch === 'fstart') {
     const [d, t] = ev.target.value.split('T'); if (!d || !t) return;
     const [y, mo, da] = d.split('-').map(Number), [h, mi] = t.split(':').map(Number);
@@ -880,6 +1362,17 @@ document.addEventListener('submit', async (ev) => {
     if (f === 'login') {
       const { error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.password });
       if (error) throw new Error(error.message === 'Invalid login credentials' ? 'неверный email или пароль' : error.message);
+    } else if (f === 'activity') {
+      const sh = top(), day = sh.day;
+      const num = (x) => { const n = Number(String(x ?? '').replace(',', '.').replace(/\s/g, '')); return x === '' || !Number.isFinite(n) ? null : n; };
+      const kcal = num(d.kcal), steps = num(d.steps), w = num(d.weight);
+      if (kcal != null || steps != null) {
+        const { error } = await sb.from('kaloria_activity').upsert({ user_id: S.user.id, day, active_kcal: Math.max(0, Math.round(kcal || 0)), steps: steps == null ? null : Math.max(0, Math.round(steps)), source: sh.res ? 'screenshot' : 'manual', updated_at: new Date().toISOString() });
+        if (error) throw error;
+      }
+      if (w != null && w > 20 && w < 400) { const { error } = await sb.from('kaloria_weights').upsert({ user_id: S.user.id, day, kg: round1(w) }); if (error) throw error; }
+      if (day !== S.day) { S.day = day; S.followToday = day === dayKey(); }
+      await loadDay(); closeAll(); toast(w != null && w > 20 ? 'Активность и вес сохранены' : 'Активность сохранена');
     } else if (f === 'weight') {
       const kg = Number(String(d.kg).replace(',', '.'));
       const { error } = await sb.from('kaloria_weights').upsert({ user_id: S.user.id, day: dayKey(), kg });
@@ -908,7 +1401,7 @@ document.addEventListener('visibilitychange', () => {
 async function refreshDay() { await loadDay(); render(); }
 async function loadTab() {
   if (S.tab === 'today') await loadDay();
-  if (S.tab === 'stats') await loadStats();
+  if (S.tab === 'stats') { await loadExtras(); await loadStats(); }
   if (S.tab === 'weight') await loadWeights();
   if (S.tab === 'profile') await loadToken();
   render();
@@ -918,7 +1411,7 @@ async function onSession(session) {
   if (S.user?.id === session.user.id) return;
   S.user = session.user;
   $app.innerHTML = '<div class="spin" style="margin-top:40vh"></div>';
-  try { await loadSettings(); await loadTab(); } catch (e) { fail(e); }
+  try { await loadSettings(); await loadExtras(); await loadTab(); } catch (e) { fail(e); }
 }
 if (!configured) render();
 else {

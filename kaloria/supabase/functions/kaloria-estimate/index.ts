@@ -1,4 +1,4 @@
-// Kaloria · «Пропущенные калории»: текст → блюда с граммами и КБЖУ.
+// Kaloria · «Пропущенные калории» (текст → блюда с КБЖУ), скриншоты устройств (mode: "shot" / "dev") и разбор недели (mode: "review").
 // Секреты: ANTHROPIC_API_KEY (обязательно), ANTHROPIC_MODEL (по умолчанию claude-haiku-5-5).
 // verify_jwt = true: вызывать может только вошедший пользователь.
 const CORS = {
@@ -44,14 +44,135 @@ function clean(v: any) {
   return { items, unclear: String(v?.unclear ?? "").slice(0, 200) };
 }
 
+function shotPrompt(today: string) {
+  const d = new Date(today + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1);
+  const yesterday = d.toISOString().slice(0, 10);
+  return `На картинке скриншот iPhone из приложения Whoop или Apple Health («Здоровье», «Фитнес», «Активность»). Найди на нём дневные данные.
+
+Ответь ТОЛЬКО JSON без пояснений:
+{"source":"whoop|apple_health|apple_fitness|other","date":"YYYY-MM-DD или null","active_kcal":число или null,"total_kcal":число или null,"steps":число или null,"weight_kg":число или null,"notes":"коротко по-русски, что на скрине"}
+
+Правила:
+- active_kcal — ТОЛЬКО активные калории: Active Energy / Move / «Активная энергия» / «Подвижность» / калории активности. Не путай с общим расходом.
+- total_kcal — общий расход за день, если он показан (в Whoop главное число Calories — это общий расход вместе с базовым обменом).
+- Если на скрине несколько тренировок, а дневного итога нет — сложи их калории в active_kcal и напиши об этом в notes.
+- steps — шаги за день. weight_kg — вес; если в фунтах, переведи в кг.
+- date — дата данных, если видна. Сегодня ${today}, вчера ${yesterday}. «Today/Сегодня» = ${today}. Не видно — null.
+- Не выдумывай: нет значения на скрине — null. Числа без пробелов и единиц.`;
+}
+
+function cleanShot(v: any, today: string) {
+  const n = (x: unknown, max: number) => { if (x == null || x === "") return null; const y = Number(String(x).replace(",", ".").replace(/\s/g, "")); return Number.isFinite(y) && y >= 0 && y <= max ? y : null; };
+  const lo = new Date(today + "T12:00:00Z"); lo.setUTCDate(lo.getUTCDate() - 7);
+  const d = typeof v?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.date) && v.date <= today && v.date >= lo.toISOString().slice(0, 10) ? v.date : null;
+  const w = n(v?.weight_kg, 400);
+  return {
+    source: ["whoop", "apple_health", "apple_fitness"].includes(v?.source) ? v.source : "other", date: d,
+    active_kcal: n(v?.active_kcal, 6000), total_kcal: n(v?.total_kcal, 12000), steps: n(v?.steps, 100000),
+    weight_kg: w && w > 20 ? w : null, notes: String(v?.notes ?? "").slice(0, 160),
+  };
+}
+
+function devPrompt(t: string) {
+  const y = new Date(t + "T12:00:00Z"); y.setUTCDate(y.getUTCDate() - 1); const yesterday = y.toISOString().slice(0, 10);
+  return `На картинке скриншот iPhone из Whoop, Apple Health («Здоровье»), Apple «Фитнес»/«Активность» или Zepp Life (весы/браслет Xiaomi). Извлеки ВСЕ показатели состояния, которые видны.
+
+Ответь ТОЛЬКО JSON без пояснений:
+{"source":"whoop|apple_health|apple_fitness|zepp_life|other","days":[{"date":"YYYY-MM-DD или null","metrics":{...}}],"notes":"коротко по-русски, что на скрине"}
+
+Ключи metrics (только те, что реально видны; числа без единиц):
+weight_kg (вес, фунты переведи в кг), body_fat_pct (% жира), muscle_kg (мышечная масса кг), visceral_fat (висцеральный жир, уровень), water_pct (вода %), bmi,
+sleep_h (сон, часы десятичной дробью: 7 ч 30 мин = 7.5), sleep_score (качество/оценка сна в %, в Whoop — Sleep Performance), deep_h (глубокий сон ч), rem_h (REM ч),
+recovery_pct (Whoop Recovery %), hrv (мс), rhr (пульс покоя), spo2 (%), resp_rate (дыханий в минуту),
+strain (Whoop Strain), steps, active_kcal (ТОЛЬКО активные: Active Energy / Move / «Подвижность» / «Активная энергия»), total_kcal (общий расход; главное число Calories в Whoop — это общий, НЕ активный),
+exercise_min (минуты упражнений/тренировки), stand_h (часы с разминкой), vo2max.
+
+Правила:
+- Сегодня ${t}, вчера ${yesterday}. «Today/Сегодня» = ${t}. Если на скрине несколько дней (недельный график) — отдельный элемент days на каждый день с видимыми числами. Если дата не видна — date null.
+- Сон, восстановление, HRV, пульс покоя относи к дате утра, когда человек проснулся (как их показывает приложение).
+- Не выдумывай и не пересчитывай: нет значения — не включай ключ.`;
+}
+
+function reviewPrompt(data: unknown) {
+  return `Ты — личный аналитик здоровья. Вот данные человека из трекера Kaloria (JSON). Формат пар: [эта неделя, прошлая неделя]; для алкоголя: [среднее в дни с алкоголем, сколько дней, среднее без алкоголя, сколько дней]. null — нет данных.
+
+${JSON.stringify(data).slice(0, 12000)}
+
+Напиши разбор по-русски, на «ты», прямо и без сюсюканья, 5–8 коротких пунктов, каждый с новой строки и начинается с «• »:
+- что заметно изменилось за неделю и насколько (с цифрами);
+- что говорит сравнение дней с алкоголем и без, только если в группах хотя бы по 3 дня; иначе скажи, что данных мало;
+- 2–3 конкретных действия на следующую неделю.
+Не выдумывай данных, которых нет. Не делай медицинских диагнозов. Без заголовков и markdown, только пункты.`;
+}
+
+async function claudeText(key: string, content: unknown) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: Deno.env.get("ANTHROPIC_MODEL") || "claude-haiku-5-5", max_tokens: 1500, messages: [{ role: "user", content }] }),
+  });
+  if (!r.ok) throw new Error(`Claude API: ${r.status}`);
+  const out = await r.json();
+  return (out.content ?? []).map((c: any) => c.text ?? "").join("").trim();
+}
+
+async function claude(key: string, content: unknown) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: Deno.env.get("ANTHROPIC_MODEL") || "claude-haiku-5-5", max_tokens: 2500, messages: [{ role: "user", content }] }),
+  });
+  if (!r.ok) throw new Error(`Claude API: ${r.status}`);
+  const out = await r.json();
+  const raw = (out.content ?? []).map((c: any) => c.text ?? "").join("");
+  return JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return json({ error: "no_key", message: "На сервере не задан ANTHROPIC_API_KEY" }, 500);
 
-  let text = "";
-  try { text = String((await req.json())?.text ?? "").trim(); } catch { /* empty */ }
+  let body: any = {};
+  try { body = await req.json(); } catch { /* empty */ }
+
+  if (body?.mode === "dev") {
+    const image = String(body.image ?? "");
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today ?? "") ? body.today : new Date().toISOString().slice(0, 10);
+    if (image.length < 100 || image.length > 7_000_000) return json({ error: "bad_image", message: "Не получилось прочитать картинку" }, 400);
+    try {
+      return json(await claude(key, [
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } },
+        { type: "text", text: devPrompt(today) },
+      ]));
+    } catch (e) {
+      return json({ error: "dev", message: e instanceof Error && e.message.startsWith("Claude API") ? e.message : "Не получилось распознать" }, 502);
+    }
+  }
+
+  if (body?.mode === "review") {
+    if (!body.data || typeof body.data !== "object") return json({ error: "bad_data", message: "Нет данных для разбора" }, 400);
+    try { return json({ text: await claudeText(key, reviewPrompt(body.data)) }); }
+    catch (e) { return json({ error: "review", message: e instanceof Error ? e.message : "Не получилось сделать разбор" }, 502); }
+  }
+
+  if (body?.mode === "shot") {
+    const image = String(body.image ?? "");
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today ?? "") ? body.today : new Date().toISOString().slice(0, 10);
+    if (image.length < 100 || image.length > 7_000_000) return json({ error: "bad_image", message: "Не получилось прочитать картинку" }, 400);
+    try {
+      const v = await claude(key, [
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } },
+        { type: "text", text: shotPrompt(today) },
+      ]);
+      return json(cleanShot(v, today));
+    } catch (e) {
+      return json({ error: "shot", message: e instanceof Error && e.message.startsWith("Claude API") ? e.message : "Не получилось распознать. Попробуй другой скриншот." }, 502);
+    }
+  }
+
+  const text = String(body?.text ?? "").trim();
   if (text.length < 4 || text.length > 4000) return json({ error: "bad_text", message: "Опиши, что ты ел (до 4000 символов)" }, 400);
 
   // справочник базовых продуктов — с правами вошедшего пользователя (RLS)
