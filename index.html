@@ -245,7 +245,8 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 body.donemode .thint.bot{display:none}
 #boards.sp-down{animation:spd .45s var(--ease)}#boards.sp-up{animation:spu .45s var(--ease)}
 @keyframes spd{from{transform:translateY(-60px);opacity:0}}@keyframes spu{from{transform:translateY(60px);opacity:0}}
-.board.tcolb[data-id="__t:today"]{background:color-mix(in srgb,var(--red) 4%,var(--card))}
+.tcolb .card{padding-left:14px}.tcolb .card::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 3px 3px 0;background:var(--tc)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0 16px 6px;font-size:13px;font-weight:600;color:var(--ink2)}.legend span{display:inline-flex;align-items:center;gap:5px}.legend i{width:9px;height:9px;border-radius:3px;background:var(--lc)}
 .tcolb .up{display:none}
 .tsec{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px 2px;font-size:20px;font-weight:700;letter-spacing:-.015em}
 .tsec b{font-size:17px;font-weight:400;color:var(--ink2)}.tsec.ov{color:var(--red)}
@@ -394,6 +395,8 @@ const ICON={
  heart:'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
  plane:'<path d="M10.5 13.5 3 11l1.5-1.5 8 .5 4-4.5a2 2 0 0 1 3 3l-4.5 4 .5 8L14 22l-2.5-7.5z"/>',
  book:'<path d="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v13H7.5A2.5 2.5 0 0 1 5 17.5z"/><path d="M5 17.5A2.5 2.5 0 0 1 7.5 15H17M19 6v14"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+ cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/>'};
 const COLORS=['blue','indigo','purple','pink','red','orange','yellow','green','teal','gray'];
 const CHK=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg>`;
@@ -564,20 +567,34 @@ function exSheet(id){const d=(ui.ex||[]).find(x=>x.id==id);if(!d)return;const b=
  sh.oninput=sh.onchange=null;sh.onsubmit=e=>e.preventDefault();sh.onclick=e=>{if(e.target.closest('[data-x=close]'))closeSheet()}}
 /* ---------- time space: Today / Tomorrow (pull down from boards) ---------- */
 const SUN='<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>';
-function tCard(x){return card(x.t,null,x.b).replace('class="card','data-src="'+x.b.id+'" class="card')}
+function tCard(x){let h=card(x.t,null,null);const over=x.t.due&&diff(x.t.due)<0;
+ if(!over)h=h.replace(/<span class="due [^"]*">.*?<\/span>/,'');
+ h=h.replace(/<div class="meta">\s*<\/div>/,'');
+ const c=x.b.color;return h.replace('class="card','data-src="'+x.b.id+'" style="--tc:var(--'+c+');--c:var(--'+c+');--on:var(--'+c+'-on,#fff)" class="card')}
+const TDEF={today:{color:'red',icon:'sun'},tom:{color:'orange',icon:'cal'}};
+const tCfg=k=>({...TDEF[k],...((S.tspace||{})[k]||{})});
 function timeData(){const R={over:[],today:[],tom:[]};const q=ui.q.trim().toLowerCase();
  S.boards.filter(b=>b.type=='tasks').forEach(b=>b.tasks.forEach(t=>{if(t.done||!t.due||(q&&!matchQ(t)))return;const n=diff(t.due);
   (n<0?R.over:n==0?R.today:n==1?R.tom:[]).push({t,b})}));
  R.over.sort((a,b)=>a.t.due.localeCompare(b.t.due));return R}
-function timeSpace(){const D=timeData();
- const col=(key,title,icon,color,body,count)=>`<section class="board tcolb" data-id="__t:${key}" style="--c:var(--${color});--ci:var(--${color}-ink,var(--${color}))"><div class="bh"><span class="bi">${sv(icon,19,2.2)}</span><div class="grow"><h2>${title}</h2><p>${count}</p></div></div><div class="bbody">${body}</div></section>`;
+function timeSpace(){const D=timeData();const legend=arr=>{const bs=[...new Map(arr.map(x=>[x.b.id,x.b])).values()];return bs.length?`<div class="legend">${bs.map(b=>`<span style="--lc:var(--${b.color})"><i></i>${esc(b.title)}</span>`).join('')}</div>`:''};
+ const col=(key,title,_i,_c,body,count)=>{const g=tCfg(key);return `<section class="board tcolb" data-id="__t:${key}" style="--c:var(--${g.color});--ci:var(--${g.color}-ink,var(--${g.color}))"><div class="bh"><span class="bi">${sv(ICON[g.icon]||ICON.sun,19,2.2)}</span><div class="grow"><h2>${title}</h2><p>${count}</p></div><button class="ib" data-act="tsset" data-k="${key}" aria-label="Column settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div><div class="bbody">${body}</div></section>`};
  const list=(key,arr,empty)=>`<div class="list" data-list="__t:${key}">${arr.length?arr.map(tCard).join(''):`<div class="empty">${empty}</div>`}</div>`;
  const now=new Date(),tm=new Date();tm.setDate(tm.getDate()+1);
  return `<div class="thint bot" data-tsw="1">${sv('<path d="m6 15 6-6 6 6"/>',14,2.6)}Boards</div>`+
-  col('today','Today',SUN,'red',(D.over.length?`<div class="tsec ov"><span>Overdue</span><b>${D.over.length}</b></div><div class="list" data-list="__t:today">${D.over.map(tCard).join('')}</div><div class="tsec td"><span>Today</span><b>${D.today.length}</b></div>`:'')+list('today',D.today,'Nothing due today — drag tasks here'),
+  col('today','Today',SUN,'red',legend([...D.over,...D.today])+(D.over.length?`<div class="tsec ov"><span>Overdue</span><b>${D.over.length}</b></div><div class="list" data-list="__t:today">${D.over.map(tCard).join('')}</div><div class="tsec td"><span>Today</span><b>${D.today.length}</b></div>`:'')+list('today',D.today,'Nothing due today — drag tasks here'),
    `${WD[now.getDay()]}, ${MON[now.getMonth()]} ${now.getDate()} · ${D.today.length} today${D.over.length?` · ${D.over.length} overdue`:''}`)+
-  col('tom','Tomorrow',I_CAL,'orange',list('tom',D.tom,'Drag tasks here to do tomorrow'),`${WD[tm.getDay()]}, ${MON[tm.getMonth()]} ${tm.getDate()} · ${D.tom.length} task${D.tom.length==1?'':'s'}`)}
+  col('tom','Tomorrow',I_CAL,'orange',legend(D.tom)+list('tom',D.tom,'Drag tasks here to do tomorrow'),`${WD[tm.getDay()]}, ${MON[tm.getMonth()]} ${tm.getDate()} · ${D.tom.length} task${D.tom.length==1?'':'s'}`)}
 function unBacklog(b,t){if(b.blOf&&B(b.blOf)){const s2=B(b.blOf);b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;s2.tasks.unshift(t);return}t.bl=false}
+function tSheet(k){const g=tCfg(k),name=k=='tom'?'Tomorrow':'Today';
+ const draw=()=>{const c=tCfg(k);sh.innerHTML=`<div class="sh-h"><span></span><b>${name}</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b" style="--c:var(--${c.color})">
+  <div class="prev"><span class="bi" style="--c:var(--${c.color})">${sv(ICON[c.icon],32,2)}</span></div>
+  <div class="g"><div class="colors">${COLORS.map(x=>`<button data-x="col" data-k="${x}" class="${c.color==x?'on':''}" style="--k:var(--${x})" aria-label="${x}"></button>`).join('')}</div></div>
+  <div class="g"><div class="icons">${Object.keys(ICON).map(x=>`<button data-x="ic" data-k="${x}" class="${c.icon==x?'on':''}">${sv(ICON[x],20,2.1)}</button>`).join('')}</div></div></div>`};
+ openSheet('');draw();
+ const set=(f,v)=>{S.tspace=S.tspace||{};S.tspace[k]={...(S.tspace[k]||{}),[f]:v};save();draw()};
+ sh.oninput=sh.onchange=null;sh.onsubmit=e=>e.preventDefault();
+ sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;if(a.dataset.x=='close')return closeSheet();if(a.dataset.x=='col')set('color',a.dataset.k);if(a.dataset.x=='ic')set('icon',a.dataset.k)}}
 function timeDrop(bid,tid,key){const b=B(bid);if(!b)return;const t=b.tasks.find(x=>x.id==tid);if(!t)return;
  t.due=addD(key=='tom'?1:0);unBacklog(b,t);save();toast(key=='tom'?'Due tomorrow':'Due today')}
 function colBoard(b){const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;let sub;
@@ -622,7 +639,7 @@ $('#tund').onclick=()=>{if(snap){S=JSON.parse(snap);save();render()}$('#toast').
 const boardsEl=$('#boards');let suppress=false;
 boardsEl.addEventListener('click',e=>{
  if(suppress)return;
- const a=e.target.closest('[data-act]'),cEl=e.target.closest('.card'),bEl=e.target.closest('.board');if(a&&a.dataset.act=='newb')return boardSheet(null);if(!bEl)return;if(bEl.dataset.id.startsWith('__')&&!cEl)return;
+ const a=e.target.closest('[data-act]'),cEl=e.target.closest('.card'),bEl=e.target.closest('.board');if(a&&a.dataset.act=='newb')return boardSheet(null);if(!bEl)return;if(bEl.dataset.id.startsWith('__t:')&&a&&a.dataset.act=='tsset')return tSheet(a.dataset.k);if(bEl.dataset.id.startsWith('__')&&!cEl)return;
  {const xc=e.target.closest('[data-ex]');if(xc&&!a)return exSheet(xc.dataset.ex);if(B(bEl.dataset.id)?.type=='editorix'&&!(a&&/^(bmenu|bcol)$/.test(a.dataset.act)))return}
  const b=B((cEl&&cEl.dataset.src)||bEl.dataset.id),t=cEl&&b&&b.tasks?.find(x=>x.id==cEl.dataset.task),iEl=e.target.closest('.item'),it=iEl&&b.items?.find(x=>x.id==iEl.dataset.item);
  if(a){switch(a.dataset.act){
