@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -292,29 +292,57 @@ async function saveMorning() {
 const EX = [
   { id: 'tyson', perLeg: false, mult: 1, names: ['Отжимания Тайсона', 'Тайсон с паузой внизу', 'Тайсон с хлопком'],
     tips: ['Классически — на кулаках, корпус прямой как доска, быстрый темп вниз-вверх. Болят запястья — делай на ладонях.', 'Внизу задержись на 1 секунду, грудь в 2–3 см от пола.', 'Взрывной толчок, хлопок, мягкое приземление на согнутые руки.'] },
-  { id: 'lunge', perLeg: true, mult: 1, names: ['Выпады назад', 'Болгарские выпады', 'Выпады с прыжком'],
-    tips: ['Шаг назад, оба колена под 90°, переднее колено не уходит за носок. Корпус вертикально.', 'Задняя нога на стуле или диване, опускайся медленно.', 'Из выпада — прыжок со сменой ног, приземление мягкое.'] },
   { id: 'climber', perLeg: true, mult: 1, names: ['Скалолаз', 'Скалолаз крест-накрест', 'Скалолаз с отжиманием'],
     tips: ['Упор лёжа, таз не задирай, колено к груди поочерёдно, темп ровный.', 'Колено тянешь к противоположному локтю.', 'Каждые 4 шага — одно отжимание.'] },
   { id: 'squat', perLeg: false, mult: 1, names: ['Приседания', 'Приседания с паузой', 'Прыжковые приседания'],
     tips: ['Стопы на ширине плеч, вес на пятках, спина прямая, бёдра до параллели с полом.', 'Внизу пауза 2 секунды, без отбива.', 'Из приседа — прыжок вверх, приземление в присед.'] },
-  { id: 'bridge', perLeg: false, mult: 1.5, names: ['Ягодичный мостик', 'Мостик с паузой', 'Мостик на одной ноге'],
-    tips: ['Лёжа на спине, стопы у таза, поднимай таз за счёт ягодиц, вверху сожми на секунду. Поясница не прогибается.', 'Вверху держи 2 секунды.', 'Одна нога на весу, повторы на каждую ногу.'] },
-  { id: 'superman', perLeg: false, mult: 1, names: ['Супермен', 'Супермен с паузой 3 с', 'Супермен «пловец»'],
-    tips: ['Лёжа на животе, одновременно подними прямые руки и ноги, задержись на секунду, опусти. Шея в продолжение спины.', 'Наверху держи 3 секунды.', 'Наверху поочерёдно поднимай противоположные руку и ногу, как при плавании.'] },
-  { id: 'bicycle', perLeg: true, mult: 1, names: ['Велосипед', 'Велосипед медленный', 'Велосипед с паузой'],
-    tips: ['Лёжа на спине, руки за головой, локоть к противоположному колену, вторая нога выпрямляется. Поясница прижата.', 'Каждое касание — 2 секунды, без рывков.', 'Пауза 1 с в каждой точке касания.'] },
   { id: 'burpee', perLeg: false, mult: 0.6, names: ['Бёрпи', 'Бёрпи с отжиманием', 'Бёрпи с прыжком колени к груди'],
     tips: ['Присед, руки на пол, ноги назад в упор, обратно в присед, прыжок вверх.', 'В упоре — одно полное отжимание.', 'Вверху — прыжок с подтягиванием коленей к груди.'] },
-  { id: 'pike', perLeg: false, mult: 0.8, names: ['Пайк-отжимания', 'Пайк с ногами на возвышении', 'Пайк с паузой внизу'],
-    tips: ['Таз вверх «домиком», руки шире плеч, опускай голову к полу между ладоней, локти назад.', 'Стопы на диване или стуле — нагрузка на плечи выше.', 'Внизу пауза 1 секунду.'] },
-  { id: 'ytw', perLeg: false, mult: 0.8, names: ['Y-T-W', 'Y-T-W с паузой', 'Y-T-W медленно'],
-    tips: ['Лёжа на животе, подними руки буквой Y, потом T, потом W, лопатки сводятся. Один цикл = 1 повтор.', 'В каждой букве держи 2 секунды.', 'Каждая буква — 3 секунды вверх и 3 вниз.'] },
+  { id: 'squatknee', perLeg: true, mult: 1, names: ['Присед + колено к локтю', 'Присед + колено к локтю с паузой', 'Прыжковый присед + колено к локтю'],
+    tips: ['Руки за головой. Присед до параллели, на подъёме подними колено к противоположному локтю, корпус скручивается. Чередуй стороны, счёт на каждую.', 'Внизу приседа — пауза 2 секунды, касание колено-локоть без рывка.', 'Из приседа — небольшой прыжок, приземлился и сразу колено к локтю.'] },
+  { id: 'kneeclap', perLeg: true, mult: 1, names: ['Подъём колена с хлопком', 'Высокое колено с хлопком', 'Быстрые колени с хлопком'],
+    tips: ['Стоя, подними колено до уровня пояса и хлопни ладонями под ним. Корпус прямой, опорная нога чуть согнута. Счёт на каждую ногу.', 'Колено выше пояса, на верхней точке задержка 1 секунду.', 'Темп как при беге на месте, хлопок под каждым коленом.'] },
+  { id: 'sidecrunch', perLeg: true, mult: 1, names: ['Боковой наклон: локоть к колену', 'Боковой наклон с паузой', 'Боковой наклон на одной ноге'],
+    tips: ['Стоя, руки за головой. Подними колено вбок и наклонись к нему, касание локтем той же стороны — работают косые мышцы. Счёт на каждую сторону.', 'В точке касания держи 2 секунды.', 'Делай все повторы на одну сторону, не ставя ногу на пол между ними.'] },
+  { id: 'kneepush', perLeg: true, mult: 1, names: ['Колено против рук', 'Колено против рук с удержанием', 'Колено против рук медленно'],
+    tips: ['Стоя, подними колено, ладонями дави на него вниз, а коленом сопротивляйся, затем опусти. Пресс и бедро работают против рук. Счёт на каждую ногу.', 'Держи давление 3 секунды на каждый повтор.', 'Подъём и опускание по 3 секунды, руки давят всё время.'] },
 ];
 const DEFAULT_ACTIVE = ['tyson'];
 const activeEX = () => EX.filter((ex) => (S.P.morning.active || DEFAULT_ACTIVE).includes(ex.id));
 const planIds = (d) => Object.keys(d?.plan || {});
-const dayFull = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res?.[id]);
+const dayFull = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res?.[id] === 'ok' || d.res?.[id] === 'fail');
+const daySkipped = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res?.[id] === 'skip');
+const dayClosed = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res?.[id]);
+const curMorningKey = () => (S.mday && S.mday < dayKey() ? S.mday : dayKey());
+function morningLog(k) {
+  if (k >= dayKey()) return ensureMorning(k);
+  const M = S.P.morning;
+  if (!M.log[k]) {
+    const later = Object.keys(M.log).filter((d) => d > k).sort()[0];
+    const base = later ? M.log[later].plan : null;
+    M.log[k] = { deload: false, checks: {}, sets: {}, res: {}, retro: true,
+      plan: base ? JSON.parse(JSON.stringify(base)) : Object.fromEntries(activeEX().map((ex) => [ex.id, { level: M.levels[ex.id] ?? START_LEVEL, variant: M.variants[ex.id] || 0, ...planFor(ex, M.levels[ex.id] ?? START_LEVEL, false) }])) };
+  }
+  return M.log[k];
+}
+function bumpLevel(id, dir) {
+  const M = S.P.morning, ex = EX.find((e) => e.id === id); if (!ex) return;
+  M.levels[id] = (M.levels[id] ?? START_LEVEL) + dir;
+  if (dir > 0 && M.levels[id] > 35 && M.variants[id] < ex.names.length - 1) { M.variants[id] += 1; M.levels[id] = 10; }
+  M.levels[id] = Math.max(1, Math.min(35, M.levels[id]));
+  const T = M.log[dayKey()];
+  if (T?.plan[id] && !T.res[id] && !T.sets[id]) T.plan[id] = { level: M.levels[id], variant: M.variants[id] || 0, ...planFor(ex, M.levels[id], T.deload) };
+}
+// a past day marked or unmarked after today's plan already exists: apply / revert its +1 now
+function retroApply(k, id, wasOk) {
+  if (k >= dayKey()) return;
+  const D = S.P.morning.log[k]; if (!D || D.deload) return;
+  const later = Object.keys(S.P.morning.log).some((d) => d > k && d < dayKey() && S.P.morning.log[d].res?.[id] === 'ok');
+  if (later) return;
+  const isOk = D.res[id] === 'ok';
+  if (isOk && !wasOk && !D.applied?.[id]) { bumpLevel(id, 1); (D.applied ||= {})[id] = true; }
+  if (!isOk && wasOk && D.applied?.[id]) { bumpLevel(id, -1); D.applied[id] = false; }
+}
 const START_LEVEL = 5;
 function planFor(ex, level, deload) {
   let sets, reps;
@@ -365,14 +393,15 @@ function morningStreak() {
   return n;
 }
 function viewMorning() {
-  const today = dayKey(), D = ensureMorning(today), M = S.P.morning;
+  const today = dayKey(), M = S.P.morning; ensureMorning(today);
+  const k0 = curMorningKey(), D = morningLog(k0), isToday = k0 === today;
   const checks = [['water', 'Стакан воды'], ['vitamins', 'Витамины'], ['warmup', 'Разминка 60 с: руки, таз, наклоны']];
-  const allDone = dayFull(D);
+  const allDone = dayFull(D), skipped = daySkipped(D);
   const total = Object.values(M.log).filter(dayFull).length;
   const strip = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13)).map((k) => {
     const d = M.log[k], ids = planIds(d), n = ids.filter((id) => d.res?.[id] === 'ok').length, f = ids.filter((id) => d.res?.[id]).length;
-    const cls = ids.length && n === ids.length ? 'full' : f > 0 ? 'part' : '';
-    return `<div class="dstrip ${cls} ${k === today ? 'today' : ''}"><i></i><small>${parseDay(k).getDate()}</small></div>`;
+    const cls = daySkipped(d) ? 'skip' : ids.length && n === ids.length ? 'full' : f > 0 ? 'part' : '';
+    return `<button class="dstrip ${cls} ${k === today ? 'today' : ''} ${k === k0 ? 'sel' : ''}" data-act="mday" data-k="${k}" aria-label="${parseDay(k).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}"><i></i><small>${parseDay(k).getDate()}</small></button>`;
   }).join('');
   const exCards = EX.filter((ex) => D.plan[ex.id]).map((ex) => {
     const pl = D.plan[ex.id], done = D.sets[ex.id] || 0, res = D.res[ex.id];
@@ -380,27 +409,32 @@ function viewMorning() {
     const unit = ex.perLeg ? ' на каждую ногу' : '';
     const planTxt = pl.sets > 1 ? `${pl.sets} × ${pl.reps}${unit}` : `${pl.reps}${unit}`;
     const chips = Array.from({ length: pl.sets }, (_, i) => `<button class="setchip ${i < done ? 'on' : ''}" data-act="mset" data-ex="${ex.id}" data-i="${i}" ${res ? 'disabled' : ''} aria-label="Подход ${i + 1}">${i < done ? I.check : `${pl.reps}`}</button>`).join('');
-    return `<section class="excard ${res === 'ok' ? 'ok' : res === 'fail' ? 'fail' : ''}">
+    return `<section class="excard ${res === 'ok' ? 'ok' : res === 'fail' ? 'fail' : res === 'skip' ? 'skip' : ''}">
       <div class="exhead"><div style="min-width:0"><b>${name}</b><span class="s">${planTxt} · уровень ${pl.level}${pl.variant ? ' · ступень ' + (pl.variant + 1) : ''}</span></div>
         <button class="link" data-act="mtip" data-ex="${ex.id}" aria-label="Техника: ${name}" style="padding:0 4px;min-height:36px">Техника</button></div>
       ${S.mtip === ex.id ? `<p class="foot" style="padding:0;margin:0">${esc(ex.tips[pl.variant] || ex.tips[0])}</p>` : ''}
       <div class="setrow">${chips}
-        ${res === 'fail' ? '<span class="muted" style="font-size:13px">Не дожал — завтра тот же уровень</span>' : res === 'ok' ? '<span style="font-size:13px;color:var(--green);font-weight:600">Готово — завтра +1</span>' : `<button class="link red" data-act="mfail" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">Не дожал</button>`}
+        ${res === 'fail' ? '<span class="muted" style="font-size:13px">Не дожал — тот же уровень</span>' : res === 'skip' ? '<span class="muted" style="font-size:13px">Пропустил — уровень не меняется</span>' : res === 'ok' ? `<span style="font-size:13px;color:var(--green);font-weight:600">Готово — ${isToday ? 'завтра ' : ''}+1</span>` : `<button class="link red" data-act="mfail" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">Не дожал</button><button class="link" data-act="mskip" data-ex="${ex.id}" style="font-size:15px;color:var(--text2)">Пропустил</button>`}
         ${res ? `<button class="link" data-act="mundo" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">Отменить</button>` : ''}</div>
     </section>`;
   }).join('');
   return `<main class="view">
-    <header class="head"><div><div class="eyebrow">${esc(parseDay(today).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>Утро</h1></div></header>
+    <header class="head"><div><div class="eyebrow">${esc(parseDay(k0).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>${isToday ? 'Утро' : k0 === addDays(today, -1) ? 'Вчера' : 'Утро ' + parseDay(k0).getDate()}</h1></div>
+      <div class="btns"><button class="round" data-act="mprev" aria-label="Предыдущий день" ${k0 <= addDays(today, -13) ? 'disabled' : ''}>${I.left}</button>
+      <button class="round" data-act="mnext" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
+    ${isToday ? '' : '<p class="foot" style="margin:-6px 0 0">Прошедший день — отмечай задним числом. Если сделал, уровень вырастет сразу, а сегодняшний план пересчитается.</p>'}
     <section class="card" style="display:flex;justify-content:space-between;gap:12px">
       <div><div class="muted" style="font-size:13px">Подряд</div><b class="num" style="font-size:28px">${morningStreak()}</b><span class="muted"> дн.</span></div>
       <div><div class="muted" style="font-size:13px">Всего утр</div><b class="num" style="font-size:28px">${total}</b></div>
       <div style="text-align:right"><div class="muted" style="font-size:13px">Сегодня</div><b style="font-size:17px;color:${D.deload ? 'var(--indigo)' : 'inherit'}">${D.deload ? 'Лёгкий день' : 'Обычный'}</b></div>
     </section>
     <div class="stripwrap">${strip}</div>
+    ${skipped ? '<section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>День пропущен.</b><div class="muted" style="font-size:14px">Уровни не меняются, серия начинается заново.</div></div><button class="link" data-act="munskip">Отменить</button></section>' : ''}
     ${allDone ? `<section class="card" style="background:var(--green);color:#fff"><b style="font-size:20px">Утро закрыто.</b><div style="font-size:15px;opacity:.95">Завтра план вырастет там, где ты всё сделал. ${D.deload ? 'Сегодня был лёгкий день — уровни не меняются.' : ''}</div></section>` : ''}
     <div class="list">${checks.map(([k, l]) => `<button class="row" data-act="mcheck" data-k="${k}"><span class="tick ${D.checks[k] ? 'on' : ''}">${D.checks[k] ? I.check : ''}</span><span class="grow"><span class="t">${l}</span></span></button>`).join('')}</div>
     ${D.deload ? '<p class="foot">Лёгкий день: 60% объёма. Связкам нужно догнать мышцы — не добавляй сверху.</p>' : ''}
     ${exCards}
+    ${!dayClosed(D) ? '<button class="secondary" data-act="mskipday" style="color:var(--text2)">Пропустил этот день</button>' : ''}
     <div id="restBox" class="restbox hidden" role="timer"><span>Отдых</span><b class="num">0:45</b><span class="restbar"><i></i></span><button class="link" data-act="mrest0" style="color:#fff">Пропустить</button></div>
     <div class="caption">Настройки</div>
     <div class="list">
@@ -411,7 +445,7 @@ function viewMorning() {
     </div>
     <div class="caption">Добавить упражнение</div>
     <div class="list">${EX.filter((ex) => !activeEX().includes(ex)).map((ex) => `<button class="row" data-act="mtoggle" data-ex="${ex.id}"><span class="grow"><span class="t">${ex.names[0]}</span><span class="s">${esc(ex.tips[0].split('.')[0])}</span></span><span style="color:var(--blue);display:flex">${I.plusC}</span></button>`).join('')}</div>
-    <p class="foot">Новое упражнение появится в плане с завтрашнего утра, со старта 5 повторов. Сделал всё — завтра +1. Не дожал — тот же уровень. Пропустил день — без штрафа. После 20 повторов — 2 подхода, потом 3, потом упражнение усложняется.</p>
+    <p class="foot">Новое упражнение появится в плане с завтрашнего утра, со старта 5 повторов. Сделал всё — завтра +1. Не дожал — тот же уровень. «Пропустил» — уровень не меняется, только серия начинается заново. После 20 повторов — 2 подхода, потом 3, потом упражнение усложняется.</p>
   </main>`;
 }
 
@@ -1135,16 +1169,23 @@ const actions = {
     catch (e) { S.stats.review = { err: e.message || 'Не получилось сделать разбор.' }; }
     if (S.tab === 'stats') render();
   },
-  async mcheck(el) { const D = ensureMorning(); D.checks[el.dataset.k] = !D.checks[el.dataset.k]; render(); await saveMorning(); },
+  async mcheck(el) { const D = morningLog(curMorningKey()); D.checks[el.dataset.k] = !D.checks[el.dataset.k]; render(); await saveMorning(); },
   async mset(el) {
-    const D = ensureMorning(), id = el.dataset.ex, i = Number(el.dataset.i), pl = D.plan[id];
-    const cur = D.sets[id] || 0; D.sets[id] = i < cur ? i : i + 1;
-    if (D.sets[id] >= pl.sets) { D.res[id] = 'ok'; navigator.vibrate?.(30); } else if (D.sets[id] > cur) startRest(45);
-    if (dayFull(D)) D.closed = true;
+    const k = curMorningKey(), D = morningLog(k), id = el.dataset.ex, i = Number(el.dataset.i), pl = D.plan[id];
+    const cur = D.sets[id] || 0, wasOk = D.res[id] === 'ok'; D.sets[id] = i < cur ? i : i + 1;
+    if (D.sets[id] >= pl.sets) { D.res[id] = 'ok'; navigator.vibrate?.(30); } else { if (D.res[id] === 'ok') delete D.res[id]; if (D.sets[id] > cur && k === dayKey()) startRest(45); }
+    retroApply(k, id, wasOk);
+    D.closed = dayFull(D);
     render(); await saveMorning();
   },
-  async mfail(el) { const D = ensureMorning(); D.res[el.dataset.ex] = 'fail'; if (dayFull(D)) D.closed = true; render(); await saveMorning(); },
-  async mundo(el) { const D = ensureMorning(); delete D.res[el.dataset.ex]; D.sets[el.dataset.ex] = 0; D.closed = false; render(); await saveMorning(); },
+  async mfail(el) { const k = curMorningKey(), D = morningLog(k), id = el.dataset.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'fail'; retroApply(k, id, wasOk); D.closed = dayFull(D); render(); await saveMorning(); },
+  async mskip(el) { const k = curMorningKey(), D = morningLog(k), id = el.dataset.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(k, id, wasOk); D.closed = false; render(); await saveMorning(); },
+  async mskipday() { const k = curMorningKey(), D = morningLog(k); for (const id of planIds(D)) { const wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(k, id, wasOk); } D.closed = false; render(); await saveMorning(); },
+  async munskip() { const D = morningLog(curMorningKey()); for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; render(); await saveMorning(); },
+  async mundo(el) { const k = curMorningKey(), D = morningLog(k), id = el.dataset.ex, wasOk = D.res[id] === 'ok'; delete D.res[id]; D.sets[id] = 0; retroApply(k, id, wasOk); D.closed = false; render(); await saveMorning(); },
+  mday(el) { S.mday = el.dataset.k; render(); },
+  mprev() { S.mday = addDays(curMorningKey(), -1); render(); },
+  mnext() { const n = addDays(curMorningKey(), 1); S.mday = n >= dayKey() ? null : n; render(); },
   mtip(el) { S.mtip = S.mtip === el.dataset.ex ? null : el.dataset.ex; render(); },
   mrest0() { clearInterval(restTimer?.id); document.getElementById('restBox')?.classList.add('hidden'); },
   async mtoggle(el) {
