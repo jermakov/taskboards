@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -78,6 +78,7 @@ async function loadSettings() {
   S.settings = data;
 }
 async function loadDay() {
+  S.bal = undefined; if (FA.ready()) setTimeout(() => autoFastCheck().then((ch) => ch && render()), 50);
   const [e, a] = await Promise.all([
     sb.from('kaloria_entries').select('*').eq('day', S.day).order('created_at'),
     sb.from('kaloria_activity').select('*').eq('day', S.day).maybeSingle(),
@@ -106,11 +107,12 @@ const per = (food, grams) => ({
 });
 const defaultGrams = (f) => Number(f._lastGrams || f.serving_g || 100);
 
-async function addEntry(food, grams, meal) {
+async function addEntry(food, grams, meal, ts = null) {
   const v = per(food, grams);
   const { error } = await sb.from('kaloria_entries').insert({
     user_id: S.user.id, day: S.day, meal, food_id: food.id ?? null, name: food.name, grams,
     kcal: round1(v.kcal), protein: round1(v.protein), fat: round1(v.fat), carbs: round1(v.carbs),
+    ...(ts ? { created_at: new Date(ts).toISOString() } : {}),
   });
   if (error) throw error;
   await loadDay();
@@ -205,6 +207,63 @@ async function loadFastHistory() {
   const { data } = await sb.from('kaloria_fasts').select('*').not('ended_at', 'is', null).order('started_at', { ascending: false }).limit(30);
   S.fastHist = (data || []).map((x) => ({ start: new Date(x.started_at).getTime(), end: new Date(x.ended_at).getTime(), target: x.target_h }));
 }
+const FA = {
+  ready: () => !!(S.user && S.settings),
+  autoOn: () => S.settings?.fast_auto !== false,
+  cur: () => (S.fast ? { start: Date.parse(S.fast.started_at), target: S.fast.target_h, auto: !!S.fast.auto } : null),
+  target: () => S.settings.fast_target || 16,
+  async start(ts, auto) { const { data, error } = await sb.from('kaloria_fasts').insert({ user_id: S.user.id, started_at: new Date(ts).toISOString(), target_h: FA.target(), auto }).select().single(); if (error) throw error; S.fast = data; },
+  async restart(ts) { const iso = new Date(ts).toISOString(); const { error } = await sb.from('kaloria_fasts').update({ started_at: iso }).eq('id', S.fast.id); if (error) throw error; S.fast.started_at = iso; },
+  async end(ts) {
+    const r = ts - Date.parse(S.fast.started_at) < 60000 ? await sb.from('kaloria_fasts').delete().eq('id', S.fast.id)
+      : await sb.from('kaloria_fasts').update({ ended_at: new Date(ts).toISOString() }).eq('id', S.fast.id);
+    if (r.error) throw r.error; S.fast = null;
+  },
+  async hadSince(ts) { const iso = new Date(ts).toISOString(); const { data, error } = await sb.from('kaloria_fasts').select('id').or(`started_at.gte.${iso},ended_at.gt.${iso}`).limit(1); if (error) throw error; return !!data.length; },
+  async foods(ts) {
+    const { data, error } = await sb.from('kaloria_entries').select('day,created_at').gt('created_at', new Date(ts).toISOString()); if (error) throw error;
+    return data.map((r) => ({ k: r.day, t: Date.parse(r.created_at) })).filter((x) => dayKey(new Date(x.t)) === x.k).map((x) => x.t).sort((a, b) => a - b);
+  },
+};
+/* ---------- auto fasting: every evening at 21:00, ends after the target or at the first food ---------- */
+const AUTO_HOUR = 21;
+function autoSched(now = Date.now()) { const d = new Date(now); d.setHours(AUTO_HOUR, 0, 0, 0); if (d.getTime() > now) d.setDate(d.getDate() - 1); return d.getTime(); }
+async function autoFastCheck() {
+  if (S.autoBusy) return false;
+  S.autoBusy = true;
+  const before = JSON.stringify(FA.cur());
+  try {
+    const now = Date.now(), sched = autoSched(now), tgt = FA.target() * 3600e3;
+    let c = FA.cur();
+    if (c?.auto) {
+      const foods = await FA.foods(c.start);
+      // ate the same evening — the fast simply starts later; ate the next day — the fast is over
+      const eve = foods.filter((t) => dayKey(new Date(t)) === dayKey(new Date(c.start))), late = foods.filter((t) => dayKey(new Date(t)) !== dayKey(new Date(c.start)));
+      if (eve.length) await FA.restart(eve[eve.length - 1]);
+      if (late.length) await FA.end(late[0]);
+      c = FA.cur();
+      if (c?.auto && now - c.start >= c.target * 3600e3) { await FA.end(c.start + c.target * 3600e3); c = null; }
+    }
+    if (!c && FA.autoOn() && !(await FA.hadSince(sched))) {
+      const foods = await FA.foods(sched);
+      const eve = foods.filter((t) => dayKey(new Date(t)) === dayKey(new Date(sched)));
+      const late = foods.filter((t) => dayKey(new Date(t)) !== dayKey(new Date(sched)));
+      const start = eve.length ? eve[eve.length - 1] : sched;
+      if (late.length) { if (late[0] - start >= 3600e3) { await FA.start(start, true); await FA.end(late[0]); } }
+      else if (now - start < tgt) await FA.start(start, true);
+    }
+    S.autoChecked = sched;
+  } catch (e) { console.warn('auto fast', e); }
+  finally { S.autoBusy = false; }
+  return JSON.stringify(FA.cur()) !== before;
+}
+function autoFastTick() {
+  if (!FA.ready()) return;
+  const c = FA.cur();
+  if (S.autoChecked !== autoSched() || (c?.auto && Date.now() - c.start >= c.target * 3600e3)) autoFastCheck().then((ch) => { if (ch) render(); });
+}
+setInterval(autoFastTick, 30000);
+setTimeout(autoFastTick, 1500);
 function sheetFasting() {
   const f = fastState(), target = S.settings.fast_target || 16, lm = S.lastMeal, C = 2 * Math.PI * 92;
   const chips = PROTOCOLS.map(([h, l]) => `<button class="chip ${target === h ? 'on' : ''}" data-act="proto" data-h="${h}">${l}</button>`).join('');
@@ -229,7 +288,8 @@ function sheetFasting() {
     ${hist.length ? `<div class="caption">История</div>
       <p class="foot" style="margin:0">За 7 дней: ${ok} из ${week.length} до цели · в среднем ${dur(avg)}</p>
       <div class="list">${hist.map((x) => { const okx = x.end - x.start >= x.target * 3600e3; return `<div class="row"><span class="grow"><span class="t">${new Date(x.end).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="s">${clock(x.start)} → ${clock(x.end)} · ${protoName(x.target)}</span></span><span class="num" style="color:${okx ? 'var(--green)' : 'var(--text2)'}">${dur(x.end - x.start)}</span></div>`; }).join('')}</div>` : ''}
-    <p class="foot">Вода, чай и чёрный кофе без сахара голодание не прерывают. Если записываешь еду во время голодания, Kaloria спросит: начать заново, закончить или не прерывать.</p>
+    <div class="list"><button class="row" data-act="fastauto"><span class="grow"><span class="t">Автостарт в 21:00</span><span class="s">Каждый вечер сам, до цели. Еда после старта: вечером — отсчёт сдвигается, утром — голодание заканчивается</span></span><b style="color:${FA.autoOn() ? 'var(--green)' : 'var(--text2)'}">${FA.autoOn() ? 'Вкл' : 'Выкл'}</b></button></div>
+    <p class="foot">Вода, чай и чёрный кофе без сахара голодание не прерывают. Автоматическое голодание прерывается едой само. Если голодание начато вручную, Kaloria спросит: начать заново, закончить или не прерывать.</p>
   </div>`;
 }
 function askFast(food, kcal) {
@@ -253,10 +313,10 @@ function askFast(food, kcal) {
     box.querySelector('[data-ask="restart"]').focus();
   });
 }
-async function addWithFast(food, grams, meal) {
+async function addWithFast(food, grams, meal, ts = null) {
   let choice = 'none';
-  if (S.day === dayKey() && fastState()) { choice = await askFast(food.name, per(food, grams).kcal); if (choice === 'cancel') return null; }
-  const k = await addEntry(food, grams, meal);
+  if (S.day === dayKey() && fastState() && !FA.cur()?.auto && (ts == null || ts > FA.cur().start)) { choice = await askFast(food.name, per(food, grams).kcal); if (choice === 'cancel') return null; }
+  const k = await addEntry(food, grams, meal, ts);
   let note = '';
   if (choice === 'restart') { const ms = await endFast(); await startFast(Date.now()); note = ` · голодание заново (было ${dur(ms)})`; }
   else if (choice === 'end') { const ms = await endFast(); note = ` · голодание закончено: ${dur(ms)}`; }
@@ -745,11 +805,93 @@ function alcoholCard() {
       <button class="${m == null ? 'on' : ''}" data-act="alc" data-v="auto">Авто</button>
       <button class="${m === true ? 'on' : ''}" data-act="alc" data-v="yes">Был</button></div></section>`;
 }
+/* ---------- cumulative balance since the diary started ---------- */
+const KCAL_PER_KG = 7700;
+const sgn = (n, f) => (n > 0 ? '+' : n < 0 ? '−' : '') + f(Math.abs(n));
+const kg1 = (x) => x.toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+function calcBalance({ eaten, act, total, weights, limit, pct, today }) {
+  const logged = Object.keys(eaten).filter((k) => eaten[k] > 0 && k < today).sort();
+  if (!logged.length) return null;
+  const start = logged[0], days = [];
+  for (let k = start; k < today; k = addDays(k, 1)) days.push(k);
+  const thr = limit * 0.3, full = days.filter((k) => (eaten[k] || 0) >= thr);
+  const avg = full.length ? full.reduce((t, k) => t + eaten[k], 0) / full.length : null;
+  const imputed = [];
+  const rest = Object.keys(total).filter((k) => k < today && act[k] > 0 && total[k] > act[k]).map((k) => total[k] - act[k]).sort((a, b) => a - b);
+  const restEst = rest.length ? rest[Math.floor(rest.length / 2)] : null;
+  let norm = 0, energy = 0, measured = 0, estimated = 0, fallback = 0;
+  for (const k of days) {
+    let e = eaten[k] || 0; const a = act[k] || 0;
+    if (e < thr && avg != null) { imputed.push(k); e = Math.max(e, avg); }
+    norm += e - (limit + Math.round(a * pct / 100));
+    let burn;
+    if (total[k]) { burn = total[k]; measured++; }
+    else if (restEst != null) { burn = restEst + a; estimated++; }
+    else { burn = limit + a; fallback++; }
+    energy += e - burn;
+  }
+  const ws = Object.entries(weights).filter(([k, v]) => v > 0 && k >= addDays(start, -3)).sort(([a], [b]) => (a < b ? -1 : 1));
+  const w0 = ws[0] || null, w1 = ws.length > 1 ? ws[ws.length - 1] : null;
+  return { limitShown: limit, imputed, avg, start, n: days.length, norm, energy, kg: energy / KCAL_PER_KG, measured, estimated, fallback, restEst, w0, w1, wd: w1 ? w1[1] - w0[1] : null };
+}
+function balanceCard() {
+  if (S.bal === undefined) {
+    if (!S.balLoading) {
+      S.balLoading = true;
+      loadBalance().catch(() => { S.bal = null; }).finally(() => { S.balLoading = false; if (S.tab === 'today' && !S.stack.length) render(); });
+    }
+    return '';
+  }
+  const B = S.bal; if (!B) return '';
+  const col = (n) => (n > 0 ? 'var(--red)' : n < 0 ? (B.imputed.length ? 'var(--orange)' : 'var(--green)') : 'var(--text)');
+  const colW = (n) => (n > 0 ? 'var(--red)' : n < 0 ? 'var(--green)' : 'var(--text)');
+  const since = parseDay(B.start).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  let verdict = '';
+  if (B.wd != null) {
+    const gap = B.wd - B.kg;
+    verdict = Math.abs(gap) < 0.5
+      ? 'Весы сходятся с калориями — учёт честный.'
+      : gap > 0
+        ? `Весы на ${kg1(gap)} кг выше расчёта: вода и соль после застолий или недоучтённая еда.`
+        : `Весы на ${kg1(-gap)} кг ниже расчёта: ушла вода или расход выше, чем считают часы.`;
+  }
+  const src = [B.measured ? `${B.measured} дн. — Apple/Whoop` : '', B.estimated ? `${B.estimated} дн. — оценка (покой ~${fmt(B.restEst)} + активность)` : '', B.fallback ? `${B.fallback} дн. — по норме` : ''].filter(Boolean).join(', ');
+  return `<section class="card bal">
+    <div class="balhead"><b>Баланс с ${esc(since)}</b><span class="muted">${B.n} дн., без сегодня</span></div>
+    <div class="balgrid">
+      <div><span class="muted">К норме</span><b class="num" style="color:${col(B.norm)}">${sgn(Math.round(B.norm), fmt)}</b><small>${B.norm > 0 ? 'переел, ккал' : 'недоел, ккал'}</small></div>
+      <div><span class="muted">К расходу</span><b class="num" style="color:${col(B.energy)}">${sgn(B.kg, kg1)} кг</b><small>${sgn(Math.round(B.energy), fmt)} ккал</small></div>
+      <div><span class="muted">Весы</span><b class="num" style="color:${B.wd == null ? 'var(--text2)' : colW(B.wd)}">${B.wd == null ? '—' : sgn(B.wd, kg1) + ' кг'}</b><small>${B.w1 ? `${kg1(B.w0[1])} → ${kg1(B.w1[1])}` : B.w0 ? `${kg1(B.w0[1])} — нужен ещё замер` : 'внеси вес'}</small></div>
+    </div>
+    ${verdict ? `<p class="balv">${verdict}</p>` : ''}
+    ${B.imputed.length ? `<p class="balv" style="color:var(--orange)">≈ ${B.imputed.length} дн. посчитаны по среднему — ${fmt(B.avg)} ккал: ${B.imputed.map((k) => parseDay(k).getDate()).join(', ')}. Поэтому цифры оранжевые, а не зелёные.</p>` : ''}
+    <p class="foot" style="margin:8px 0 0">«К норме» — против лимита ${fmt(B.limitShown)} + активность. «К расходу» — против реального расхода тела, переведено в кг: 1 кг жира ≈ 7 700 ккал. Расход: ${src}. Вес гуляет на 1–2 кг от воды и соли — смотри тренд от 2 недель.</p>
+  </section>`;
+}
+async function loadBalance() {
+  const [e, a, m, w] = await Promise.all([
+    sb.from('kaloria_entries').select('day,kcal').range(0, 9999),
+    sb.from('kaloria_activity').select('day,active_kcal'),
+    sb.from('kaloria_metrics').select('day,key,value').in('key', ['total_kcal', 'active_kcal', 'weight_kg']),
+    sb.from('kaloria_weights').select('day,kg'),
+  ]);
+  if (e.error) throw e.error;
+  const eaten = {}, act = {}, total = {}, weights = {};
+  for (const r of e.data) eaten[r.day] = (eaten[r.day] || 0) + Number(r.kcal);
+  for (const r of a.data || []) act[r.day] = Number(r.active_kcal) || 0;
+  for (const r of w.data || []) weights[r.day] = Number(r.kg);
+  for (const r of m.data || []) {
+    if (r.key === 'total_kcal') total[r.day] = Number(r.value);
+    if (r.key === 'active_kcal' && !act[r.day]) act[r.day] = Number(r.value);
+    if (r.key === 'weight_kg' && weights[r.day] == null) weights[r.day] = Number(r.value);
+  }
+  S.bal = calcBalance({ eaten, act, total, weights, limit: S.settings.kcal_limit, pct: S.settings.activity_pct, today: dayKey() });
+}
 function viewToday() {
   const b = budget(), s = S.settings;
   const total = b.limit + b.act, over = b.remaining < 0;
   const C = 2 * Math.PI * 64, pct = Math.min(1, total ? b.eaten / total : 0);
-  const ring = over ? 'var(--red)' : 'var(--green)';
+  const ring = over ? 'var(--red)' : (S.day < dayKey() && b.eaten < b.limit * 0.3 && S.bal?.avg) ? 'var(--orange)' : 'var(--green)';
   const bar = (v, goal, color) => `<div class="bar"><i style="width:${Math.min(100, goal ? v / goal * 100 : 0)}%;background:${color}"></i></div>`;
   const mac = (name, v, goal, color) => `<div><span class="muted">${name}</span>${bar(v, goal, color)}<b class="num">${fmt(v)} / ${goal} г</b></div>`;
   const synced = S.activity ? `Apple Health · ${new Date(S.activity.updated_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Нажми — синхронизировать';
@@ -794,6 +936,8 @@ function viewToday() {
     <input id="devMain" class="sr" type="file" accept="image/*" multiple data-ch="dev">
     ${S.P ? alcoholCard() : ''}
     <div class="sec"><h2>Питание</h2><span class="muted num" style="font-size:15px">${fmt(b.eaten)} ккал</span></div>
+    ${(S.day < dayKey() && b.eaten < b.limit * 0.3 && S.bal?.avg) ? `<p class="balv" style="color:var(--orange);margin:-4px 4px 0">День записан не полностью — в балансе считается по среднему, ${fmt(S.bal.avg)} ккал.</p>` : ''}
+    ${balanceCard()}
     ${meals}
     <button class="card missed" data-act="missed"><span class="k">${I.spark}Пропущенные калории</span><span class="s">Забыл записать? Опиши словами, что ел — Kaloria оценит граммы и калории.</span></button>
   </main>`;
@@ -1002,7 +1146,7 @@ function foodRow(f, i, act) {
 
 /* ---------- product ---------- */
 function sheetProduct(sh) {
-  const f = sh.food;
+  const f = sh.food; sh.time ||= defaultTime(sh.meal);
   const chipsG = [...new Set([f.serving_g ? Number(f.serving_g) : null, 100, 150, 200, 250].filter(Boolean))].slice(0, 5);
   const chip = (g) => `<button class="chip ${Number(sh.grams) === g ? 'on' : ''}" data-act="grams" data-g="${g}">${f.serving_label && g === Number(f.serving_g) ? esc(f.serving_label) : g + ' г'}</button>`;
   const seg = Object.entries(MEALS).map(([k, m]) => `<button class="${sh.meal === k ? 'on' : ''}" data-act="meal" data-meal="${k}">${m.short}</button>`).join('');
@@ -1019,6 +1163,7 @@ function sheetProduct(sh) {
       <div class="chips">${chipsG.map(chip).join('')}</div></section>
     <section class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-weight:600">Калории</b><b class="num" id="pk" style="font-size:28px">0</b></div>
       <div class="kv"><div><span>Белки</span><b class="num" id="pp" style="color:var(--p)">0</b></div><div><span>Жиры</span><b class="num" id="pf" style="color:var(--f)">0</b></div><div><span>Углеводы</span><b class="num" id="pc" style="color:var(--c)">0</b></div></div></section>
+    <div class="list form"><div class="row"><label for="tIn">Когда ел</label><input id="tIn" type="time" data-in="time" value="${sh.time}"></div></div>
     <div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr));height:36px">${seg}</div>
     ${sh.entryId ? '<button class="danger" data-act="delentry">Удалить запись</button>' : ''}
   </div>
@@ -1034,8 +1179,11 @@ function updateProduct() {
   $('#pleft').textContent = left >= 0 ? `После этого останется ${fmt(left)} ккал` : `Будет ${fmt(-left)} ккал сверх бюджета`;
   document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', Number(c.dataset.g) === g));
 }
-async function openProduct(food, opts = {}, replace = false) {
-  const sh = { type: 'product', food, grams: opts.grams ?? defaultGrams(food), meal: opts.meal || top()?.meal || guessMeal(), entryId: opts.entryId, oldKcal: opts.oldKcal, fav: false };
+async const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function defaultTime(meal) { if (S.day === dayKey()) return hhmm(Date.now()); const [h, m] = MEAL_HOUR[meal] || [12, 0]; return `${pad(h)}:${pad(m)}`; }
+function timeTs(t) { const [y, mo, d] = S.day.split('-').map(Number); const [h, mi] = String(t || '').split(':').map(Number); if (!Number.isFinite(h)) return null; return Math.min(Date.now(), new Date(y, mo - 1, d, h, mi || 0).getTime()); }
+function openProduct(food, opts = {}, replace = false) {
+  const sh = { type: 'product', food, grams: opts.grams ?? defaultGrams(food), meal: opts.meal || top()?.meal || guessMeal(), entryId: opts.entryId, oldKcal: opts.oldKcal, time: opts.time || null, fav: false };
   replace ? replaceTop(sh) : push(sh);
   updateProduct();
   if (food.id) {
@@ -1203,7 +1351,7 @@ const actions = {
     const e = S.entries.find((x) => String(x.id) === el.dataset.id); if (!e) return;
     const g = Number(e.grams);
     const food = { id: e.food_id, name: e.name, kcal: e.kcal / g * 100, protein: e.protein / g * 100, fat: e.fat / g * 100, carbs: e.carbs / g * 100 };
-    openProduct(food, { grams: g, meal: e.meal, entryId: e.id, oldKcal: Number(e.kcal) });
+    openProduct(food, { grams: g, meal: e.meal, entryId: e.id, oldKcal: Number(e.kcal), time: e.created_at ? hhmm(Date.parse(e.created_at)) : null });
   },
   close() { closeAll(); },
   back() { pop(); },
@@ -1246,11 +1394,11 @@ const actions = {
     try {
       if (sh.entryId) {
         const v = per(sh.food, g);
-        const { error } = await sb.from('kaloria_entries').update({ grams: g, meal: sh.meal, kcal: round1(v.kcal), protein: round1(v.protein), fat: round1(v.fat), carbs: round1(v.carbs) }).eq('id', sh.entryId);
+        const { error } = await sb.from('kaloria_entries').update({ grams: g, meal: sh.meal, kcal: round1(v.kcal), protein: round1(v.protein), fat: round1(v.fat), carbs: round1(v.carbs), ...(timeTs(sh.time) ? { created_at: new Date(timeTs(sh.time)).toISOString() } : {}) }).eq('id', sh.entryId);
         if (error) throw error;
         await loadDay(); closeAll(); toast('Сохранено');
       } else {
-        const r = await addWithFast(sh.food, g, sh.meal);
+        const r = await addWithFast(sh.food, g, sh.meal, timeTs(sh.time));
         if (!r) { el.disabled = false; return; }
         toast(`Добавлено · ${fmt(r.k)} ккал${r.note}`);
         const below = S.stack[S.stack.length - 2];
@@ -1265,6 +1413,7 @@ const actions = {
     await loadDay(); closeAll(); toast('Запись удалена');
   },
   async fasting() { await loadFastHistory(); push({ type: 'fasting' }); },
+  async fastauto() { const v = !FA.autoOn(); const { error } = await sb.from('kaloria_settings').update({ fast_auto: v }).eq('user_id', S.user.id); if (error) throw error; S.settings.fast_auto = v; await autoFastCheck(); await loadFastHistory(); renderSheet(false); render(); toast(v ? 'Автостарт в 21:00 включён' : 'Автостарт выключен'); },
   async faststart(el) {
     await startFast(el.dataset.at ? Number(el.dataset.at) : Date.now());
     renderSheet(false); render(); toast(`Голодание ${protoName(S.fast.target_h)} началось`);
@@ -1344,7 +1493,7 @@ document.addEventListener('input', (ev) => {
   if (k === 'q') {
     const sh = top(); sh.q = ev.target.value; sh.off = null;
     clearTimeout(qTimer); qTimer = setTimeout(renderAddList, 250);
-  } else if (k === 'grams') { top().grams = ev.target.value; updateProduct(); }
+  } else if (k === 'grams') { top().grams = ev.target.value; updateProduct(); } else if (k === 'time') { top().time = ev.target.value; }
   else if (k === 'pct') { $('#pctv').textContent = ev.target.value + '%'; }
   else if (k === 'mtext') top().text = ev.target.value;
   else if (k === 'mgrams') {

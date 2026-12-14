@@ -177,3 +177,7 @@ grant execute on function public.kaloria_ingest_activity(text, date, numeric, in
 -- ---------- права для API (общий проект Family Cal) ----------
 grant select, insert, update, delete on public.kaloria_settings, public.kaloria_foods, public.kaloria_favorites, public.kaloria_entries,
   public.kaloria_activity, public.kaloria_weights, public.kaloria_tokens, public.kaloria_fasts to authenticated;
+
+-- 1.5.0: automatic evening fasting
+alter table public.kaloria_fasts add column if not exists auto boolean not null default false;
+alter table public.kaloria_settings add column if not exists fast_auto boolean not null default true;

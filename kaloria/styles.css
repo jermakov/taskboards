@@ -231,3 +231,12 @@ input[type=datetime-local] { font-size: 16px; }
 .restbox b { font-size: 20px; }
 .restbar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; }
 .restbar i { display: block; height: 100%; background: #fff; border-radius: 3px; }
+
+.bal .balhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.bal .balhead .muted { font-size: 13px; }
+.balgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.balgrid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.balgrid .muted { font-size: 13px; }
+.balgrid b { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; white-space: nowrap; }
+.balgrid small { font-size: 12px; color: var(--text2); }
+.balv { margin: 10px 0 0; font-size: 14px; }
