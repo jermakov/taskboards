@@ -240,6 +240,25 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 <style>
 /* ===== Reminders skin ===== */
 #boards{scrollbar-width:none}#boards::-webkit-scrollbar{display:none}
+body.tspace #boards{flex-wrap:wrap}
+.kmorn{--kal:var(--teal)}
+:root{--kal:var(--teal)}
+.tsec.km span{display:inline-flex;align-items:center;gap:8px}.tsec.km img{width:20px!important;height:20px!important;border-radius:5px}
+.krow{position:relative;display:flex;align-items:center;gap:12px;padding:0 12px 0 16px;min-height:50px}
+.krow .kchk{border-color:color-mix(in srgb,var(--kal) 75%,transparent)}
+.krow .kb.no{width:28px;height:28px}
+.krow::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 3px 3px 0;background:var(--kal)}
+.krow .kt{align-self:stretch;justify-content:center;padding:9px 0;border-bottom:.5px solid var(--sep)}
+.kt{flex:1;display:flex;flex-direction:column}.kt b{font-weight:400;font-size:17px;line-height:1.3}.kt span{font-size:15px;color:var(--ink2)}
+.kb{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none}
+.kb.ok{background:var(--green);color:#fff}.kb.no{background:var(--fill);color:var(--ink2)}
+.kb:active{transform:scale(.9)}
+.kboard .krow{padding-left:16px}
+.kstrip>img{flex:none;margin:0 2px 0 4px}
+.kstrip{flex:0 0 100%;display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;order:-1}
+.kstrip::-webkit-scrollbar{display:none}
+.kchip{display:flex;align-items:center;gap:6px;flex:none;background:var(--card);border-radius:999px;padding:4px 4px 4px 14px;box-shadow:0 1px 2px var(--sh);font-size:15px;font-weight:500;white-space:nowrap}
+.kchip small{color:var(--ink2);font-weight:400}.kchip .kb{width:30px;height:30px}
 #boards{position:relative;padding-top:calc(max(14px,env(safe-area-inset-top)) + 22px)!important}
 .thint{position:absolute;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--ink3);white-space:nowrap;cursor:pointer;z-index:2;padding:4px 8px}
 .thint.bot{position:fixed;top:auto;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 7px);left:max(16px,env(safe-area-inset-left));transform:none;height:40px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--ink);box-shadow:0 10px 24px -10px var(--sh),0 0 0 .5px var(--sep);font-size:14px;z-index:30}
@@ -460,7 +479,7 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
  listen(){if(this.ch)sb.removeChannel(this.ch);
   this.ch=sb.channel('tb-'+this.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'task_inbox',filter:'user_id=eq.'+this.user.id},()=>pullInbox()).on('postgres_changes',{event:'*',schema:'public',table:'task_boards',filter:'user_id=eq.'+this.user.id},p=>{
    const r=p.new;if(!r||!r.data||r.device===DEV)return;const rv=Date.parse(r.updated_at);if(rv>(S.v||0)){apply(r.data,rv);this.set('ok')}}).subscribe()},
- async start(u){this.user=u;const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen();pullInbox();fetchEx()},
+ async start(u){this.user=u;const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen();pullInbox();fetchEx();fetchKal()},
  stop(){this.user=null;ui.ex=null;if(this.ch)sb.removeChannel(this.ch);this.ch=null;this.set('off')}};
 function apply(d,rv){if(!d||!Array.isArray(d.boards))return;S=d;S.v=rv;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  if(document.getElementById('ov').hidden)render();else cloud.pend=true}
@@ -544,7 +563,7 @@ async function fetchEx(){if(!sb||!cloud.user||!S.boards.some(b=>b.type=='editori
  const{data,error}=await sb.from('editorix_items').select('id,data');if(error){ui.exErr=error.message;render();return}
  ui.ex=(data||[]).map(r=>({...r.data,id:r.id}));ui.exErr=null;render()}
 setInterval(()=>{if(document.visibilityState=='visible')fetchEx()},5*60*1000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')fetchEx()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){fetchEx();fetchKal()}});
 function exItems(){const today=ymd(new Date()),to=addD(EX_DAYS);
  return(ui.ex||[]).filter(d=>d.date&&d.date<=to&&exOpen(d)&&(d.date>=today||true)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time||'').localeCompare(String(b.time||'')))}
 function exBoard(b){if(!ui.ex&&!ui.exErr&&!ui.exLoading&&sb&&cloud.user){ui.exLoading=1;setTimeout(()=>fetchEx().finally(()=>ui.exLoading=0),0)}const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;
@@ -578,12 +597,47 @@ function timeData(){const R={over:[],today:[],tom:[]};const q=ui.q.trim().toLowe
  S.boards.filter(b=>b.type=='tasks').forEach(b=>b.tasks.forEach(t=>{if(t.done||!t.due||(q&&!matchQ(t)))return;const n=diff(t.due);
   (n<0?R.over:n==0?R.today:n==1?R.tom:[]).push({t,b})}));
  R.over.sort((a,b)=>a.t.due.localeCompare(b.t.due));return R}
-function timeSpace(){const D=timeData();const legend=arr=>{const bs=[...new Map(arr.map(x=>[x.b.id,x.b])).values()];return bs.length?`<div class="legend">${bs.map(b=>`<span style="--lc:var(--${b.color})"><i></i>${esc(b.title)}</span>`).join('')}</div>`:''};
+const KEX=[{id:'tyson',perLeg:false,mult:1,names:['Отжимания Тайсона', 'Тайсон с паузой внизу', 'Тайсон с хлопком']},{id:'lunge',perLeg:true,mult:1,names:['Выпады назад', 'Болгарские выпады', 'Выпады с прыжком']},{id:'climber',perLeg:true,mult:1,names:['Скалолаз', 'Скалолаз крест-накрест', 'Скалолаз с отжиманием']},{id:'squat',perLeg:false,mult:1,names:['Приседания', 'Приседания с паузой', 'Прыжковые приседания']},{id:'bridge',perLeg:false,mult:1.5,names:['Ягодичный мостик', 'Мостик с паузой', 'Мостик на одной ноге']},{id:'superman',perLeg:false,mult:1,names:['Супермен', 'Супермен с паузой 3 с', 'Супермен «пловец»']},{id:'bicycle',perLeg:true,mult:1,names:['Велосипед', 'Велосипед медленный', 'Велосипед с паузой']},{id:'burpee',perLeg:false,mult:0.6,names:['Бёрпи', 'Бёрпи с отжиманием', 'Бёрпи с прыжком колени к груди']},{id:'pike',perLeg:false,mult:0.8,names:['Пайк-отжимания', 'Пайк с ногами на возвышении', 'Пайк с паузой внизу']},{id:'ytw',perLeg:false,mult:0.8,names:['Y-T-W', 'Y-T-W с паузой', 'Y-T-W медленно']}];
+/* ---------- Kaloria morning (read + mark from Таски-Доски) ---------- */
+const KCHK=[['water','Стакан воды','<path d="M12 3.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/>'],['vitamins','Витамины','<rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><path d="m9.6 8.8 4.8 6.9"/>'],['warmup','Разминка 60 с','<circle cx="12" cy="5" r="2"/><path d="M12 7.5v6M6.5 10l5.5 1.5 5.5-1.5M9 21l3-7.5 3 7.5"/>']];
+const KDUMB='<path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/>';
+const kAdd=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return ymd(d)};
+function kPlanFor(ex,level,deload){let sets,reps;if(level<=20){sets=1;reps=level}else if(level<=29){sets=2;reps=level-9}else{sets=3;reps=Math.min(20,level-15)}
+ reps=Math.max(1,Math.round(reps*ex.mult*(deload?.6:1)));return{sets,reps}}
+const kFull=d=>!!d&&Object.keys(d.plan||{}).length>0&&Object.keys(d.plan).every(id=>d.res?.[id]);
+function kEnsure(M,k){if(M.log[k])return false;const prevKey=Object.keys(M.log).filter(d=>d<k).sort().pop(),prev=prevKey&&M.log[prevKey];
+ for(const ex of KEX){M.levels[ex.id]??=5;M.variants[ex.id]??=0;
+  if(prev&&!prev.deload&&prev.res?.[ex.id]==='ok'&&!prev.applied?.[ex.id]){M.levels[ex.id]+=1;if(M.levels[ex.id]>35&&M.variants[ex.id]<ex.names.length-1){M.variants[ex.id]+=1;M.levels[ex.id]=10}M.levels[ex.id]=Math.min(M.levels[ex.id],35);(prev.applied||={})[ex.id]=true}}
+ const done=Object.values(M.log).filter(kFull).length,deload=!!M.deload&&done>0&&done%7===6,act=KEX.filter(ex=>(M.active||['tyson']).includes(ex.id));
+ M.log[k]={deload,checks:{},sets:{},res:{},plan:Object.fromEntries(act.map(ex=>[ex.id,{level:M.levels[ex.id],variant:M.variants[ex.id],...kPlanFor(ex,M.levels[ex.id],deload)}]))};
+ const cut=kAdd(k,-120);for(const d of Object.keys(M.log))if(d<cut)delete M.log[d];return true}
+async function fetchKal(){if(!sb||!cloud.user)return;const{data,error}=await sb.from('kaloria_morning').select('state').maybeSingle();if(error)return;
+ const M=data&&data.state&&Object.keys(data.state).length?data.state:null;if(!M){ui.km=null;return render()}
+ M.levels||={};M.variants||={};M.log||={};if(kEnsure(M,ymd(new Date())))saveKal(M);ui.km=M;render()}
+async function saveKal(M){if(!sb||!cloud.user)return;await sb.from('kaloria_morning').upsert({user_id:cloud.user.id,state:M,updated_at:new Date().toISOString()})}
+function kItems(){const M=ui.km;if(!M)return[];const D=M.log[ymd(new Date())];if(!D)return[];const out=[];
+ KCHK.forEach(([k,l,ic])=>{if(!D.checks?.[k]&&!D.skip?.[k])out.push({k,kind:'chk',title:l,ic})});
+ KEX.filter(ex=>D.plan[ex.id]&&!D.res?.[ex.id]).forEach(ex=>{const pl=D.plan[ex.id],u=ex.perLeg?' на ногу':'';out.push({k:ex.id,kind:'ex',title:ex.names[pl.variant]||ex.names[0],sub:(pl.sets>1?`${pl.sets} × ${pl.reps}`:`${pl.reps} повт.`)+u+` · уровень ${pl.level}`,ic:KDUMB})});
+ return out}
+function kMark(k,ok){const M=ui.km,D=M&&M.log[ymd(new Date())];if(!D)return;const before=JSON.stringify(M);
+ if(KCHK.some(c=>c[0]==k)){D.checks[k]=ok;if(ok){if(D.skip)delete D.skip[k]}else(D.skip||={})[k]=true}
+ else if(D.plan[k]){D.res[k]=ok?'ok':'fail';if(ok)D.sets[k]=D.plan[k].sets}
+ if(kFull(D))D.closed=true;saveKal(M);render();
+ const left=kItems().length;toast(left?(ok?'Done':'Skipped'):'Morning closed — see you tomorrow');
+ snap=null;$('#tund').hidden=false;$('#tund').onclick=()=>{ui.km=JSON.parse(before);saveKal(ui.km);render();$('#toast').classList.remove('show');$('#tund').onclick=tundDefault}}
+ui.mv=ui.mv||'a';
+const KICON='<img src="kaloria-icon.png" alt="" width="22" height="22" style="border-radius:6px;display:block">';
+function kRows(its){return its.map(x=>`<div class="krow" data-k="${x.k}"><button class="chk kchk" data-km="1" aria-label="Done" style="--k:var(--kal)">${CHK}</button><div class="kt"><b>${esc(x.title)}</b>${x.sub?`<span>${esc(x.sub)}</span>`:''}</div><button class="kb no" data-km="0" aria-label="Skip" title="Skip">${sv('<path d="M7 7l10 10M17 7 7 17"/>',14,2.6)}</button></div>`).join('')}
+function kSection(){const its=kItems();if(!its.length)return'';return `<div class="tsec km"><span>${KICON}Morning</span><b>${its.length}</b></div><div class="kmorn">${kRows(its)}</div>`}
+function kBoard(){const its=kItems();if(!its.length)return'';return `<section class="board kboard" data-id="__k" style="--c:var(--green)"><div class="bh"><span class="bi">${KICON.replace('width="22" height="22"','width="30" height="30"')}</span><div class="grow"><h2>Morning</h2><p>${its.length} left · from Kaloria</p></div></div><div class="bbody">${kRows(its)}</div></section>`}
+function kStrip(){const its=kItems();if(!its.length)return'';return `<div class="kstrip">${KICON}${its.map(x=>`<div class="kchip" data-k="${x.k}"><span>${esc(x.title)}${x.sub?` <small>${esc(x.sub.split(' · ')[0])}</small>`:''}</span><button class="kb ok" data-km="1" aria-label="Done">${sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>',14,3)}</button><button class="kb no" data-km="0" aria-label="Skip">${sv('<path d="M7 7l10 10M17 7 7 17"/>',12,2.8)}</button></div>`).join('')}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-km]');if(!b)return;e.stopPropagation();const r=b.closest('[data-k]');kMark(r.dataset.k,b.dataset.km=='1')},true);
+function timeSpace(){const D=timeData();const legend=(arr,kal)=>{const bs=[...new Map(arr.map(x=>[x.b.id,x.b])).values()];return bs.length||kal?`<div class="legend">${kal?'<span style="--lc:var(--kal)"><i></i>Kaloria</span>':''}${bs.map(b=>`<span style="--lc:var(--${b.color})"><i></i>${esc(b.title)}</span>`).join('')}</div>`:''};
  const col=(key,title,_i,_c,body,count)=>{const g=tCfg(key);return `<section class="board tcolb" data-id="__t:${key}" style="--c:var(--${g.color});--ci:var(--${g.color}-ink,var(--${g.color}))"><div class="bh"><span class="bi">${sv(ICON[g.icon]||ICON.sun,19,2.2)}</span><div class="grow"><h2>${title}</h2><p>${count}</p></div><button class="ib" data-act="tsset" data-k="${key}" aria-label="Column settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div><div class="bbody">${body}</div></section>`};
  const list=(key,arr,empty)=>`<div class="list" data-list="__t:${key}">${arr.length?arr.map(tCard).join(''):`<div class="empty">${empty}</div>`}</div>`;
  const now=new Date(),tm=new Date();tm.setDate(tm.getDate()+1);
  return `<div class="thint bot" data-tsw="1">${sv('<path d="m6 15 6-6 6 6"/>',14,2.6)}Boards</div>`+
-  col('today','Today',SUN,'red',legend([...D.over,...D.today])+(D.over.length?`<div class="tsec ov"><span>Overdue</span><b>${D.over.length}</b></div><div class="list" data-list="__t:today">${D.over.map(tCard).join('')}</div><div class="tsec td"><span>Today</span><b>${D.today.length}</b></div>`:'')+list('today',D.today,'Nothing due today — drag tasks here'),
+  (ui.mv=='c'?kStrip():'')+(ui.mv=='b'?kBoard():'')+col('today','Today',SUN,'red',legend([...D.over,...D.today],ui.mv=='a'&&kItems().length)+(ui.mv=='a'?kSection():'')+(D.over.length?`<div class="tsec ov"><span>Overdue</span><b>${D.over.length}</b></div><div class="list" data-list="__t:today">${D.over.map(tCard).join('')}</div><div class="tsec td"><span>Today</span><b>${D.today.length}</b></div>`:'')+list('today',D.today,'Nothing due today — drag tasks here'),
    `${WD[now.getDay()]}, ${MON[now.getMonth()]} ${now.getDate()} · ${D.today.length} today${D.over.length?` · ${D.over.length} overdue`:''}`)+
   col('tom','Tomorrow',I_CAL,'orange',legend(D.tom)+list('tom',D.tom,'Drag tasks here to do tomorrow'),`${WD[tm.getDay()]}, ${MON[tm.getMonth()]} ${tm.getDate()} · ${D.tom.length} task${D.tom.length==1?'':'s'}`)}
 function unBacklog(b,t){if(b.blOf&&B(b.blOf)){const s2=B(b.blOf);b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;s2.tasks.unshift(t);return}t.bl=false}
@@ -632,9 +686,9 @@ function render(){
 
 /* toast + undo */
 let tt,snap=null;
-function toast(msg,undo){$('#tmsg').textContent=msg;snap=undo?JSON.stringify(S):null;$('#tund').hidden=!undo;const t=$('#toast');t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),4000)}
+function toast(msg,undo){$('#tund').onclick=tundDefault;$('#tmsg').textContent=msg;snap=undo?JSON.stringify(S):null;$('#tund').hidden=!undo;const t=$('#toast');t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),4000)}
 function toastSnap(msg,before){toast(msg,true);snap=before}
-$('#tund').onclick=()=>{if(snap){S=JSON.parse(snap);save();render()}$('#toast').classList.remove('show')};
+const tundDefault=()=>{if(snap){S=JSON.parse(snap);save();render()}$('#toast').classList.remove('show')};$('#tund').onclick=tundDefault;
 
 /* board clicks */
 const boardsEl=$('#boards');let suppress=false;
