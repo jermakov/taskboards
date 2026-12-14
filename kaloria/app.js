@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -889,9 +889,11 @@ async function loadBalance() {
 }
 function viewToday() {
   const b = budget(), s = S.settings;
+  const ate = b.eaten, imp = S.day < dayKey() && b.eaten < b.limit * 0.3 && S.bal?.avg ? Math.max(b.eaten, S.bal.avg) : null;
+  if (imp != null) { b.eaten = imp; b.remaining = b.limit + b.act - imp; }
   const total = b.limit + b.act, over = b.remaining < 0;
   const C = 2 * Math.PI * 64, pct = Math.min(1, total ? b.eaten / total : 0);
-  const ring = over ? 'var(--red)' : (S.day < dayKey() && b.eaten < b.limit * 0.3 && S.bal?.avg) ? 'var(--orange)' : 'var(--green)';
+  const ring = over ? 'var(--red)' : (imp != null) ? 'var(--orange)' : 'var(--green)';
   const bar = (v, goal, color) => `<div class="bar"><i style="width:${Math.min(100, goal ? v / goal * 100 : 0)}%;background:${color}"></i></div>`;
   const mac = (name, v, goal, color) => `<div><span class="muted">${name}</span>${bar(v, goal, color)}<b class="num">${fmt(v)} / ${goal} г</b></div>`;
   const synced = S.activity ? `Apple Health · ${new Date(S.activity.updated_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Нажми — синхронизировать';
@@ -918,11 +920,11 @@ function viewToday() {
         <div class="ring"><svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="Съедено ${Math.round(pct * 100)}% бюджета">
           <circle cx="75" cy="75" r="64" fill="none" stroke="var(--green-soft)" stroke-width="16"/>
           <circle cx="75" cy="75" r="64" fill="none" stroke="${ring}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 75 75)"/></svg>
-          <div class="c"><span class="big num">${fmt(Math.abs(b.remaining))}</span><span class="lbl">${over ? 'сверх нормы' : 'осталось'}</span></div></div>
+          <div class="c"><span class="big num">${imp != null ? '≈' : ''}${fmt(Math.abs(b.remaining))}</span><span class="lbl">${over ? 'сверх нормы' : 'осталось'}</span></div></div>
         <div class="eq">
           <div><span>Лимит</span><b class="num">${fmt(b.limit)}</b></div><hr>
           <div><span>Активность · ${s.activity_pct}%</span><b class="num" style="color:var(--orange)">+ ${fmt(b.act)}</b></div><hr>
-          <div><span>Съедено</span><b class="num">− ${fmt(b.eaten)}</b></div>
+          <div><span>Съедено</span><b class="num">− ${imp != null ? '≈ ' : ''}${fmt(b.eaten)}</b></div>
         </div>
       </div>
       <div class="macros">${mac('Белки', b.p, s.protein_g, 'var(--p)')}${mac('Жиры', b.f, s.fat_g, 'var(--f)')}${mac('Углеводы', b.c, s.carbs_g, 'var(--c)')}</div>
@@ -935,8 +937,8 @@ function viewToday() {
     <label class="shotbtn" for="devMain">${I.camera}<span>Данные с устройств<small>Скриншоты Whoop, Apple Health, Фитнес, Zepp Life — можно несколько</small></span></label>
     <input id="devMain" class="sr" type="file" accept="image/*" multiple data-ch="dev">
     ${S.P ? alcoholCard() : ''}
-    <div class="sec"><h2>Питание</h2><span class="muted num" style="font-size:15px">${fmt(b.eaten)} ккал</span></div>
-    ${(S.day < dayKey() && b.eaten < b.limit * 0.3 && S.bal?.avg) ? `<p class="balv" style="color:var(--orange);margin:-4px 4px 0">День записан не полностью — в балансе считается по среднему, ${fmt(S.bal.avg)} ккал.</p>` : ''}
+    <div class="sec"><h2>Питание</h2><span class="muted num" style="font-size:15px">${fmt(ate)} ккал</span></div>
+    ${(imp != null) ? `<p class="balv" style="color:var(--orange);margin:-4px 4px 0">День записан не полностью — кольцо и баланс считают его по среднему, ${fmt(S.bal.avg)} ккал. Записано: ${fmt(ate)}.</p>` : ''}
     ${balanceCard()}
     ${meals}
     <button class="card missed" data-act="missed"><span class="k">${I.spark}Пропущенные калории</span><span class="s">Забыл записать? Опиши словами, что ел — Kaloria оценит граммы и калории.</span></button>
