@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -1179,10 +1179,10 @@ function updateProduct() {
   $('#pleft').textContent = left >= 0 ? `После этого останется ${fmt(left)} ккал` : `Будет ${fmt(-left)} ккал сверх бюджета`;
   document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', Number(c.dataset.g) === g));
 }
-async const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 function defaultTime(meal) { if (S.day === dayKey()) return hhmm(Date.now()); const [h, m] = MEAL_HOUR[meal] || [12, 0]; return `${pad(h)}:${pad(m)}`; }
 function timeTs(t) { const [y, mo, d] = S.day.split('-').map(Number); const [h, mi] = String(t || '').split(':').map(Number); if (!Number.isFinite(h)) return null; return Math.min(Date.now(), new Date(y, mo - 1, d, h, mi || 0).getTime()); }
-function openProduct(food, opts = {}, replace = false) {
+async function openProduct(food, opts = {}, replace = false) {
   const sh = { type: 'product', food, grams: opts.grams ?? defaultGrams(food), meal: opts.meal || top()?.meal || guessMeal(), entryId: opts.entryId, oldKcal: opts.oldKcal, time: opts.time || null, fav: false };
   replace ? replaceTop(sh) : push(sh);
   updateProduct();
