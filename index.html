@@ -239,6 +239,7 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
+#boards{scrollbar-width:none}#boards::-webkit-scrollbar{display:none}
 #boards{position:relative;padding-top:calc(max(14px,env(safe-area-inset-top)) + 22px)!important}
 .thint{position:absolute;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--ink3);white-space:nowrap;cursor:pointer;z-index:2;padding:4px 8px}
 .thint.bot{position:fixed;top:auto;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 7px);left:max(16px,env(safe-area-inset-left));transform:none;height:40px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--ink);box-shadow:0 10px 24px -10px var(--sh),0 0 0 .5px var(--sep);font-size:14px;z-index:30}
