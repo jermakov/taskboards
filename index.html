@@ -604,7 +604,8 @@ const KDUMB='<path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/>';
 const kAdd=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return ymd(d)};
 function kPlanFor(ex,level,deload){let sets,reps;if(level<=20){sets=1;reps=level}else if(level<=29){sets=2;reps=level-9}else{sets=3;reps=Math.min(20,level-15)}
  reps=Math.max(1,Math.round(reps*ex.mult*(deload?.6:1)));return{sets,reps}}
-const kFull=d=>!!d&&Object.keys(d.plan||{}).length>0&&Object.keys(d.plan).every(id=>d.res?.[id]);
+const kFull=d=>!!d&&Object.keys(d.plan||{}).length>0&&Object.keys(d.plan).every(id=>d.res?.[id]==='ok'||d.res?.[id]==='fail');
+const kClosed=d=>!!d&&Object.keys(d.plan||{}).length>0&&Object.keys(d.plan).every(id=>d.res?.[id]);
 function kEnsure(M,k){if(M.log[k])return false;const prevKey=Object.keys(M.log).filter(d=>d<k).sort().pop(),prev=prevKey&&M.log[prevKey];
  for(const ex of KEX){M.levels[ex.id]??=5;M.variants[ex.id]??=0;
   if(prev&&!prev.deload&&prev.res?.[ex.id]==='ok'&&!prev.applied?.[ex.id]){M.levels[ex.id]+=1;if(M.levels[ex.id]>35&&M.variants[ex.id]<ex.names.length-1){M.variants[ex.id]+=1;M.levels[ex.id]=10}M.levels[ex.id]=Math.min(M.levels[ex.id],35);(prev.applied||={})[ex.id]=true}}
@@ -621,8 +622,8 @@ function kItems(){const M=ui.km;if(!M)return[];const D=M.log[ymd(new Date())];if
  return out}
 function kMark(k,ok){const M=ui.km,D=M&&M.log[ymd(new Date())];if(!D)return;const before=JSON.stringify(M);
  if(KCHK.some(c=>c[0]==k)){D.checks[k]=ok;if(ok){if(D.skip)delete D.skip[k]}else(D.skip||={})[k]=true}
- else if(D.plan[k]){D.res[k]=ok?'ok':'fail';if(ok)D.sets[k]=D.plan[k].sets}
- if(kFull(D))D.closed=true;saveKal(M);render();
+ else if(D.plan[k]){D.res[k]=ok?'ok':'skip';D.sets[k]=ok?D.plan[k].sets:0}
+ if(kClosed(D))D.closed=true;saveKal(M);render();
  const left=kItems().length;toast(left?(ok?'Done':'Skipped'):'Morning closed — see you tomorrow');
  snap=null;$('#tund').hidden=false;$('#tund').onclick=()=>{ui.km=JSON.parse(before);saveKal(ui.km);render();$('#toast').classList.remove('show');$('#tund').onclick=tundDefault}}
 ui.mv=ui.mv||'a';
