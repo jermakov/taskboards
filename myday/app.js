@@ -1,7 +1,8 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
+const tabOn = (id) => id === 'home' ? S.tab === 'home' && S.page === 0 : id === 'tasks' ? S.tab === 'home' && S.page === 1 : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === id;
 const CFG = window.BOARDS_CFG || {};
 const DEMO = new URLSearchParams(location.search).has('demo');
 const sb = !DEMO && CFG.url && window.supabase
@@ -286,8 +287,8 @@ function render() {
       ${QA_FORM()}
       <nav class="snav" aria-label="Applications">
         ${sideBtn('home', 'My Day', items.filter((i) => i.st === 1).length + '/' + items.length)}
-        ${sideBtn('health', 'Kaloria', num(k.left) + ' kcal')}
         ${sideBtn('tasks', 'Task Boards', tasksFor(TODAY).length + ' today')}
+        ${sideBtn('health', 'Kaloria', num(k.left) + ' kcal')}
         ${sideBtn('cal', 'Calendar', '')}
       </nav>
       <div class="slab">Open apps</div>
@@ -306,8 +307,8 @@ function render() {
       <section id="scr-home" class="screen ${S.tab === 'home' ? 'on' : ''}">
         <div class="pager" id="pager">
           <div class="page" id="pg0">${viewMyDay()}</div>
-          <div class="page" id="pg1">${viewTasks()}</div>
-          <div class="page" id="pg2">${viewContent()}</div>
+          <div class="page" id="pg1">${viewToday()}</div>
+          <div class="page" id="pg2">${viewKcal()}</div>
         </div>
       </section>
       <section id="scr-health" class="screen wide ${S.tab === 'health' ? 'on' : ''}">${viewHealth()}</section>
@@ -315,10 +316,10 @@ function render() {
     </main>
   </div>
   <div class="bottom ${S.tab === 'home' ? 'home' : ''}">
-    <div class="homechrome"><div class="pdots" role="tablist">${['My Day', 'Tasks', 'Content'].map((l, i) => `<button data-page="${i}" aria-label="Page ${i + 1}: ${l}" class="${S.page === i ? 'on' : ''}"><i></i></button>`).join('')}</div>
+    <div class="homechrome"><div class="pdots" role="tablist">${['My Day', 'Today', 'Kaloria'].map((l, i) => `<button data-page="${i}" aria-label="Page ${i + 1}: ${l}" class="${S.page === i ? 'on' : ''}"><i></i></button>`).join('')}</div>
     ${QA_FORM()}</div>
     <nav class="tabs glass" aria-label="Applications">
-      ${tabBtn('home', 'My Day')}${tabBtn('health', 'Kaloria')}${tabBtn('tasks', 'Task Boards')}${tabBtn('cal', 'Calendar')}${tabBtn('more', 'More')}
+      ${tabBtn('home', 'My Day')}${tabBtn('tasks', 'Task Boards')}${tabBtn('health', 'Kaloria')}${tabBtn('cal', 'Calendar')}${tabBtn('more', 'More')}
     </nav>
   </div>
   <div class="scrim" id="scrim"></div>
@@ -335,11 +336,11 @@ function render() {
   }
 }
 const sideBtn = (id, label, meta) => {
-  const on = S.tab === id || (id === 'tasks' && S.tab === 'home' && S.page === 1) || (id === 'home' && S.tab === 'home' && S.page !== 1);
+  const on = tabOn(id);
   return `<button data-tab="${id}" class="${on ? 'on' : ''}"><span class="logo">${APP_LOGO[id]()}</span><span class="lbl">${label}</span><span class="meta">${meta}</span></button>`;
 };
 const tabBtn = (id, label) => {
-  const on = S.tab === id || (id === 'tasks' && S.tab === 'home' && S.page === 1) || (id === 'home' && S.tab === 'home' && S.page !== 1);
+  const on = tabOn(id);
   return `<button data-tab="${id}" class="${on ? 'on' : ''}" aria-label="${label}"><span class="logo">${APP_LOGO[id]()}</span>${label}</button>`;
 };
 function header(kick, title, right = '') {
@@ -477,19 +478,7 @@ function viewHealth() {
     return `<div><div class="muted small">${label}</div><b>${a == null ? '—' : num(a, dec) + (unit || '')}</b>${delta}</div>`;
   };
   const afNow = freeCount(t7, TODAY), afPrev = freeCount(p7a, p7b);
-  const mlog = ((S.d.morning || {}).log) || {};
-  const glog = (((S.d.morning || {}).gym || {}).log) || {};
-  const planIds = (d) => Object.keys((d && d.plan) || {});
-  const mFirst = Object.keys(mlog).sort()[0], gFirst = Object.keys(glog).sort()[0];
-  const morCell = (k) => { const d = mlog[k]; const ids = planIds(d);
-    if (d && ids.length && ids.every((id) => d.res && (d.res[id] === 'ok' || d.res[id] === 'fail'))) return { c: '#EF9F27', ok: 1 };
-    if (d && ids.length && ids.every((id) => d.res && d.res[id] === 'skip')) return { c: 'repeating-linear-gradient(135deg,#FAC775 0 3px,transparent 3px 6px)' };
-    if (d && ids.some((id) => d.res && d.res[id] === 'ok')) return { c: '#FAC775' };
-    return mFirst && k >= mFirst && k < TODAY ? { c: '#F6E7CF' } : null; };
-  const gymCell = (k) => { const d = glog[k]; const c = d && Object.values(d.cardio || {}).some((x) => x && x.min > 0); const al = d && (d.alpha || []).some((x) => x && x.reps > 0);
-    if (c && al) return { c: '#185FA5', ok: 1 }; if (c || al) return { c: '#378ADD', ok: 1 };
-    return gFirst && k >= gFirst && k < TODAY ? { c: '#DCE8F5' } : null; };
-  const alcCell = (k) => (k in alc ? (alc[k] ? { c: '#DDDDE3' } : { c: '#4CD964', ok: 1 }) : null);
+  const { morCell, gymCell, alcCell, gFirst } = habitFns();
   const now = new Date();
   const end = addDays(now, 6 - ((now.getDay() + 6) % 7));
   const WEEKS = 13;
@@ -533,11 +522,7 @@ function viewHealth() {
   ];
   return `<div class="pad">
     ${header('Health · Whoop · Apple Health', 'Kaloria', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`)}
-    <div class="card">
-      <a href="../kaloria/" class="lab" style="color:var(--green);margin-bottom:10px">${ICON.fork}Calories today</a>
-      <div class="ringrow">${ring(k.budget ? k.eaten / k.budget : 0, 'url(#kg)', num(k.left), k.left >= 0 ? 'kcal left' : 'kcal over', true)}
-        <div class="kv"><div><span>Limit</span><b>${num(k.limit)}</b></div><div><span>Eaten</span><b style="color:var(--orange)">${num(k.eaten)}</b></div><div><span>Activity</span><b style="color:var(--green)">+${num(k.active)}</b></div><div><span>Budget</span><b>${num(k.budget)}</b></div></div></div>
-    </div>
+    ${kcalCard()}
     <div class="card">
       <div class="lab" style="color:var(--amber);margin-bottom:10px">${ICON.heart}Recovery${rec.day && rec.day !== TODAY ? `<span class="muted small" style="font-weight:500">· ${fmtD(rec.day)}</span>` : ''}</div>
       <div class="ringrow">${ring((rec.v || 0) / 100, '#F5A623', rec.v == null ? '—' : num(rec.v) + '%', 'Whoop')}
@@ -563,6 +548,109 @@ function viewHealth() {
         <p class="small" style="margin-top:12px;color:#3A3A3C"><b>Green</b> — after alcohol-free days, <b>grey</b> — after drinking.</p>`
       : `<p class="muted" style="margin-top:10px;font-size:15px;line-height:20px">Needs at least 2 drinking and 2 clean days with sleep data the night after. Keep logging alcohol in Kaloria.</p>`}
     </div>
+  </div>`;
+}
+
+function habitFns() {
+  const alc = {}; (S.d.alcohol || []).forEach((x) => { alc[x.day] = x.had; });
+  const mlog = ((S.d.morning || {}).log) || {};
+  const glog = (((S.d.morning || {}).gym || {}).log) || {};
+  const planIds = (d) => Object.keys((d && d.plan) || {});
+  const mFirst = Object.keys(mlog).sort()[0], gFirst = Object.keys(glog).sort()[0];
+  const morCell = (k) => { const d = mlog[k]; const ids = planIds(d);
+    if (d && ids.length && ids.every((id) => d.res && (d.res[id] === 'ok' || d.res[id] === 'fail'))) return { c: '#EF9F27', ok: 1 };
+    if (d && ids.length && ids.every((id) => d.res && d.res[id] === 'skip')) return { c: 'repeating-linear-gradient(135deg,#FAC775 0 3px,transparent 3px 6px)' };
+    if (d && ids.some((id) => d.res && d.res[id] === 'ok')) return { c: '#FAC775' };
+    return mFirst && k >= mFirst && k < TODAY ? { c: '#F6E7CF' } : null; };
+  const gymCell = (k) => { const d = glog[k]; const c = d && Object.values(d.cardio || {}).some((x) => x && x.min > 0); const al = d && (d.alpha || []).some((x) => x && x.reps > 0);
+    if (c && al) return { c: '#185FA5', ok: 1 }; if (c || al) return { c: '#378ADD', ok: 1 };
+    return gFirst && k >= gFirst && k < TODAY ? { c: '#DCE8F5' } : null; };
+  const alcCell = (k) => (k in alc ? (alc[k] ? { c: '#DDDDE3' } : { c: '#4CD964', ok: 1 }) : null);
+  return { morCell, gymCell, alcCell, gFirst };
+}
+
+function personColors() { const pc = {}; (S.d.people || []).forEach((p, i) => { pc[p.id] = PERSON_COLORS[i % PERSON_COLORS.length]; }); return pc; }
+function agendaOn(d) {
+  const pc = personColors(), people = S.d.people || [];
+  const school = Array.isArray(S.d.priv.school) ? S.d.priv.school : [];
+  const trips = Array.isArray(S.d.priv.trips) ? S.d.priv.trips : [];
+  const out = [];
+  if (LV_HOLIDAYS[d]) out.push({ t: LV_HOLIDAYS[d], s: 'Public holiday in Latvia', c: '#FF3B30', time: '', kind: 'hol' });
+  (S.d.events || []).forEach((e) => {
+    if (d < e.from_date || d > e.to_date) return;
+    const p = people.find((x) => x.id === e.who);
+    const multi = e.from_date !== e.to_date;
+    out.push({ t: e.title, s: (p ? p.name : 'Family') + (multi ? ' · ' + fmtD(e.from_date) + '–' + fmtD(e.to_date) : ''), c: pc[e.who] || '#8E8E93', time: e.at_time ? e.at_time.slice(0, 5) : '', kind: 'ev' });
+  });
+  trips.forEach((t) => {
+    const a0 = t.arrive || t.start;
+    if (t.opt || d < a0 || d > t.end) return;
+    out.push({ t: (t.city ? t.city + ' · ' : '') + t.name, s: d === a0 ? 'Travel day' : d === t.end ? 'Last day, flying home' : 'Trip', c: '#0A84FF', time: '', kind: 'trip' });
+  });
+  school.forEach((r) => { if (d >= r[0] && d <= r[1]) out.push({ t: r[2] || 'No school', s: 'School' + (r[0] !== r[1] ? ' · until ' + fmtD(r[1]) : ''), c: '#34C759', time: '', kind: 'school', start: r[0] }); });
+  return out.sort((x, y) => (x.time || '99') < (y.time || '99') ? -1 : 1);
+}
+const evRow = (e) => `<div class="evc"><i style="background:${e.c}"></i><div class="tx"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div>${e.time ? `<span class="tm">${e.time}</span>` : ''}</div>`;
+function viewToday() {
+  const td = tasksFor(TODAY), tm = tasksFor(TOM);
+  const boards = ((S.d.boards && S.d.boards.boards) || []).filter((b) => b.type === 'tasks');
+  const week = [];
+  for (let i = 0; i < 7; i++) {
+    const dt = addDays(new Date(), i), d = iso(dt), ag = agendaOn(d);
+    const noSchool = ag.some((x) => x.kind === 'school');
+    week.push(`<div class="wd ${i === 0 ? 'today' : ''} ${LV_HOLIDAYS[d] ? 'hol' : ''} ${noSchool ? 'br' : ''}"><small>${DOW3[dt.getDay()].slice(0, 2)}</small><b>${dt.getDate()}</b><span class="dots">${ag.filter((x) => x.kind !== 'school').slice(0, 3).map((x) => `<i style="background:${x.c}"></i>`).join('')}</span></div>`);
+  }
+  const later = [];
+  for (let i = 2; i < 8; i++) {
+    const d = iso(addDays(new Date(), i));
+    agendaOn(d).forEach((x) => { if (x.kind === 'school' && x.start !== d) return; if (later.some((y) => y.t === x.t && y.kind !== 'hol')) return; later.push(Object.assign({ d }, x)); });
+  }
+  const col = (name, list, ag) => `<div class="col"><div class="colh"><b>${name}</b><span class="muted small" style="font-weight:600">${list.length} task${list.length === 1 ? '' : 's'}${ag.length ? ' · ' + ag.length + ' event' + (ag.length === 1 ? '' : 's') : ''}</span></div>
+    ${ag.length ? `<div class="evs">${ag.map(evRow).join('')}</div>` : ''}
+    ${list.length ? list.map(taskCard).join('') : '<div class="empty">No tasks.</div>'}</div>`;
+  return `<div class="pad">
+    ${header('Tasks + family calendar', 'Today', `<a class="rbtn" href="../" aria-label="Open Task Boards">${ICON.ext}</a>`)}
+    <button class="card weekstrip" data-tab="cal" aria-label="Open the family calendar">${week.join('')}</button>
+    ${col('Today', td, agendaOn(TODAY))}
+    ${col('Tomorrow', tm, agendaOn(TOM))}
+    ${later.length ? `<div class="card list"><div class="lab" style="margin-bottom:2px">Later this week</div>${later.slice(0, 6).map((e) => `<div class="ev"><i style="background:${e.c}"></i><div style="flex:1;min-width:0"><div class="t">${esc(e.t)}</div><div class="muted small">${esc(e.s)}</div></div><span class="muted small">${DOW3[parse(e.d).getDay()].slice(0, 3)} ${parse(e.d).getDate()}</span></div>`).join('')}</div>` : ''}
+    <div class="legend">${boards.map((b) => `<span><i style="background:${BOARD_COLORS[b.color] || '#8E8E93'}"></i>${esc(b.title || b.name)}</span>`).join('')}</div>
+  </div>`;
+}
+function kcalCard() {
+  const k = kcalToday();
+  return `<div class="card">
+      <a href="../kaloria/" class="lab" style="color:var(--green);margin-bottom:10px">${ICON.fork}Calories today</a>
+      <div class="ringrow">${ring(k.budget ? k.eaten / k.budget : 0, 'url(#kg)', num(k.left), k.left >= 0 ? 'kcal left' : 'kcal over', true)}
+        <div class="kv"><div><span>Limit</span><b>${num(k.limit)}</b></div><div><span>Eaten</span><b style="color:var(--orange)">${num(k.eaten)}</b></div><div><span>Activity</span><b style="color:var(--green)">+${num(k.active)}</b></div><div><span>Budget</span><b>${num(k.budget)}</b></div></div></div>
+    </div>`;
+}
+function viewKcal() {
+  const M = metricsBy();
+  const rec = latest(M.recovery_pct), sl = latest(M.sleep_h), hrv = latest(M.hrv);
+  const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks']];
+  const byMeal = {}; S.d.entries.filter((e) => e.day === TODAY).forEach((e) => { byMeal[e.meal] = (byMeal[e.meal] || 0) + Number(e.kcal || 0); });
+  const { morCell, gymCell, alcCell } = habitFns();
+  const days = Array.from({ length: 7 }, (_, i) => iso(addDays(new Date(), i - 6)));
+  const hrow = (name, fn) => { const cells = days.map(fn); const n = cells.filter((x) => x && x.ok).length;
+    return `<span class="hn">${name}</span>${cells.map((x, i) => `<i style="background:${x ? x.c : '#EFEFF4'};${days[i] === TODAY ? 'box-shadow:inset 0 0 0 1.5px #1C1C1E' : ''}"></i>`).join('')}<b>${n}</b>`; };
+  return `<div class="pad">
+    ${header('Calories · recovery · habits', 'Kaloria', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`)}
+    ${kcalCard()}
+    <div class="card list">
+      <div class="row" style="margin-bottom:2px"><span class="lab">Meals</span><a href="../kaloria/" class="small" style="color:var(--blue);font-weight:600">Log food</a></div>
+      ${MEALS.map(([id, l]) => `<div class="it mealrow"><div class="tx"><div class="t">${l}</div></div><span style="font-size:16px;font-weight:600;${byMeal[id] ? '' : 'color:var(--ink3);font-weight:500'}">${byMeal[id] ? num(byMeal[id]) + ' kcal' : 'Not logged'}</span></div>`).join('')}
+    </div>
+    <div class="trio">
+      <div><span class="muted small">Recovery</span><b style="color:${rec.v == null ? 'var(--ink)' : rec.v < 34 ? 'var(--red)' : rec.v < 67 ? 'var(--amber)' : 'var(--green)'}">${rec.v == null ? '—' : num(rec.v) + '%'}</b></div>
+      <div><span class="muted small">Sleep</span><b style="color:${sl.v != null && sl.v < 6 ? 'var(--red)' : 'var(--ink)'}">${fmtH(sl.v)}</b></div>
+      <div><span class="muted small">HRV</span><b>${hrv.v == null ? '—' : num(hrv.v)}</b></div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px"><span class="lab">Last 7 days</span><span class="muted small">${days.map((d) => DOW3[parse(d).getDay()][0]).join(' ')}</span></div>
+      <div class="h7">${hrow('Mornings', morCell)}${hrow('Gym', gymCell)}${hrow('Alcohol-free', alcCell)}</div>
+    </div>
+    <button class="card morebtn" data-tab="health">Full health dashboard<span>›</span></button>
   </div>`;
 }
 
@@ -682,6 +770,7 @@ document.addEventListener('click', async (e) => {
     const tab = t.dataset.tab;
     if (tab === 'more') return openSheet();
     if (tab === 'tasks') return go('home', 1);
+    if (tab === 'health' && !isDesk() && !t.classList.contains('morebtn') && !(S.tab === 'home' && S.page === 2)) return go('home', 2);
     if (tab === 'home') return go('home', 0);
     return go(tab, S.page);
   }
@@ -694,7 +783,7 @@ document.addEventListener('click', async (e) => {
 });
 function syncTabs() {
   document.querySelectorAll('.pdots button').forEach((b, i) => b.classList.toggle('on', i === S.page));
-  document.querySelectorAll('.tabs button,.snav button').forEach((b) => { const id = b.dataset.tab; b.classList.toggle('on', S.tab === 'home' ? (id === 'tasks' ? S.page === 1 : id === 'home' && S.page !== 1) : S.tab === id); });
+  document.querySelectorAll('.tabs button,.snav button').forEach((b) => b.classList.toggle('on', tabOn(b.dataset.tab)));
   const bot = $('.bottom'); if (bot) bot.classList.toggle('home', S.tab === 'home');
 }
 /* one motion for every switch: a horizontal slide, same duration and curve */
@@ -704,7 +793,7 @@ const easeFn = (t) => { // matches cubic-bezier(.32,.72,0,1) closely
   let x = t; for (let i = 0; i < 6; i++) { const f = ((ax * x + bx) * x + cx) * x - t, d = (3 * ax * x + 2 * bx) * x + cx; if (Math.abs(d) < 1e-6) break; x -= f / d; }
   return ((ay * x + by) * x + cy) * x;
 };
-const POS = (tab, page) => (tab === 'home' ? [0, 2, 2.5][page] || 0 : { health: 1, cal: 3 }[tab]);
+const POS = (tab, page) => (tab === 'home' ? [0, 1, 2][page] || 0 : { health: 2.5, cal: 3 }[tab]);
 let busy = false;
 function slidePager(p, instant) {
   const pager = $('#pager'); if (!pager) return;
