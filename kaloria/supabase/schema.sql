@@ -181,3 +181,6 @@ grant select, insert, update, delete on public.kaloria_settings, public.kaloria_
 -- 1.5.0: automatic evening fasting
 alter table public.kaloria_fasts add column if not exists auto boolean not null default false;
 alter table public.kaloria_settings add column if not exists fast_auto boolean not null default true;
+
+-- 1.8.0: editable auto-fast start time
+alter table public.kaloria_settings add column if not exists fast_auto_time text not null default '21:00';

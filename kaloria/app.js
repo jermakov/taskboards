@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -188,8 +188,8 @@ function fastCard() {
       <span class="bar"><i id="fBar" style="width:${(f.pct * 100).toFixed(1)}%;background:${f.done ? 'var(--green)' : 'var(--indigo)'}"></i></span>
       <span class="s" id="fSub">${fastSub(f)}</span></button>`;
   return `<button class="card fast" data-act="fasting" aria-label="Голодание: открыть">
-      <span class="fh"><span class="k" style="color:var(--indigo)">${I.moon}Голодание · ${protoName(target)}</span><span class="fgo">Начать</span></span>
-      <span class="s">Окно питания открыто${lm ? ` · последний приём пищи в ${clock(lm)}` : ''}</span></button>`;
+      <span class="fh"><span class="k" style="color:var(--indigo)">${I.moon}Голодание · ${protoName(target)}</span>${FA.autoOn() ? `<span class="fgo" style="background:var(--fill2);color:var(--indigo)">в ${clock(nextAutoStart())}</span>` : '<span class="fgo">Начать</span>'}</span>
+      <span class="s">Окно питания открыто${lm ? ` · последний приём пищи в ${clock(lm)}` : ''}${FA.autoOn() ? ` · голодание ${clock(nextAutoStart())}–${clock(nextAutoStart() + (S.settings.fast_target || 16) * 3600e3)}` : ''}</span></button>`;
 }
 async function startFast(ts) {
   const { data, error } = await sb.from('kaloria_fasts').insert({ user_id: S.user.id, started_at: new Date(ts).toISOString(), target_h: S.settings.fast_target || 16 }).select().single();
@@ -211,6 +211,7 @@ async function loadFastHistory() {
 const FA = {
   ready: () => !!(S.user && S.settings),
   autoOn: () => S.settings?.fast_auto !== false,
+  autoTime: () => (/^\d{1,2}:\d{2}$/.test(S.settings?.fast_auto_time || '') ? S.settings.fast_auto_time : '21:00'),
   cur: () => (S.fast ? { start: Date.parse(S.fast.started_at), target: S.fast.target_h, auto: !!S.fast.auto } : null),
   target: () => S.settings.fast_target || 16,
   async start(ts, auto) { const { data, error } = await sb.from('kaloria_fasts').insert({ user_id: S.user.id, started_at: new Date(ts).toISOString(), target_h: FA.target(), auto }).select().single(); if (error) throw error; S.fast = data; },
@@ -227,8 +228,8 @@ const FA = {
   },
 };
 /* ---------- auto fasting: every evening at 21:00, ends after the target or at the first food ---------- */
-const AUTO_HOUR = 21;
-function autoSched(now = Date.now()) { const d = new Date(now); d.setHours(AUTO_HOUR, 0, 0, 0); if (d.getTime() > now) d.setDate(d.getDate() - 1); return d.getTime(); }
+function nextAutoStart(now = Date.now()) { const s = autoSched(now); return s + 864e5; }
+function autoSched(now = Date.now()) { const [ah, am] = FA.autoTime().split(':').map(Number); const d = new Date(now); d.setHours(ah, am, 0, 0); if (d.getTime() > now) d.setDate(d.getDate() - 1); return d.getTime(); }
 async function autoFastCheck() {
   if (S.autoBusy) return false;
   S.autoBusy = true;
@@ -282,14 +283,15 @@ function sheetFasting() {
       ${f ? `<span class="muted" style="font-size:15px">Окончание в ${clock(f.endAt)}${dayKey(new Date(f.endAt)) !== dayKey() ? ' завтра' : ''}</span>` : ''}
     </section>
     ${f ? `<div class="list form"><div class="row"><label for="fStart">Начало</label><input id="fStart" type="datetime-local" data-ch="fstart" value="${toLocal(f.start)}" max="${toLocal(Date.now())}"></div></div>` : ''}
+    ${f ? `<div class="list form"><div class="row"><label for="fEnd">Конец</label><input id="fEnd" type="datetime-local" data-ch="fend" value="${toLocal(f.endAt)}"></div></div>` : `<div class="list form"><div class="row"><label for="fAuto">Старт каждый вечер</label><input id="fAuto" type="time" data-ch="fauto" value="${FA.autoTime()}"></div></div><p class="foot" style="margin:0">${FA.autoOn() ? `Следующее голодание: ${clock(nextAutoStart())} → ${clock(nextAutoStart() + (S.settings.fast_target || 16) * 3600e3)}. Начнётся само.` : 'Автостарт выключен — включи ниже или начни вручную.'}</p>`}
     <div class="caption">Схема${f ? ' — для следующего голодания' : ''}</div>
     <div class="chips" style="margin-top:0">${chips}</div>
     ${f ? `<button class="primary" data-act="fastend">Закончить голодание</button><button class="link red" data-act="fastcancel" style="align-self:center">Отменить без сохранения</button>`
-        : `<button class="primary" data-act="faststart">Начать сейчас</button>${lm ? `<button class="secondary" data-act="faststart" data-at="${lm}">Начать с последнего приёма пищи · ${clock(lm)}</button>` : ''}`}
+        : FA.autoOn() ? '<button class="link" data-act="faststart" style="align-self:center">Начать сейчас вручную</button>' : `<button class="primary" data-act="faststart">Начать сейчас</button>${lm ? `<button class="secondary" data-act="faststart" data-at="${lm}">Начать с последнего приёма пищи · ${clock(lm)}</button>` : ''}`}
     ${hist.length ? `<div class="caption">История</div>
       <p class="foot" style="margin:0">За 7 дней: ${ok} из ${week.length} до цели · в среднем ${dur(avg)}</p>
       <div class="list">${hist.map((x) => { const okx = x.end - x.start >= x.target * 3600e3; return `<div class="row"><span class="grow"><span class="t">${new Date(x.end).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="s">${clock(x.start)} → ${clock(x.end)} · ${protoName(x.target)}</span></span><span class="num" style="color:${okx ? 'var(--green)' : 'var(--text2)'}">${dur(x.end - x.start)}</span></div>`; }).join('')}</div>` : ''}
-    <div class="list"><button class="row" data-act="fastauto"><span class="grow"><span class="t">Автостарт в 21:00</span><span class="s">Каждый вечер сам, до цели. Еда после старта: вечером — отсчёт сдвигается, утром — голодание заканчивается</span></span><b style="color:${FA.autoOn() ? 'var(--green)' : 'var(--text2)'}">${FA.autoOn() ? 'Вкл' : 'Выкл'}</b></button></div>
+    <div class="list"><button class="row" data-act="fastauto"><span class="grow"><span class="t">Автостарт в ${FA.autoTime()}</span><span class="s">Каждый вечер сам, до цели. Еда после старта: вечером — отсчёт сдвигается, утром — голодание заканчивается</span></span><b style="color:${FA.autoOn() ? 'var(--green)' : 'var(--text2)'}">${FA.autoOn() ? 'Вкл' : 'Выкл'}</b></button></div>
     <p class="foot">Вода, чай и чёрный кофе без сахара голодание не прерывают. Автоматическое голодание прерывается едой само. Если голодание начато вручную, Kaloria спросит: начать заново, закончить или не прерывать.</p>
   </div>`;
 }
@@ -592,7 +594,7 @@ const HABITS = [
   { id: 'gym', name: 'Зал', color: '#378ADD', icon: 'gym', cell: gymCell, ok: (x) => x && x.c !== HAB_TINT.gym },
   { id: 'alc', name: 'Алкоголь', color: '#A32D2D', icon: 'glass', cell: alcCell, ok: (x) => x?.t === 'трезвый' },
 ];
-const habCell = (x, extra = '') => `<i class="hcell${x ? '' : ' empty'}" style="${x ? `background:${x.c};` : ''}${extra}"${x ? ` title="${esc(x.t)}"` : ''}></i>`;
+const habCell = (x, extra = '') => `<i class="hcell${x ? '' : ' hnone'}" style="${x ? `background:${x.c};` : ''}${extra}"${x ? ` title="${esc(x.t)}"` : ''}></i>`;
 function habitsCard() {
   ensureHabits();
   const t = dayKey(), days = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6));
@@ -1133,12 +1135,13 @@ function viewToday() {
     </div>
     <label class="shotbtn" for="devMain">${I.camera}<span>Данные с устройств<small>Скриншоты Whoop, Apple Health, Фитнес, Zepp Life — можно несколько</small></span></label>
     <input id="devMain" class="sr" type="file" accept="image/*" multiple data-ch="dev">
-    ${S.P ? alcoholCard() : ''}
-    <div class="sec"><h2>Питание</h2><span class="muted num" style="font-size:15px">${fmt(ate)} ккал</span></div>
     ${(imp != null) ? `<p class="balv" style="color:var(--orange);margin:-4px 4px 0">День записан не полностью — кольцо и баланс считают его по среднему, ${fmt(S.bal.avg)} ккал. Записано: ${fmt(ate)}.</p>` : ''}
+    <div class="sec"><h2>Аналитика</h2></div>
     ${habitsCard()}
     ${balanceCard()}
+    <div class="sec"><h2>Питание</h2><span class="muted num" style="font-size:15px">${fmt(ate)} ккал</span></div>
     ${meals}
+    ${S.P ? alcoholCard() : ''}
     <button class="card missed" data-act="missed"><span class="k">${I.spark}Пропущенные калории</span><span class="s">Забыл записать? Опиши словами, что ел — Kaloria оценит граммы и калории.</span></button>
   </main>`;
 }
@@ -1613,7 +1616,7 @@ const actions = {
     await loadDay(); closeAll(); toast('Запись удалена');
   },
   async fasting() { await loadFastHistory(); push({ type: 'fasting' }); },
-  async fastauto() { const v = !FA.autoOn(); const { error } = await sb.from('kaloria_settings').update({ fast_auto: v }).eq('user_id', S.user.id); if (error) throw error; S.settings.fast_auto = v; await autoFastCheck(); await loadFastHistory(); renderSheet(false); render(); toast(v ? 'Автостарт в 21:00 включён' : 'Автостарт выключен'); },
+  async fastauto() { const v = !FA.autoOn(); const { error } = await sb.from('kaloria_settings').update({ fast_auto: v }).eq('user_id', S.user.id); if (error) throw error; S.settings.fast_auto = v; await autoFastCheck(); await loadFastHistory(); renderSheet(false); render(); toast(v ? `Автостарт в ${FA.autoTime()} включён` : 'Автостарт выключен'); },
   async faststart(el) {
     await startFast(el.dataset.at ? Number(el.dataset.at) : Date.now());
     renderSheet(false); render(); toast(`Голодание ${protoName(S.fast.target_h)} началось`);
@@ -1726,6 +1729,23 @@ document.addEventListener('change', async (ev) => {
       else { sh.res = data; if (data.date && data.date !== sh.day) { sh.busy = false; await openActivity(data.date); sh.res = data; } }
     } catch (e) { sh.err = e.message; }
     sh.busy = false; if (top() === sh) renderSheet(false);
+    return;
+  }
+  if (ev.target.dataset?.ch === 'fend') {
+    const [d, t] = ev.target.value.split('T'); if (!d || !t || !S.fast) return;
+    const [y, mo, da] = d.split('-').map(Number), [hh, mi] = t.split(':').map(Number);
+    const h = Math.round((new Date(y, mo - 1, da, hh, mi).getTime() - Date.parse(S.fast.started_at)) / 3600e3);
+    if (!(h >= 10 && h <= 23)) return toast('Голодание — от 10 до 23 часов');
+    const { error } = await sb.from('kaloria_fasts').update({ target_h: h }).eq('id', S.fast.id);
+    if (error) return fail(error);
+    S.fast.target_h = h; renderSheet(false); render(); toast(`Цель: ${h} ч`);
+    return;
+  }
+  if (ev.target.dataset?.ch === 'fauto') {
+    const v = ev.target.value; if (!/^\d{1,2}:\d{2}$/.test(v)) return;
+    const { error } = await sb.from('kaloria_settings').update({ fast_auto_time: v }).eq('user_id', S.user.id);
+    if (error) return fail(error);
+    S.settings.fast_auto_time = v; S.autoChecked = null; renderSheet(false); render(); toast(`Автостарт в ${v}`);
     return;
   }
   if (ev.target.dataset?.ch === 'fstart') {
