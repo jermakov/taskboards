@@ -303,6 +303,12 @@ input[type=datetime-local] { font-size: 16px; }
 .cb span { font-size: 12px; }
 .wkrow { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; gap: 8px; }
 
+.strain { margin-top: 12px; padding-top: 10px; border-top: .5px solid var(--sep); }
+.strain .sh { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; margin-bottom: 6px; }
+.strain .bar { display: block; height: 8px; border-radius: 4px; background: var(--fill2); overflow: hidden; }
+.strain .bar i { display: block; height: 100%; border-radius: 4px; }
+.stips { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+
 /* ---------- desktop ---------- */
 @media (min-width: 960px) {
   body { padding-left: 232px; }

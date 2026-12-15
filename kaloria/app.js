@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -1141,8 +1141,27 @@ function recoveryCard() {
       <div class="c"><span class="num" style="font-size:26px;font-weight:700">${r}%</span></div></div>
       <div class="rrows">${row('HRV', mv(k, 'hrv'), (x) => Math.round(x) + ' мс', 'hrv', true)}${row('Пульс покоя', mv(k, 'rhr'), (x) => Math.round(x), 'rhr', false)}${row('Сон', sleep, hhmmH, 'sleep_h', true)}${row('Нагрузка вчера', mv(addDays(k, -1), 'strain'), (x) => x.toFixed(1).replace('.', ','), 'strain', true)}</div></div>
     <p class="radv">${recoveryAdvice(r, sleep)}</p>
+    ${strainCoach(k)}
     ${bt ? `<p class="rbed">🌙 Ляг до <b>${bt.at}</b> — тебе нужно ${hhmmH(bt.need)} сна.</p>` : ''}
   </section>`;
+}
+function strainTarget(r) { return Math.max(6, Math.min(18, Math.round((6 + r * 0.12) * 2) / 2)); }
+function strainCoach(k) {
+  if (k !== dayKey()) return '';
+  const r = mv(k, 'recovery_pct'); if (r == null) return '';
+  const cur = mv(k, 'strain') ?? 0, tgt = strainTarget(r), gap = Math.round((tgt - cur) * 10) / 10;
+  const f1 = (x) => x.toFixed(1).replace('.', ',');
+  const hard = cur >= 14 ? ' Выше 14 каждая единица даётся тяжелее — шкала логарифмическая.' : '';
+  let tips;
+  if (gap <= 0.3) tips = ['Цель на сегодня выполнена.', 'Дальше — только прогулка и сон: восстановление сейчас важнее лишней нагрузки.'];
+  else if (r < 34) tips = ['Восстановление красное — набирай только лёгким: прогулка 30–40 минут.', 'Alpha и интервалы сегодня пропусти.'];
+  else if (gap <= 2) tips = ['Быстрая прогулка 30–40 минут — примерно +1,5–2.', 'Или Утро/Alpha (~15 минут) — примерно +1,5–2.'];
+  else if (gap <= 4) tips = ['Гребля 25–30 минут, сопротивление 6–7 — примерно +3–4.', 'Или интервалы бег 4 / шаг 4 × 3 — примерно +3–4.'];
+  else tips = ['Alpha + гребля 20 минут — примерно +5.', 'Или бег 40–45 минут в разговорном темпе — примерно +5–6.'];
+  return `<div class="strain"><div class="sh"><b>Нагрузка сегодня</b><span class="num"><b>${f1(cur)}</b> из ${f1(tgt)}</span></div>
+    <span class="bar"><i style="width:${Math.min(100, (cur / tgt) * 100).toFixed(0)}%;background:${gap <= 0.3 ? 'var(--green)' : 'var(--blue)'}"></i></span>
+    <ul class="stips">${tips.map((x) => `<li>${x}</li>`).join('')}</ul>
+    <p class="foot" style="margin:2px 0 0">Цель — оценка Kaloria по восстановлению: красное → до 10, жёлтое → 10–14, зелёное → 14–18. Сам Whoop свою цель через API не отдаёт.${hard}</p></div>`;
 }
 function recoveryHint() {
   const r = mv(dayKey(), 'recovery_pct');
@@ -1375,9 +1394,9 @@ async function whoopCall(action, extra = {}) {
 }
 async function whoopBoot() {
   const q = new URLSearchParams(location.search).get('whoop');
-  if (q) { history.replaceState(null, '', location.pathname); toast({ ok: 'Whoop подключён — данные подтянуты', denied: 'Подключение Whoop отменено', expired: 'Ссылка устарела — нажми «Подключить» ещё раз', error: 'Не получилось подключить Whoop' }[q] || 'Whoop'); }
+  if (q) { history.replaceState(null, '', location.pathname); toast({ ok: 'Whoop подключён — данные подтянуты', denied: 'Подключение Whoop отменено', expired: 'Ссылка устарела — нажми «Подключить» ещё раз', badclient: 'Whoop не принял Client Secret — проверь WHOOP_CLIENT_SECRET в Supabase', error: 'Не получилось подключить Whoop' }[q] || 'Whoop'); }
   try { S.whoop = await whoopCall('status'); } catch (e) { S.whoop = { error: e.message }; if (!S.stack.length) render(); return; }
-  const stale = !S.whoop.synced_at || Date.now() - Date.parse(S.whoop.synced_at) > 3 * 3600e3;
+  const stale = !S.whoop.synced_at || Date.now() - Date.parse(S.whoop.synced_at) > 30 * 60e3;
   if (q === 'ok' || (S.whoop.connected && stale)) {
     try { if (q !== 'ok') { await whoopCall('sync', { days: 7 }); S.whoop.synced_at = new Date().toISOString(); } await loadExtras(); S.bal = undefined; S.habE = undefined; } catch (e) { console.warn('whoop sync', e); }
   }

@@ -3,8 +3,8 @@
 // verify_jwt = false: the OAuth callback comes from the browser without a JWT; other actions check the user's JWT here.
 const SB = Deno.env.get("SUPABASE_URL")!;
 const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const CID = Deno.env.get("WHOOP_CLIENT_ID") ?? "";
-const CSEC = Deno.env.get("WHOOP_CLIENT_SECRET") ?? "";
+const CID = (Deno.env.get("WHOOP_CLIENT_ID") ?? "").trim();
+const CSEC = (Deno.env.get("WHOOP_CLIENT_SECRET") ?? "").trim();
 const APP = Deno.env.get("KALORIA_APP_URL") || "https://jermakov.github.io/taskboards/kaloria/";
 const API = "https://api.prod.whoop.com/developer";
 const AUTH = "https://api.prod.whoop.com/oauth/oauth2/auth";
@@ -31,8 +31,14 @@ async function userOf(req: Request): Promise<string | null> {
 }
 
 async function tokenCall(params: Record<string, string>) {
-  const r = await fetch(TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...params, client_id: CID, client_secret: CSEC }) });
-  const t = await r.text();
+  // client_secret_post first; if Whoop rejects the client, retry with HTTP Basic
+  let r = await fetch(TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...params, client_id: CID, client_secret: CSEC }) });
+  let t = await r.text();
+  if (r.status === 401) {
+    console.error("token post 401, retry basic; id len", CID.length, "secret len", CSEC.length);
+    r = await fetch(TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: `Basic ${btoa(`${CID}:${CSEC}`)}` }, body: new URLSearchParams({ ...params, client_id: CID }) });
+    t = await r.text();
+  }
   if (!r.ok) throw new Error(`Whoop token ${r.status}: ${t.slice(0, 200)}`);
   const j = JSON.parse(t);
   return { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: new Date(Date.now() + (Number(j.expires_in) || 3600) * 1000 - 60000).toISOString() };
@@ -102,7 +108,8 @@ async function sync(uid: string, days = 14) {
   }
   for (const c of cycles) {
     if (!c.score) continue;
-    const d = localDay(c.start, c.timezone_offset);
+    // a cycle starts when you fall asleep; shift 6 h so a 23:30 bedtime still counts toward the next day
+    const d = localDay(new Date(Date.parse(c.start) + 6 * 3600e3).toISOString(), c.timezone_offset);
     put(d, "strain", r1(c.score.strain));
     // total_kcal only for finished cycles, otherwise the day's burn would be partial
     if (c.end && c.score.kilojoule) put(d, "total_kcal", Math.round(c.score.kilojoule / 4.184));
@@ -138,7 +145,9 @@ Deno.serve(async (req) => {
       return back("ok");
     } catch (e) {
       console.error("whoop callback", e);
-      return back("error");
+      const msg = String(e instanceof Error ? e.message : e);
+      try { const st = url.searchParams.get("state"); if (st) await db(`kaloria_whoop?state=eq.${encodeURIComponent(st)}`, { method: "PATCH", body: JSON.stringify({ last_error: msg.slice(0, 300) }) }); } catch { /* best effort */ }
+      return back(/invalid_client/.test(msg) ? "badclient" : "error");
     }
   }
 
