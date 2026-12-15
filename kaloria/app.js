@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.6.1';
+const VERSION = '1.7.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -78,7 +78,7 @@ async function loadSettings() {
   S.settings = data;
 }
 async function loadDay() {
-  S.bal = undefined; if (FA.ready()) setTimeout(() => autoFastCheck().then((ch) => ch && render()), 50);
+  S.bal = undefined; S.habE = undefined; if (FA.ready()) setTimeout(() => autoFastCheck().then((ch) => ch && render()), 50);
   const [e, a] = await Promise.all([
     sb.from('kaloria_entries').select('*').eq('day', S.day).order('created_at'),
     sb.from('kaloria_activity').select('*').eq('day', S.day).maybeSingle(),
@@ -548,6 +548,106 @@ async function onGymKg(el) {
   render(); await saveSport();
 }
 const saveSport = () => saveMorning();
+/* ---------- habits: morning, gym, alcohol — 7-day card on Today and 13-week calendars in Analytics ---------- */
+function abvOf(name) {
+  const n = String(name).toLowerCase();
+  if (/коньяк|водк|виски|(^|[^а-яё])ром([^а-яё]|$)|(^|[^а-яё])джин|текил|бренди|граппа|абсент|кальвадос|whisk|vodka|\brum\b|\bgin\b|tequila|cognac|brandy/.test(n)) return 40;
+  if (/ликёр|ликер|портвейн|херес|вермут|мартини|кампари/.test(n)) return 18;
+  if (/саке|sake/.test(n)) return 15;
+  if (/коктейл|апероль|шприц|негрони|сангри|spritz|aperol/.test(n)) return 10;
+  if (/пив|сидр|beer|cider/.test(n)) return 5;
+  return 12;
+}
+const portionsOf = (items) => items.reduce((t, e) => t + (Number(e.grams) * abvOf(e.name) / 100 * 0.789) / 10, 0);
+const HAB_TINT = { mor: 'color-mix(in srgb, #EF9F27 16%, var(--fill2))', gym: 'color-mix(in srgb, #378ADD 16%, var(--fill2))' };
+function ensureHabits() {
+  if (S.habE !== undefined || S.habLoading) return;
+  S.habLoading = true;
+  loadHabits().catch(() => { S.habE = {}; }).finally(() => { S.habLoading = false; if ((S.tab === 'today' || S.tab === 'stats') && !S.stack.length) render(); });
+}
+function alcCell(k) {
+  const today = dayKey(), manual = S.P.alcohol[k] === true || S.P.alcohol[k] === false;
+  if (k === today && !manual) return null;
+  const al = alcoholOf(k, S.habE?.[k]), p = portionsOf(al.items);
+  if (al.v === false) return { c: '#97C459', t: 'трезвый' };
+  if (al.v === true) return { c: p >= 7 ? '#A32D2D' : p >= 5 ? '#E24B4A' : p >= 3 ? '#F09595' : '#F7C1C1', t: p ? `${p.toFixed(1).replace('.', ',')} порц.` : 'был алкоголь' };
+  return null;
+}
+function gymCell(k) {
+  const L = gymState().log, d = L[k], first = Object.keys(L).sort()[0];
+  const c = d && Object.keys(d.cardio || {}).length > 0, a = alphaDone(d) > 0;
+  if (c && a) return { c: '#185FA5', t: 'кардио + Alpha' };
+  if (c || a) return { c: '#378ADD', t: c ? 'кардио' : 'Alpha' };
+  return first && k >= first && k < dayKey() ? { c: HAB_TINT.gym, t: 'без зала' } : null;
+}
+function morCell(k) {
+  const M = S.P.morning, d = M.log[k], first = Object.keys(M.log).sort()[0];
+  if (d && dayFull(d)) return { c: '#EF9F27', t: 'сделано' };
+  if (d && daySkipped(d)) return { c: 'repeating-linear-gradient(135deg, #FAC775 0 3px, transparent 3px 6px)', t: 'пропустил' };
+  if (d && planIds(d).some((id) => d.res?.[id] === 'ok')) return { c: '#FAC775', t: 'частично' };
+  return first && k >= first && k < dayKey() ? { c: HAB_TINT.mor, t: 'не было' } : null;
+}
+const HABITS = [
+  { id: 'mor', name: 'Утро', color: '#BA7517', icon: 'sun', cell: morCell, ok: (x) => x?.t === 'сделано' },
+  { id: 'gym', name: 'Зал', color: '#378ADD', icon: 'gym', cell: gymCell, ok: (x) => x && x.c !== HAB_TINT.gym },
+  { id: 'alc', name: 'Алкоголь', color: '#A32D2D', icon: 'glass', cell: alcCell, ok: (x) => x?.t === 'трезвый' },
+];
+const habCell = (x, extra = '') => `<i class="hcell${x ? '' : ' empty'}" style="${x ? `background:${x.c};` : ''}${extra}"${x ? ` title="${esc(x.t)}"` : ''}></i>`;
+function habitsCard() {
+  ensureHabits();
+  const t = dayKey(), days = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6));
+  const head = days.map((k) => `<span class="${k === t ? 'on' : ''}">${parseDay(k).toLocaleDateString('ru-RU', { weekday: 'short' })}</span>`).join('');
+  const rows = HABITS.map((h) => {
+    const cells = days.map((k) => h.cell(k));
+    const n = cells.filter(h.ok).length;
+    const sum = h.id === 'alc' ? `${n}/${days.filter((k, i) => cells[i]).length || 0}` : h.id === 'gym' ? String(n) : `${n}/7`;
+    return `<span class="hname">${h.name}</span>${cells.map((x, i) => habCell(x, !x && days[i] === t ? 'outline:1.5px dashed var(--text2);outline-offset:-2px;' : '')).join('')}<b class="num">${sum}</b>`;
+  }).join('');
+  return `<button class="card habits" data-act="tab" data-tab="stats" aria-label="Последние 7 дней — открыть аналитику">
+    <div class="hhead"><b>Последние 7 дней</b><span style="color:var(--blue)">Аналитика ›</span></div>
+    <div class="hgrid"><span></span>${head}<span></span>${rows}</div>
+    <div class="hfoot muted">Алкоголь: трезвых из отмеченных · Зал: тренировок · Утро: сделано</div></button>`;
+}
+function habitStats(h) {
+  const t = dayKey(); let cur = 0, best = 0, run = 0, total = 0, known = 0;
+  for (let i = 90; i >= 0; i--) {
+    const k = addDays(t, -i), x = h.cell(k);
+    if (x) known++;
+    if (h.ok(x)) { total++; run++; best = Math.max(best, run); } else if (k !== t) run = 0;
+  }
+  cur = run;
+  return { cur, best, total, known };
+}
+function habitsBig() {
+  ensureHabits();
+  const t = dayKey(), start0 = addDays(t, -7 * 12), start = addDays(start0, -((parseDay(start0).getDay() + 6) % 7));
+  const legend = {
+    mor: [['#EF9F27', 'сделано'], ['#FAC775', 'частично'], ['repeating-linear-gradient(135deg, #FAC775 0 3px, transparent 3px 6px)', 'пропустил'], [HAB_TINT.mor, 'не было']],
+    gym: [['#185FA5', 'кардио + Alpha'], ['#378ADD', 'тренировка'], [HAB_TINT.gym, 'без зала']],
+    alc: [['#97C459', 'трезвый'], ['#F7C1C1', '1–2'], ['#F09595', '3–4'], ['#E24B4A', '5–6'], ['#A32D2D', '7+ порций']],
+  };
+  return HABITS.map((h) => {
+    let cells = '';
+    for (let w = 0; w < 13; w++) for (let d = 0; d < 7; d++) {
+      const k = addDays(start, w * 7 + d);
+      cells += k > t ? '<i class="hcell fut"></i>' : habCell(h.cell(k), k === t ? 'outline:1.5px solid var(--text);outline-offset:-1px;' : '');
+    }
+    const s = habitStats(h);
+    const sub = h.id === 'gym' ? `${s.total} тренировок за 13 недель · ≈${(s.total / 13).toFixed(1).replace('.', ',')} в неделю`
+      : h.id === 'alc' ? `Трезвая серия ${s.cur} · рекорд ${s.best} · трезвых ${s.total} из ${s.known} отмеченных`
+        : `Серия ${s.cur} · рекорд ${s.best} · всего ${s.total}`;
+    return `<section class="card hbig"><div class="hhead"><b style="color:${h.color}">${h.name}</b></div>
+      <div class="muted" style="font-size:13px">${sub}</div>
+      <div class="hcal"><div class="hdays"><span>пн</span><span></span><span>ср</span><span></span><span>пт</span><span></span><span>вс</span></div><div class="hmap">${cells}</div></div>
+      <div class="hleg">${legend[h.id].map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div></section>`;
+  }).join('');
+}
+async function loadHabits() {
+  const { data, error } = await sb.from('kaloria_entries').select('day,name,grams').gte('day', addDays(dayKey(), -98)).range(0, 9999);
+  if (error) throw error;
+  const by = {}; for (const r of data) (by[r.day] ||= []).push(r);
+  S.habE = by;
+}
 function viewMorning() {
   const today = dayKey(), M = S.P.morning; ensureMorning(today);
   const k0 = curMorningKey(), D = morningLog(k0), isToday = k0 === today;
@@ -1036,6 +1136,7 @@ function viewToday() {
     ${S.P ? alcoholCard() : ''}
     <div class="sec"><h2>Питание</h2><span class="muted num" style="font-size:15px">${fmt(ate)} ккал</span></div>
     ${(imp != null) ? `<p class="balv" style="color:var(--orange);margin:-4px 4px 0">День записан не полностью — кольцо и баланс считают его по среднему, ${fmt(S.bal.avg)} ккал. Записано: ${fmt(ate)}.</p>` : ''}
+    ${habitsCard()}
     ${balanceCard()}
     ${meals}
     <button class="card missed" data-act="missed"><span class="k">${I.spark}Пропущенные калории</span><span class="s">Забыл записать? Опиши словами, что ел — Kaloria оценит граммы и калории.</span></button>
@@ -1066,7 +1167,7 @@ async function loadStats() {
 function viewStats() {
   const days = S.stats.days;
   const seg = `<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-act="range" data-n="7" class="${S.stats.range === 7 ? 'on' : ''}">7 дней</button><button data-act="range" data-n="30" class="${S.stats.range === 30 ? 'on' : ''}">30 дней</button></div>`;
-  if (!days) return `<main class="view"><header class="head"><h1>Анализ</h1></header>${seg}<div class="spin"></div></main>`;
+  if (!days) return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${seg}<div class="spin"></div></main>`;
   const logged = days.filter((d) => d.eaten > 0);
   const avg = (arr, f) => arr.length ? arr.reduce((t, d) => t + f(d), 0) / arr.length : 0;
   const balance = logged.reduce((t, d) => t + (d.budget - d.eaten), 0);
@@ -1078,7 +1179,7 @@ function viewStats() {
     return `<i class="${cls}" style="height:${d.eaten ? Math.max(2, d.eaten / max * 100) : 2}%"></i>`;
   }).join('');
   const lbls = days.map((d, i) => `<small>${showLbl(i) ? (S.stats.range === 7 ? parseDay(d.k).toLocaleDateString('ru-RU', { weekday: 'short' }) : parseDay(d.k).getDate()) : ''}</small>`).join('');
-  return `<main class="view"><header class="head"><h1>Анализ</h1></header>
+  return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}
     ${weeklyBlock()}
     ${alcoholBlock()}
     ${reviewBlock()}

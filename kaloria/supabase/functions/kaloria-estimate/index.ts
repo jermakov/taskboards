@@ -6,6 +6,14 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+async function apiError(r: Response): Promise<string> {
+  let m = "";
+  try { const j = await r.json(); m = j?.error?.message || ""; } catch { /* body is not JSON */ }
+  console.error("anthropic", r.status, m);
+  if (/credit balance/i.test(m)) return "На счёте Claude API нет кредитов — пополни баланс в консоли Anthropic";
+  if (r.status === 401) return "Ключ ANTHROPIC_API_KEY неверный или отозван";
+  return `Claude API ${r.status}: ${m}`.slice(0, 300);
+}
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
@@ -111,7 +119,7 @@ async function claudeText(key: string, content: unknown) {
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: Deno.env.get("ANTHROPIC_MODEL") || "claude-haiku-5-5", max_tokens: 1500, messages: [{ role: "user", content }] }),
   });
-  if (!r.ok) throw new Error(`Claude API: ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(await apiError(r)), { api: true });
   const out = await r.json();
   return (out.content ?? []).map((c: any) => c.text ?? "").join("").trim();
 }
@@ -122,7 +130,7 @@ async function claude(key: string, content: unknown) {
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: Deno.env.get("ANTHROPIC_MODEL") || "claude-haiku-5-5", max_tokens: 2500, messages: [{ role: "user", content }] }),
   });
-  if (!r.ok) throw new Error(`Claude API: ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(await apiError(r)), { api: true });
   const out = await r.json();
   const raw = (out.content ?? []).map((c: any) => c.text ?? "").join("");
   return JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
@@ -147,7 +155,7 @@ Deno.serve(async (req) => {
         { type: "text", text: devPrompt(today) },
       ]));
     } catch (e) {
-      return json({ error: "dev", message: e instanceof Error && e.message.startsWith("Claude API") ? e.message : "Не получилось распознать" }, 502);
+      return json({ error: "dev", message: (e as any)?.api ? (e as Error).message : "Не получилось распознать" }, 502);
     }
   }
 
@@ -168,7 +176,7 @@ Deno.serve(async (req) => {
       ]);
       return json(cleanShot(v, today));
     } catch (e) {
-      return json({ error: "shot", message: e instanceof Error && e.message.startsWith("Claude API") ? e.message : "Не получилось распознать. Попробуй другой скриншот." }, 502);
+      return json({ error: "shot", message: (e as any)?.api ? (e as Error).message : "Не получилось распознать. Попробуй другой скриншот." }, 502);
     }
   }
 
@@ -193,7 +201,7 @@ Deno.serve(async (req) => {
       messages: [{ role: "user", content: prompt(text, ref) }],
     }),
   });
-  if (!r.ok) return json({ error: "llm", message: `Claude API: ${r.status}` }, 502);
+  if (!r.ok) return json({ error: "llm", message: await apiError(r) }, 502);
   const out = await r.json();
   const raw = (out.content ?? []).map((c: any) => c.text ?? "").join("");
   const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
