@@ -184,3 +184,13 @@ alter table public.kaloria_settings add column if not exists fast_auto boolean n
 
 -- 1.8.0: editable auto-fast start time
 alter table public.kaloria_settings add column if not exists fast_auto_time text not null default '21:00';
+
+-- 1.9.0: Whoop OAuth tokens (no RLS policies: only the kaloria-whoop function reads them)
+create table if not exists public.kaloria_whoop (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  access_token text, refresh_token text, expires_at timestamptz,
+  state text, state_at timestamptz,
+  connected boolean not null default false, synced_at timestamptz, last_error text,
+  updated_at timestamptz not null default now()
+);
+alter table public.kaloria_whoop enable row level security;

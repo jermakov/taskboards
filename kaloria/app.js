@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -1236,11 +1236,38 @@ async function loadToken() {
   const { data } = await sb.from('kaloria_tokens').select('token').order('created_at', { ascending: false }).limit(1);
   S.token = data?.[0]?.token || null;
 }
+/* ---------- Whoop ---------- */
+async function whoopCall(action, extra = {}) {
+  const { data, error } = await sb.functions.invoke('kaloria-whoop', { body: { action, ...extra } });
+  if (error) { let m = error.message; try { m = (await error.context.json()).message || m; } catch { /* plain error */ } throw new Error(m); }
+  return data;
+}
+async function whoopBoot() {
+  const q = new URLSearchParams(location.search).get('whoop');
+  if (q) { history.replaceState(null, '', location.pathname); toast({ ok: 'Whoop подключён — данные подтянуты', denied: 'Подключение Whoop отменено', expired: 'Ссылка устарела — нажми «Подключить» ещё раз', error: 'Не получилось подключить Whoop' }[q] || 'Whoop'); }
+  try { S.whoop = await whoopCall('status'); } catch (e) { S.whoop = { error: e.message }; if (!S.stack.length) render(); return; }
+  const stale = !S.whoop.synced_at || Date.now() - Date.parse(S.whoop.synced_at) > 3 * 3600e3;
+  if (q === 'ok' || (S.whoop.connected && stale)) {
+    try { if (q !== 'ok') { await whoopCall('sync', { days: 7 }); S.whoop.synced_at = new Date().toISOString(); } await loadExtras(); S.bal = undefined; } catch (e) { console.warn('whoop sync', e); }
+  }
+  if (!S.stack.length) render();
+}
+function whoopRow() {
+  const W = S.whoop;
+  if (!W) return `<div class="row"><span class="grow"><span class="t">Whoop</span><span class="s">Проверяю подключение…</span></span></div>`;
+  if (W.error) return `<div class="row"><span class="grow"><span class="t">Whoop</span><span class="s">${esc(W.error)}</span></span></div>`;
+  if (!W.connected) return `<button class="row" data-act="whoopconnect"><span class="grow"><span class="t">Whoop</span><span class="s">Восстановление, сон, HRV, нагрузка — автоматически</span></span><b style="color:var(--blue)">Подключить</b></button>`;
+  const when = W.synced_at ? new Date(W.synced_at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ещё не было';
+  return `<button class="row" data-act="whoopsync"><span class="grow"><span class="t">Whoop · подключён</span><span class="s">Синхронизация: ${esc(when)}${W.last_error ? ' · ошибка: ' + esc(W.last_error) : ''}</span></span><b style="color:var(--blue)">Обновить</b></button>
+    <button class="row" data-act="whoopoff"><span class="grow"><span class="t" style="color:var(--red)">Отключить Whoop</span></span></button>`;
+}
 function viewProfile() {
   const s = S.settings;
   const num = (name, label, v, unit) => `<div class="row"><label for="s_${name}">${label}</label><input id="s_${name}" data-ch="setting" name="${name}" type="number" inputmode="numeric" value="${v}"><span class="muted">${unit}</span></div>`;
   const copyRow = (label, value, key) => `<div class="row"><span class="grow"><span class="t">${label}</span><span class="s">${esc(value)}</span></span><button class="link b" data-act="copy" data-key="${key}">Копировать</button></div>`;
   return `<main class="view"><header class="head"><h1>Профиль</h1></header>
+    <div class="caption">Устройства</div>
+    <div class="list">${whoopRow()}</div>
     <div class="caption">Цели на день</div>
     <div class="list form">${num('kcal_limit', 'Лимит калорий', s.kcal_limit, 'ккал')}${num('protein_g', 'Белки', s.protein_g, 'г')}${num('fat_g', 'Жиры', s.fat_g, 'г')}${num('carbs_g', 'Углеводы', s.carbs_g, 'г')}${num('steps_goal', 'Шаги', s.steps_goal, '')}</div>
     <div class="caption">Учёт активности</div>
@@ -1677,6 +1704,9 @@ const actions = {
     try { await navigator.clipboard.writeText(v); toast('Скопировано'); } catch { prompt('Скопируй вручную:', v); }
   },
   async logout() { await sb.auth.signOut(); },
+  async whoopconnect() { try { const { url } = await whoopCall('start'); location.href = url; } catch (e) { toast(e.message); } },
+  async whoopsync() { toast('Синхронизирую Whoop…'); try { const r = await whoopCall('sync', { days: 14 }); S.whoop = await whoopCall('status'); await loadExtras(); S.bal = undefined; render(); toast(`Whoop: ${r.days} дн. обновлено`); } catch (e) { toast(e.message); } },
+  async whoopoff() { if (!confirm('Отключить Whoop? Уже загруженные данные останутся.')) return; try { await whoopCall('disconnect'); S.whoop = await whoopCall('status'); render(); } catch (e) { toast(e.message); } },
 };
 Object.assign(actions, gymActions);
 function refreshAddHeader() {
@@ -1825,6 +1855,7 @@ async function onSession(session) {
   S.user = session.user;
   $app.innerHTML = '<div class="spin" style="margin-top:40vh"></div>';
   try { await loadSettings(); await loadExtras(); await loadTab(); } catch (e) { fail(e); }
+  whoopBoot();
 }
 if (!configured) render();
 else {
