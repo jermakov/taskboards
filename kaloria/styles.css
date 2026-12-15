@@ -259,3 +259,27 @@ input[type=datetime-local] { font-size: 16px; }
 .gres button.on { background: var(--blue); }
 .gok { font-size: 12px; color: var(--green); font-weight: 600; }
 .gup { font-size: 12px; color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); padding: 2px 6px; border-radius: 6px; font-weight: 600; }
+
+/* ---------- desktop ---------- */
+@media (min-width: 960px) {
+  body { padding-left: 232px; }
+  .tabbar { top: 0; bottom: 0; right: auto; width: 232px; grid-template-columns: 1fr !important; grid-auto-rows: min-content; align-content: start; gap: 4px; padding: 28px 14px; border-top: 0; border-right: .5px solid var(--sep); }
+  .tabbar::before { content: 'Kaloria'; font-size: 22px; font-weight: 700; padding: 0 12px 18px; color: var(--text); }
+  .tabbar button { flex-direction: row; justify-content: flex-start; gap: 12px; font-size: 15px; padding: 0 12px; border-radius: 10px; min-height: 40px; color: var(--text2); }
+  .tabbar button:hover { background: var(--fill2); }
+  .tabbar button.on { background: var(--fill2); color: var(--blue); }
+  .view { max-width: 1120px; padding: 32px 40px 48px; display: block; column-count: 2; column-gap: 24px; }
+  .view > * { break-inside: avoid; margin-top: 0; margin-bottom: 16px; }
+  .view > .head, .view > .seg { column-span: all; }
+  .view > .seg { max-width: 360px; }
+  .view > .sec { break-after: avoid; }
+  #sheet:has(.sheet)::before { content: ''; position: fixed; inset: 0; z-index: 19; background: rgba(0,0,0,.4); }
+  .sheet { inset: 32px auto 32px calc(50% + 116px - 300px); width: 600px; border-radius: 18px; box-shadow: 0 24px 64px rgba(0,0,0,.3); }
+  .sheet .inner { padding: 20px 24px 120px; }
+  .sheet .bottom { left: calc(50% + 116px - 300px); right: auto; width: 600px; bottom: 32px; border-radius: 0 0 18px 18px; padding-bottom: 12px; }
+  .ask { align-items: center; padding-left: 232px; }
+  .askpanel { padding-bottom: 0; }
+  .restbox { left: 248px; }
+  button:not(:disabled):hover { filter: brightness(.97); }
+}
+@media (min-width: 1500px) { .view { column-count: 3; max-width: 1560px; } }
