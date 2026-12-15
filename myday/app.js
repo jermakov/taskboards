@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.BOARDS_CFG || {};
 const DEMO = new URLSearchParams(location.search).has('demo');
 const sb = !DEMO && CFG.url && window.supabase
@@ -40,10 +40,19 @@ const ICON = {
   heart: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#F5A623" aria-hidden="true"><path d="M12 21s-8-4.8-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.2-8 11-8 11z"/></svg>',
   fork: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 3v8a2 2 0 0 0 2 2v8M7 3v5M11 3v5M17 3c-1.7 0-3 2-3 5s1.3 4 3 4v9"/></svg>',
   funnel: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#AF52DE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>',
+  gym: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#378ADD" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
   glass: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8l-1 7a3 3 0 0 1-6 0zM12 13v7M8.5 21h7M3 3l18 18"/></svg>',
   chart: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0A84FF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6"/></svg>',
   send: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
   sparkW: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'
+};
+const CAL_LOGO = () => { const n = new Date(); return `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#fff" stroke="rgba(60,60,67,.22)" stroke-width=".8"/><text x="15" y="10.2" text-anchor="middle" font-size="6.6" font-weight="700" fill="#FF3B30" font-family="-apple-system,sans-serif">${DOW3[n.getDay()]}</text><text x="15" y="24.5" text-anchor="middle" font-size="14" font-weight="500" fill="#1C1C1E" font-family="-apple-system,sans-serif">${n.getDate()}</text></svg>`; };
+const APP_LOGO = {
+  home: () => '<img src="icon-180.png" alt="" width="30" height="30">',
+  health: () => '<img src="../kaloria/icons/kaloria-192-v2.png" alt="" width="30" height="30">',
+  tasks: () => '<img src="../icon-192.png" alt="" width="30" height="30">',
+  cal: CAL_LOGO,
+  more: () => '<span class="morei"><i></i><i></i><i></i><i></i></span>'
 };
 const TAB_ICON = {
   home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.5 10.2 12 3.3l8.5 6.9V20a1.2 1.2 0 0 1-1.2 1.2H15v-6.4H9v6.4H4.7A1.2 1.2 0 0 1 3.5 20z"/></svg>',
@@ -281,9 +290,9 @@ function render() {
   </div>
   <div class="bottom">
     ${S.tab === 'home' ? `<div class="pdots" role="tablist">${['My Day', 'Tasks', 'Content'].map((l, i) => `<button data-page="${i}" aria-label="Page ${i + 1}: ${l}" class="${S.page === i ? 'on' : ''}"><i></i></button>`).join('')}</div>
-    <form class="qa glass" id="qa"><span class="orb">${ICON.sparkW}</span><input id="qai" placeholder="Quick add to Task Boards…" aria-label="Quick add a task" autocomplete="off"><button class="go" aria-label="Send">${ICON.send}</button></form>` : ''}
+    <form class="qa glass" id="qa"><svg class="plus" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#007AFF"/><path d="M13 7.5v11M7.5 13h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg><input id="qai" placeholder="New task" aria-label="New task for Task Boards" autocomplete="off" enterkeyhint="send"><button class="go" aria-label="Add">${ICON.send}</button></form>` : ''}
     <nav class="tabs glass" aria-label="Modules">
-      ${tabBtn('home', 'Home')}${tabBtn('health', 'Calories')}${tabBtn('tasks', 'Tasks')}${tabBtn('cal', 'Calendar')}${tabBtn('more', 'More')}
+      ${tabBtn('home', 'My Day')}${tabBtn('health', 'Kaloria')}${tabBtn('tasks', 'Task Boards')}${tabBtn('cal', 'Calendar')}${tabBtn('more', 'More')}
     </nav>
   </div>
   <div class="scrim" id="scrim"></div>
@@ -294,14 +303,13 @@ function render() {
     pager.scrollLeft = pagerX != null ? pagerX : pager.clientWidth * S.page;
     pager.addEventListener('scroll', () => {
       const p = Math.round(pager.scrollLeft / pager.clientWidth);
-      if (p !== S.page) { S.page = p; document.querySelectorAll('.pdots button').forEach((b, i) => b.classList.toggle('on', i === p)); }
+      if (p !== S.page) { S.page = p; syncTabs(); }
     }, { passive: true });
   }
 }
 const tabBtn = (id, label) => {
-  const icon = { home: 'home', health: 'health', tasks: 'tasks', cal: 'cal', more: 'more' }[id];
-  const on = (S.tab === id && id !== 'tasks') || (id === 'tasks' && S.tab === 'home' && S.page === 1 && false);
-  return `<button data-tab="${id}" class="${on ? 'on' : ''}" aria-label="${label}">${TAB_ICON[icon]}${label}</button>`;
+  const on = S.tab === id || (id === 'tasks' && S.tab === 'home' && S.page === 1) || (id === 'home' && S.tab === 'home' && S.page !== 1);
+  return `<button data-tab="${id}" class="${on ? 'on' : ''}" aria-label="${label}"><span class="logo">${APP_LOGO[id]()}</span>${label}</button>`;
 };
 function header(kick, title, right = '') {
   return `<div class="hd"><div><div class="kick">${kick}</div><h1 class="ttl">${title}</h1></div>${right}</div>`;
@@ -438,19 +446,46 @@ function viewHealth() {
     return `<div><div class="muted small">${label}</div><b>${a == null ? '—' : num(a, dec) + (unit || '')}</b>${delta}</div>`;
   };
   const afNow = freeCount(t7, TODAY), afPrev = freeCount(p7a, p7b);
-  // heatmap: 22 weeks ending this week (Mon-first)
+  const mlog = ((S.d.morning || {}).log) || {};
+  const glog = (((S.d.morning || {}).gym || {}).log) || {};
+  const planIds = (d) => Object.keys((d && d.plan) || {});
+  const mFirst = Object.keys(mlog).sort()[0], gFirst = Object.keys(glog).sort()[0];
+  const morCell = (k) => { const d = mlog[k]; const ids = planIds(d);
+    if (d && ids.length && ids.every((id) => d.res && (d.res[id] === 'ok' || d.res[id] === 'fail'))) return { c: '#EF9F27', ok: 1 };
+    if (d && ids.length && ids.every((id) => d.res && d.res[id] === 'skip')) return { c: 'repeating-linear-gradient(135deg,#FAC775 0 3px,transparent 3px 6px)' };
+    if (d && ids.some((id) => d.res && d.res[id] === 'ok')) return { c: '#FAC775' };
+    return mFirst && k >= mFirst && k < TODAY ? { c: '#F6E7CF' } : null; };
+  const gymCell = (k) => { const d = glog[k]; const c = d && Object.values(d.cardio || {}).some((x) => x && x.min > 0); const al = d && (d.alpha || []).some((x) => x && x.reps > 0);
+    if (c && al) return { c: '#185FA5', ok: 1 }; if (c || al) return { c: '#378ADD', ok: 1 };
+    return gFirst && k >= gFirst && k < TODAY ? { c: '#DCE8F5' } : null; };
+  const alcCell = (k) => (k in alc ? (alc[k] ? { c: '#DDDDE3' } : { c: '#4CD964', ok: 1 }) : null);
   const now = new Date();
   const end = addDays(now, 6 - ((now.getDay() + 6) % 7));
-  const start = addDays(end, -22 * 7 + 1);
-  const cells = [];
-  for (let i = 0; i < 22 * 7; i++) {
-    const d = iso(addDays(start, i));
-    const has = d in alc;
-    cells.push(`<i style="background:${d > TODAY ? '#F7F7FA' : has ? (alc[d] ? '#DDDDE3' : '#4CD964') : '#EFEFF4'};${d === TODAY ? 'box-shadow:inset 0 0 0 1.5px #1C1C1E' : ''}" title="${d}"></i>`);
-  }
-  const logged = Object.keys(alc).filter((d) => d <= TODAY);
-  const freePct = logged.length ? Math.round(logged.filter((d) => !alc[d]).length / logged.length * 100) : null;
-  let streak = 0; for (let i = 0; i < 400; i++) { const d = iso(addDays(now, -i)); if (alc[d] === false) streak++; else if (alc[d] === true || i > 0) break; }
+  const WEEKS = 13;
+  const start = addDays(end, -WEEKS * 7 + 1);
+  const habit = (name, color, icon, cell, legend, subFn) => {
+    const cells = []; let run = 0, best = 0, total = 0, known = 0;
+    for (let i = 0; i < WEEKS * 7; i++) {
+      const d = iso(addDays(start, i));
+      if (d > TODAY) { cells.push('<i style="background:#F7F7FA"></i>'); continue; }
+      const x = cell(d);
+      if (x) known++;
+      if (x && x.ok) { total++; run++; best = Math.max(best, run); } else if (d !== TODAY) run = 0;
+      cells.push(`<i style="background:${x ? x.c : '#EFEFF4'};${d === TODAY ? 'box-shadow:inset 0 0 0 1.5px #1C1C1E' : ''}" title="${d}"></i>`);
+    }
+    return `<div class="card">
+      <div class="row"><span class="lab" style="color:${color}">${icon}${name}</span><b style="font-size:22px">${subFn.big(total, known)}</b></div>
+      <div class="muted small" style="margin-top:2px">${subFn.sub(run, best, total, known)}</div>
+      <div style="display:flex;gap:6px;margin-top:12px"><div style="display:grid;grid-template-rows:repeat(7,16px);gap:4px;font-size:10px;line-height:16px;color:var(--ink2);width:12px"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span>S</span></div><div class="heat big">${cells.join('')}</div></div>
+      <div class="legend" style="justify-content:flex-end;margin-top:10px">${legend.map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>
+    </div>`;
+  };
+  const habits = habit('Mornings', '#9A6400', ICON.sun, morCell, [['#EF9F27', 'Done'], ['#FAC775', 'Partly'], ['repeating-linear-gradient(135deg,#FAC775 0 3px,transparent 3px 6px)', 'Skipped'], ['#F6E7CF', 'Missed']],
+      { big: (t) => t + `<span class="muted small"> ${t === 1 ? 'day' : 'days'}</span>`, sub: (r, b, t) => `${r}-day streak · best ${b} · ${t} done in ${WEEKS} weeks` })
+    + habit('Gym', '#1F5FA0', ICON.gym, gymCell, [['#185FA5', 'Cardio + Alpha'], ['#378ADD', 'Workout'], ['#DCE8F5', 'No gym']],
+      { big: (t) => t + `<span class="muted small"> ${t === 1 ? 'session' : 'sessions'}</span>`, sub: (r, b, t) => { const wk = gFirst ? Math.max(1, Math.ceil((parse(TODAY) - parse(gFirst)) / 864e5 / 7)) : 1; return `${t} ${t === 1 ? 'session' : 'sessions'} · ≈${(t / Math.min(wk, WEEKS)).toFixed(1)} per week`; } })
+    + habit('Alcohol-free', 'var(--green)', ICON.glass, alcCell, [['#4CD964', 'Clean day'], ['#DDDDE3', 'Drank'], ['#EFEFF4', 'Not logged']],
+      { big: (t, k) => (k ? Math.round(t / k * 100) : '—') + '<span class="muted small"> %</span>', sub: (r, b, t, k) => `${r}-day streak · best ${b} · ${t} clean of ${k} logged` });
   // alcohol vs next night
   const after = { y: { s: [], h: [] }, n: { s: [], h: [] } };
   Object.keys(alc).forEach((d) => { const nx = iso(addDays(parse(d), 1)); const g = alc[d] ? after.y : after.n; if (M.sleep_h && M.sleep_h[nx] != null) g.s.push(M.sleep_h[nx]); if (M.hrv && M.hrv[nx] != null) g.h.push(M.hrv[nx]); });
@@ -466,7 +501,7 @@ function viewHealth() {
     { n: 'Steps', s: M.steps, v: num(steps.v), c: '#34C759', good: 1 }
   ];
   return `<div class="pad">
-    ${header('Kaloria · Whoop · Apple Health', 'Health', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`)}
+    ${header('Health · Whoop · Apple Health', 'Kaloria', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`)}
     <div class="card">
       <a href="../kaloria/" class="lab" style="color:var(--green);margin-bottom:10px">${ICON.fork}Calories today</a>
       <div class="ringrow">${ring(k.budget ? k.eaten / k.budget : 0, 'url(#kg)', num(k.left), k.left >= 0 ? 'kcal left' : 'kcal over', true)}
@@ -488,12 +523,8 @@ function viewHealth() {
     </div>
     <h2 style="font-size:22px;padding:6px 4px 0">Biomarkers</h2>
     ${markers.map((m) => { const tr = trend(m.s); const tone = tr.dir === 0 ? '#48484A' : (tr.dir === m.good ? 'var(--green)' : 'var(--amber)'); return `<div class="bm"><div style="flex:1;min-width:0"><div class="n">${m.n}</div><div class="s"><span style="font-weight:600;color:${tone}">${tr.word}</span><span style="color:var(--ink3)"> · </span><b>${m.v}</b></div></div>${spark(m.s, m.c)}</div>`; }).join('')}
-    <div class="card">
-      <div class="row"><span class="lab" style="color:var(--green)">${ICON.glass}Alcohol-free</span><b style="font-size:22px">${freePct == null ? '—' : freePct}<span class="muted small"> %</span></b></div>
-      <div class="muted small" style="margin-top:2px">${streak ? streak + '-day streak · ' : ''}${logged.length} days logged in Kaloria</div>
-      <div style="display:flex;gap:6px;margin-top:12px"><div style="display:grid;grid-template-rows:repeat(7,11px);gap:3px;font-size:9px;line-height:11px;color:var(--ink2);width:12px"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span>S</span></div><div class="heat">${cells.join('')}</div></div>
-      <div class="legend" style="justify-content:flex-end;margin-top:10px"><span><i style="background:#DDDDE3"></i>Drank</span><span><i style="background:#4CD964"></i>Clean day</span><span><i style="background:#EFEFF4"></i>Not logged</span></div>
-    </div>
+    <h2 style="font-size:22px;padding:6px 4px 0">Habits</h2>
+    ${habits}
     <div class="card">
       <div class="lab" style="color:var(--blue)">${ICON.chart}Alcohol vs next night</div>
       ${enough ? `<div class="muted small" style="margin-top:12px">Sleep duration</div>${bar(sN, Math.max(sN || 0, sY || 0), '#34C759', fmtH(sN))}${bar(sY, Math.max(sN || 0, sY || 0), '#AEAEB2', fmtH(sY))}
@@ -545,7 +576,7 @@ function viewCalendar() {
   return `<div class="pad">
     ${header('Family calendar · ' + m0.getFullYear(), MONTHS[m0.getMonth()], `<div style="display:flex;gap:8px;margin-bottom:2px"><button class="rbtn sm" data-cal="-1" aria-label="Previous month">${ICON.prev}</button><button class="rbtn sm" data-cal="1" aria-label="Next month">${ICON.next}</button></div>`)}
     ${linked ? `<div class="chips"><button class="pchip ${S.calWho === 'all' ? 'on' : ''}" data-who="all">All</button>${people.map((p) => `<button class="pchip ${S.calWho === p.id ? 'on' : ''}" data-who="${p.id}"><i style="background:${pc[p.id]}"></i>${esc(p.name)}</button>`).join('')}</div>`
-      : `<div class="note" style="margin:0">Family events are stored under the family account. Holidays are shown; ask Claude to link your account to see family events here.</div>`}
+      : `<div class="note" style="margin:0">Family events didn’t load. Pull to refresh or sign out and back in.</div>`}
     <div class="card" style="padding:14px 10px 10px">
       <div class="wk"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span style="color:var(--red)">Sat</span><span style="color:var(--red)">Sun</span></div>
       <div class="grid">${cells.join('')}</div>
@@ -629,10 +660,13 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.act === 'close') return closeSheet();
   if (t.dataset.act === 'signout') { await sb.auth.signOut(); S.user = null; S.d = null; render(); }
 });
+function syncTabs() {
+  document.querySelectorAll('.pdots button').forEach((b, i) => b.classList.toggle('on', i === S.page));
+  document.querySelectorAll('.tabs button').forEach((b) => { const id = b.dataset.tab; b.classList.toggle('on', S.tab === 'home' ? (id === 'tasks' ? S.page === 1 : id === 'home' && S.page !== 1) : S.tab === id); });
+}
 function goPage(p) {
-  S.page = p;
+  S.page = p; syncTabs();
   const pager = $('#pager'); if (pager) pager.scrollTo({ left: pager.clientWidth * p, behavior: 'smooth' });
-  document.querySelectorAll('.pdots button').forEach((b, i) => b.classList.toggle('on', i === p));
 }
 function openSheet() { $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); }
 function closeSheet() { const s = $('#sheet'); if (s) { s.classList.remove('on'); $('#scrim').classList.remove('on'); } }
