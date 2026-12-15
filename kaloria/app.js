@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.5.3';
+const VERSION = '1.6.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -367,6 +367,12 @@ const EX = [
     tips: ['Стоя, руки за головой. Подними колено вбок и наклонись к нему, касание локтем той же стороны — работают косые мышцы. Счёт на каждую сторону.', 'В точке касания держи 2 секунды.', 'Делай все повторы на одну сторону, не ставя ногу на пол между ними.'] },
   { id: 'kneepush', perLeg: true, mult: 1, names: ['Колено против рук', 'Колено против рук с удержанием', 'Колено против рук медленно'],
     tips: ['Стоя, подними колено, ладонями дави на него вниз, а коленом сопротивляйся, затем опусти. Пресс и бедро работают против рук. Счёт на каждую ногу.', 'Держи давление 3 секунды на каждый повтор.', 'Подъём и опускание по 3 секунды, руки давят всё время.'] },
+  { id: 'lungeknee', perLeg: true, mult: 1, names: ['Выпад назад + колено вверх', 'Выпад назад + колено вверх с паузой', 'Выпад назад + прыжок с коленом'],
+    tips: ['Шаг назад в выпад, оба колена под 90°, руки работают как при беге. Отталкиваясь задней ногой, выноси её коленом вперёд до пояса. Счёт на каждую ногу.', 'Наверху с поднятым коленом задержись на 1 секунду, держи равновесие.', 'Из выпада выпрыгивай вверх с коленом. Мягко приземляйся.'] },
+  { id: 'pushup', perLeg: false, mult: 1, names: ['Отжимания с колен', 'Отжимания классические', 'Отжимания с паузой внизу'],
+    tips: ['Упор на колени и ладони, ладони чуть шире плеч. Корпус прямой от колен до головы, грудь опускай до 5 см от пола, локти под 45° к телу.', 'Упор на носки, тело прямой доской — таз не проваливается и не задирается.', 'Внизу задержись на 2 секунды, затем мощно вверх.'] },
+  { id: 'glutebridge', perLeg: false, mult: 1, names: ['Ягодичный мостик', 'Ягодичный мостик с паузой', 'Ягодичный мостик на одной ноге'],
+    tips: ['Лёжа на спине, стопы у таза на ширине бёдер. Поднимай таз за счёт ягодиц до прямой линии колени–таз–плечи, поясницу не прогибай.', 'Наверху сожми ягодицы и держи 2 секунды.', 'Одна нога вытянута вверх, поднимай таз на опорной. Счёт на каждую ногу.'] },
 ];
 const DEFAULT_ACTIVE = ['tyson'];
 const activeEX = () => EX.filter((ex) => (S.P.morning.active || DEFAULT_ACTIVE).includes(ex.id));
@@ -453,6 +459,95 @@ function morningStreak() {
   while (full(L[k])) { n++; k = addDays(k, -1); }
   return n;
 }
+/* ---------- gym: cardio + 6x Alpha ---------- */
+const ALPHA = [['legpress', 'Жим ногами'], ['pulldown', 'Тяга сверху'], ['chest', 'Жим от груди'], ['legpress', 'Жим ногами'], ['row', 'Тяга сидя'], ['shoulder', 'Жим над головой']];
+const CARDIO = [['rower', 'Гребля'], ['run', 'Бег'], ['walk', 'Ходьба'], ['interval', 'Интервалы']];
+const CARDIO_DEF = { rower: { min: 10, res: 5 }, run: { min: 20 }, walk: { min: 30 }, interval: { run: 4, walk: 4, reps: 3 } };
+const KG_STEP = 2.5;
+function gymState() { const M = S.P.morning; M.gym ||= { log: {} }; return M.gym; }
+function gymBefore(k) { const L = gymState().log; return Object.keys(L).filter((x) => x < k).sort().reverse().map((x) => [x, L[x]]); }
+function alphaSuggest(k, i) {
+  const h = gymBefore(k).map(([, d]) => d.alpha?.[i]).filter((a) => a && a.reps > 0 && a.kg > 0);
+  if (!h.length) return { kg: null, up: false };
+  const up = h.length >= 2 && h[0].reps >= 14 && h[1].reps >= 14 && h[0].kg === h[1].kg;
+  return { kg: up ? Math.round((h[0].kg * 1.05) / KG_STEP) * KG_STEP : h[0].kg, up, from: h[0].kg };
+}
+function cardioLast(k, t) { for (const [, d] of gymBefore(k)) if (d.cardio?.[t]) return { ...d.cardio[t] }; return { ...CARDIO_DEF[t] }; }
+const cardioMin = (t, c) => (t === 'interval' ? (c.run + c.walk) * c.reps : c.min);
+function gymDay(k, create) {
+  const G = gymState();
+  if (!G.log[k] && create) G.log[k] = { cardio: {}, alpha: ALPHA.map((_, i) => ({ kg: alphaSuggest(k, i).kg, reps: 0 })) };
+  return G.log[k] || null;
+}
+const alphaDone = (d) => (d?.alpha || []).filter((a) => a.reps > 0).length;
+function nextAlpha(k) {
+  const last = [[k, gymState().log[k]], ...gymBefore(k)].find(([, d]) => alphaDone(d) > 0);
+  return last ? addDays(last[0], 3) : null;
+}
+const curGymKey = () => S.gday || dayKey();
+const sportSeg = () => `<div class="seg" style="grid-template-columns:1fr 1fr;height:36px;margin:0 0 14px"><button class="${S.sport !== 'gym' ? 'on' : ''}" data-act="sport" data-v="morning">Утро</button><button class="${S.sport === 'gym' ? 'on' : ''}" data-act="sport" data-v="gym">Зал</button></div>`;
+function viewGym() {
+  const today = dayKey(), k = curGymKey(), isToday = k === today, d = gymDay(k, false);
+  const C = d?.cardio || {}, mins = Object.entries(C).reduce((t, [ty, c]) => t + cardioMin(ty, c), 0);
+  const chips = CARDIO.map(([t, n]) => `<button class="chip ${C[t] ? 'on' : ''}" data-act="gc" data-t="${t}">${n}${C[t] ? ' ✓' : ''}</button>`).join('');
+  const st = (t, f, v, unit, dd, label) => `<div class="gstep"><button class="bt" data-act="gcv" data-t="${t}" data-f="${f}" data-d="${-dd}" aria-label="${label}: меньше">${I.minus}</button><span class="num"><b>${v}</b> ${unit}</span><button class="bt" data-act="gcv" data-t="${t}" data-f="${f}" data-d="${dd}" aria-label="${label}: больше">${I.plus}</button></div>`;
+  const rows = CARDIO.filter(([t]) => C[t]).map(([t, n]) => {
+    const c = C[t];
+    if (t === 'rower') return `<div class="grow2"><div class="gname">${n}</div>${st(t, 'min', c.min, 'мин', 1, 'Минуты')}
+      <div class="gres" role="group" aria-label="Сопротивление ${c.res} из 10">${Array.from({ length: 10 }, (_, i) => `<button class="${i < c.res ? 'on' : ''}" data-act="gres" data-v="${i + 1}" aria-label="Сопротивление ${i + 1}"></button>`).join('')}</div><div class="muted" style="font-size:13px">Сопротивление ${c.res}/10</div></div>`;
+    if (t === 'interval') return `<div class="grow2"><div class="gname">${n} <span class="muted">· ${cardioMin(t, c)} мин</span></div>${st(t, 'run', c.run, 'мин бег', 1, 'Бег')}${st(t, 'walk', c.walk, 'мин шаг', 1, 'Шаг')}${st(t, 'reps', c.reps, 'повт.', 1, 'Повторы')}</div>`;
+    return `<div class="grow2"><div class="gname">${n}</div>${st(t, 'min', c.min, 'мин', 5, 'Минуты')}</div>`;
+  }).join('');
+  const alpha = ALPHA.map(([, n], i) => {
+    const a = d?.alpha?.[i] || { kg: alphaSuggest(k, i).kg, reps: 0 }, sg = alphaSuggest(k, i);
+    const badge = a.reps >= 14 ? '<span class="gok">14+ ✓</span>' : a.reps > 0 ? '<span class="gok">✓</span>' : sg.up ? `<span class="gup">↑ +5% к ${kg1(sg.from)}</span>` : '';
+    return `<div class="grow2 ${a.reps > 0 ? 'done' : ''}"><div class="gname">${i + 1}. ${n} ${badge}</div>
+      <div class="gpair"><div class="gstep"><button class="bt" data-act="ga" data-i="${i}" data-d="${-KG_STEP}" aria-label="${n}: вес меньше">${I.minus}</button>
+        <span class="num"><input class="gkg" data-ch="gkg" data-i="${i}" type="text" inputmode="decimal" value="${a.kg != null ? String(a.kg).replace('.', ',') : ''}" placeholder="—" aria-label="${n}: вес, кг"> кг</span>
+        <button class="bt" data-act="ga" data-i="${i}" data-d="${KG_STEP}" aria-label="${n}: вес больше">${I.plus}</button></div>
+      <div class="gstep"><button class="bt" data-act="gr" data-i="${i}" data-d="-1" aria-label="${n}: повторов меньше">${I.minus}</button><span class="num"><b>${a.reps || '—'}</b> повт.</span><button class="bt" data-act="gr" data-i="${i}" data-d="1" aria-label="${n}: повторов больше">${I.plus}</button></div></div></div>`;
+  }).join('');
+  const nx = nextAlpha(k), done = alphaDone(d);
+  const rest = nx && done === 0 && nx > k ? `<p class="foot" style="margin:8px 0 0;color:var(--orange)">Рано: следующая Alpha не раньше ${esc(parseDay(nx).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }))} — мышцам нужно 2–3 дня.</p>`
+    : nx && done > 0 ? `<p class="foot" style="margin:8px 0 0">Следующая Alpha — не раньше ${esc(parseDay(nx).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }))}.</p>` : '';
+  return `<main class="view">
+    ${sportSeg()}
+    <header class="head"><div><div class="eyebrow">${esc(parseDay(k).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>Зал</h1></div>
+      <div class="btns"><button class="round" data-act="gprev" aria-label="Предыдущий день">${I.left}</button>
+      <button class="round" data-act="gnext" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
+    <section class="card gcard"><div class="ghead"><b>Кардио</b><span class="muted">${mins ? mins + ' мин' : 'выбери вид'}</span></div>
+      <div class="chips gchips">${chips}</div>${rows}</section>
+    <section class="card gcard"><div class="ghead"><b>6× Alpha</b><span class="muted">${done}/6</span></div>
+      <p class="foot" style="margin:0 0 6px">1 подход на тренажёр · 10–14 повторов до отказа · 5 с на повтор (3 с вниз) · без отдыха между тренажёрами. 14+ повторов два раза подряд → +5% веса.</p>
+      ${alpha}${rest}</section>
+  </main>`;
+}
+const gymActions = {
+  sport(el) { S.sport = el.dataset.v; render(); },
+  gprev() { S.gday = addDays(curGymKey(), -1); render(); },
+  gnext() { const n = addDays(curGymKey(), 1); S.gday = n >= dayKey() ? null : n; render(); },
+  async gc(el) { const k = curGymKey(), d = gymDay(k, true), t = el.dataset.t; if (d.cardio[t]) delete d.cardio[t]; else d.cardio[t] = cardioLast(k, t); render(); await saveSport(); },
+  async gcv(el) {
+    const c = gymDay(curGymKey(), true).cardio[el.dataset.t], f = el.dataset.f;
+    c[f] = Math.max(1, Math.min(f === 'reps' ? 20 : 300, (c[f] || 0) + Number(el.dataset.d))); render(); await saveSport();
+  },
+  async gres(el) { const c = gymDay(curGymKey(), true).cardio.rower; if (c) { c.res = Number(el.dataset.v); render(); await saveSport(); } },
+  async ga(el) {
+    const a = gymDay(curGymKey(), true).alpha[el.dataset.i];
+    a.kg = Math.max(0, Math.round(((a.kg || 0) + Number(el.dataset.d)) * 10) / 10); render(); await saveSport();
+  },
+  async gr(el) {
+    const a = gymDay(curGymKey(), true).alpha[el.dataset.i], dd = Number(el.dataset.d);
+    a.reps = a.reps === 0 && dd > 0 ? 10 : Math.max(0, Math.min(40, a.reps + dd)); render(); await saveSport();
+  },
+};
+async function onGymKg(el) {
+  const v = Number(String(el.value).trim().replace(',', '.'));
+  const a = gymDay(curGymKey(), true).alpha[el.dataset.i];
+  a.kg = el.value.trim() === '' ? null : Number.isFinite(v) && v >= 0 && v <= 500 ? v : a.kg;
+  render(); await saveSport();
+}
+const saveSport = () => saveMorning();
 function viewMorning() {
   const today = dayKey(), M = S.P.morning; ensureMorning(today);
   const k0 = curMorningKey(), D = morningLog(k0), isToday = k0 === today;
@@ -480,6 +575,7 @@ function viewMorning() {
     </section>`;
   }).join('');
   return `<main class="view">
+    ${sportSeg()}
     <header class="head"><div><div class="eyebrow">${esc(parseDay(k0).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>${isToday ? 'Утро' : k0 === addDays(today, -1) ? 'Вчера' : 'Утро ' + parseDay(k0).getDate()}</h1></div>
       <div class="btns"><button class="round" data-act="mprev" aria-label="Предыдущий день" ${k0 <= addDays(today, -13) ? 'disabled' : ''}>${I.left}</button>
       <button class="round" data-act="mnext" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
@@ -770,12 +866,12 @@ async function makeReview() {
 function render() {
   if (!configured) return renderSetup();
   if (!S.user) return renderLogin();
-  const views = { today: viewToday, morning: viewMorning, stats: viewStats, weight: viewWeight, profile: viewProfile };
+  const views = { today: viewToday, morning: () => (S.sport === 'gym' ? viewGym() : viewMorning()), stats: viewStats, weight: viewWeight, profile: viewProfile };
   $app.innerHTML = views[S.tab]() + tabbar();
 }
 function tabbar() {
   const t = (id, label) => `<button data-act="tab" data-tab="${id}" class="${S.tab === id ? 'on' : ''}" ${S.tab === id ? 'aria-current="page"' : ''}>${I[id === 'profile' ? 'user' : id === 'morning' ? 'sun' : id]}<span>${label}</span></button>`;
-  return `<nav class="tabbar">${t('today', 'Сегодня')}${t('morning', 'Утро')}${t('stats', 'Анализ')}${t('weight', 'Вес')}${t('profile', 'Профиль')}</nav>`;
+  return `<nav class="tabbar">${t('today', 'Сегодня')}${t('morning', 'Спорт')}${t('stats', 'Анализ')}${t('weight', 'Вес')}${t('profile', 'Профиль')}</nav>`;
 }
 function renderSetup() {
   $app.innerHTML = `<div class="login"><h1>Почти готово</h1><p class="muted">Открой <b>config.js</b> и вставь URL и anon key своего проекта Supabase. Подробно — в README.</p></div>`;
@@ -1478,6 +1574,7 @@ const actions = {
   },
   async logout() { await sb.auth.signOut(); },
 };
+Object.assign(actions, gymActions);
 function refreshAddHeader() {
   const sh = top(); if (sh?.type !== 'add') return;
   const kc = S.entries.filter((e) => e.meal === sh.meal).reduce((t, e) => t + Number(e.kcal), 0);
@@ -1507,6 +1604,7 @@ document.addEventListener('input', (ev) => {
   }
 });
 document.addEventListener('change', async (ev) => {
+  if (ev.target.dataset?.ch === 'gkg') { await onGymKg(ev.target); return; }
   if (ev.target.dataset?.ch === 'dev') {
     const files = [...(ev.target.files || [])]; ev.target.value = '';
     if (files.length) await processDevFiles(files);

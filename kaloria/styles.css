@@ -240,3 +240,22 @@ input[type=datetime-local] { font-size: 16px; }
 .balgrid b { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; white-space: nowrap; }
 .balgrid small { font-size: 12px; color: var(--text2); }
 .balv { margin: 10px 0 0; font-size: 14px; }
+
+.gcard { padding: 14px 16px; }
+.ghead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.ghead .muted { font-size: 14px; }
+.gchips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
+.gchips .chip { justify-content: center; }
+.grow2 { border-top: .5px solid var(--sep); padding: 10px 0 4px; }
+.grow2.done .gname { color: var(--green); }
+.gname { font-weight: 600; font-size: 15px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.gpair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gstep { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 6px; }
+.gstep .bt { width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--fill2); color: var(--blue); display: flex; align-items: center; justify-content: center; flex: none; }
+.gstep .num { font-size: 15px; white-space: nowrap; }
+.gkg { width: 52px; border: 0; background: var(--fill); border-radius: 8px; padding: 4px 6px; font: inherit; font-weight: 700; text-align: center; color: var(--text); }
+.gres { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 4px 0 6px; }
+.gres button { height: 22px; border: 0; border-radius: 5px; background: var(--fill2); padding: 0; }
+.gres button.on { background: var(--blue); }
+.gok { font-size: 12px; color: var(--green); font-weight: 600; }
+.gup { font-size: 12px; color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); padding: 2px 6px; border-radius: 6px; font-weight: 600; }
