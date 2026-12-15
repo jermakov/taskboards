@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
 'use strict';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.BOARDS_CFG || {};
 const DEMO = new URLSearchParams(location.search).has('demo');
 const sb = !DEMO && CFG.url && window.supabase
@@ -269,6 +269,8 @@ function edTitle(it) {
 }
 
 /* ---------- render ---------- */
+const QA_FORM = () => `<form class="qa glass"><svg class="plus" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#007AFF"/><path d="M13 7.5v11M7.5 13h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg><input class="qai" placeholder="New task" aria-label="New task for Task Boards" autocomplete="off" enterkeyhint="send"><button class="go" aria-label="Add">${ICON.send}</button></form>`;
+const isDesk = () => window.matchMedia('(min-width:1100px)').matches;
 function render() {
   const app = $('#app');
   if (!S.user && !DEMO) { app.innerHTML = authView(); bindAuth(); return; }
@@ -276,22 +278,46 @@ function render() {
   const keepScroll = {};
   document.querySelectorAll('.page,.screen').forEach((el) => { if (el.id) keepScroll[el.id] = el.scrollTop; });
   const pagerX = $('#pager') ? $('#pager').scrollLeft : null;
+  const items = routine(), k = kcalToday();
   app.innerHTML = `
-  <div class="wrap">
-    <section id="scr-home" class="screen ${S.tab === 'home' ? 'on' : ''}">
-      <div class="pager" id="pager">
-        <div class="page" id="pg0">${viewMyDay()}</div>
-        <div class="page" id="pg1">${viewTasks()}</div>
-        <div class="page" id="pg2">${viewContent()}</div>
+  <div class="shell">
+    <aside class="side" aria-label="Applications">
+      <div class="brand"><img src="icon-180.png" alt="" width="40" height="40"><div><b>My Day</b><span class="muted small">${dayKick()}</span></div></div>
+      ${QA_FORM()}
+      <nav class="snav" aria-label="Applications">
+        ${sideBtn('home', 'My Day', items.filter((i) => i.st === 1).length + '/' + items.length)}
+        ${sideBtn('health', 'Kaloria', num(k.left) + ' kcal')}
+        ${sideBtn('tasks', 'Task Boards', tasksFor(TODAY).length + ' today')}
+        ${sideBtn('cal', 'Calendar', '')}
+      </nav>
+      <div class="slab">Open apps</div>
+      <nav class="snav ext">
+        <a href="../kaloria/"><span class="logo">${APP_LOGO.health()}</span>Kaloria<span class="arr">↗</span></a>
+        <a href="../"><span class="logo">${APP_LOGO.tasks()}</span>Task Boards<span class="arr">↗</span></a>
+        <a href="../editorix/"><span class="logo"><img src="../editorix/icon-192.png" alt="" width="30" height="30"></span>Editorix<span class="arr">↗</span></a>
+        <span class="soon"><span class="logo"><span class="morei"><i></i><i></i><i></i><i></i></span></span>Prompter<span class="muted small">soon</span></span>
+      </nav>
+      <div class="sfoot">
+        <button data-act="refresh">${ICON.refresh}<span>Refresh</span><span class="muted small">${S.loadedAt ? new Date(S.loadedAt).toTimeString().slice(0, 5) : ''}</span></button>
+        ${DEMO ? '<a href="./" class="muted small">Leave demo mode</a>' : `<button data-act="signout" class="muted small">Sign out · ${esc(S.user && S.user.email)}</button>`}
       </div>
-    </section>
-    <section id="scr-health" class="screen ${S.tab === 'health' ? 'on' : ''}">${viewHealth()}</section>
-    <section id="scr-cal" class="screen ${S.tab === 'cal' ? 'on' : ''}">${viewCalendar()}</section>
+    </aside>
+    <main class="stage" id="stage">
+      <section id="scr-home" class="screen ${S.tab === 'home' ? 'on' : ''}">
+        <div class="pager" id="pager">
+          <div class="page" id="pg0">${viewMyDay()}</div>
+          <div class="page" id="pg1">${viewTasks()}</div>
+          <div class="page" id="pg2">${viewContent()}</div>
+        </div>
+      </section>
+      <section id="scr-health" class="screen wide ${S.tab === 'health' ? 'on' : ''}">${viewHealth()}</section>
+      <section id="scr-cal" class="screen wide ${S.tab === 'cal' ? 'on' : ''}">${viewCalendar()}</section>
+    </main>
   </div>
-  <div class="bottom">
-    ${S.tab === 'home' ? `<div class="pdots" role="tablist">${['My Day', 'Tasks', 'Content'].map((l, i) => `<button data-page="${i}" aria-label="Page ${i + 1}: ${l}" class="${S.page === i ? 'on' : ''}"><i></i></button>`).join('')}</div>
-    <form class="qa glass" id="qa"><svg class="plus" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#007AFF"/><path d="M13 7.5v11M7.5 13h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg><input id="qai" placeholder="New task" aria-label="New task for Task Boards" autocomplete="off" enterkeyhint="send"><button class="go" aria-label="Add">${ICON.send}</button></form>` : ''}
-    <nav class="tabs glass" aria-label="Modules">
+  <div class="bottom ${S.tab === 'home' ? 'home' : ''}">
+    <div class="homechrome"><div class="pdots" role="tablist">${['My Day', 'Tasks', 'Content'].map((l, i) => `<button data-page="${i}" aria-label="Page ${i + 1}: ${l}" class="${S.page === i ? 'on' : ''}"><i></i></button>`).join('')}</div>
+    ${QA_FORM()}</div>
+    <nav class="tabs glass" aria-label="Applications">
       ${tabBtn('home', 'My Day')}${tabBtn('health', 'Kaloria')}${tabBtn('tasks', 'Task Boards')}${tabBtn('cal', 'Calendar')}${tabBtn('more', 'More')}
     </nav>
   </div>
@@ -302,11 +328,16 @@ function render() {
   if (pager) {
     pager.scrollLeft = pagerX != null ? pagerX : pager.clientWidth * S.page;
     pager.addEventListener('scroll', () => {
+      if (pager.dataset.anim || isDesk()) return;
       const p = Math.round(pager.scrollLeft / pager.clientWidth);
       if (p !== S.page) { S.page = p; syncTabs(); }
     }, { passive: true });
   }
 }
+const sideBtn = (id, label, meta) => {
+  const on = S.tab === id || (id === 'tasks' && S.tab === 'home' && S.page === 1) || (id === 'home' && S.tab === 'home' && S.page !== 1);
+  return `<button data-tab="${id}" class="${on ? 'on' : ''}"><span class="logo">${APP_LOGO[id]()}</span><span class="lbl">${label}</span><span class="meta">${meta}</span></button>`;
+};
 const tabBtn = (id, label) => {
   const on = S.tab === id || (id === 'tasks' && S.tab === 'home' && S.page === 1) || (id === 'home' && S.tab === 'home' && S.page !== 1);
   return `<button data-tab="${id}" class="${on ? 'on' : ''}" aria-label="${label}"><span class="logo">${APP_LOGO[id]()}</span>${label}</button>`;
@@ -650,8 +681,9 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.tab) {
     const tab = t.dataset.tab;
     if (tab === 'more') return openSheet();
-    if (tab === 'tasks') { S.tab = 'home'; render(); goPage(1); return; }
-    S.tab = tab; render(); window.scrollTo(0, 0); return;
+    if (tab === 'tasks') return go('home', 1);
+    if (tab === 'home') return go('home', 0);
+    return go(tab, S.page);
   }
   if (t.dataset.page) return goPage(Number(t.dataset.page));
   if (t.dataset.cal) { S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + Number(t.dataset.cal), 1); render(); return; }
@@ -662,28 +694,76 @@ document.addEventListener('click', async (e) => {
 });
 function syncTabs() {
   document.querySelectorAll('.pdots button').forEach((b, i) => b.classList.toggle('on', i === S.page));
-  document.querySelectorAll('.tabs button').forEach((b) => { const id = b.dataset.tab; b.classList.toggle('on', S.tab === 'home' ? (id === 'tasks' ? S.page === 1 : id === 'home' && S.page !== 1) : S.tab === id); });
+  document.querySelectorAll('.tabs button,.snav button').forEach((b) => { const id = b.dataset.tab; b.classList.toggle('on', S.tab === 'home' ? (id === 'tasks' ? S.page === 1 : id === 'home' && S.page !== 1) : S.tab === id); });
+  const bot = $('.bottom'); if (bot) bot.classList.toggle('home', S.tab === 'home');
 }
-function goPage(p) {
-  S.page = p; syncTabs();
-  const pager = $('#pager'); if (pager) pager.scrollTo({ left: pager.clientWidth * p, behavior: 'smooth' });
+/* one motion for every switch: a horizontal slide, same duration and curve */
+const DUR = 420, EASE = 'cubic-bezier(.32,.72,0,1)';
+const easeFn = (t) => { // matches cubic-bezier(.32,.72,0,1) closely
+  const cx = 3 * .32, bx = 3 * (0 - .32) - cx, ax = 1 - cx - bx, cy = 3 * .72, by = 3 * (1 - .72) - cy, ay = 1 - cy - by;
+  let x = t; for (let i = 0; i < 6; i++) { const f = ((ax * x + bx) * x + cx) * x - t, d = (3 * ax * x + 2 * bx) * x + cx; if (Math.abs(d) < 1e-6) break; x -= f / d; }
+  return ((ay * x + by) * x + cy) * x;
+};
+const POS = (tab, page) => (tab === 'home' ? [0, 2, 2.5][page] || 0 : { health: 1, cal: 3 }[tab]);
+let busy = false;
+function slidePager(p, instant) {
+  const pager = $('#pager'); if (!pager) return;
+  const to = pager.clientWidth * p, from = pager.scrollLeft;
+  if (instant || isDesk() || Math.abs(to - from) < 2) { pager.scrollLeft = to; return; }
+  pager.dataset.anim = '1'; pager.style.scrollSnapType = 'none';
+  const t0 = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / DUR);
+    pager.scrollLeft = from + (to - from) * easeFn(t);
+    if (t < 1) requestAnimationFrame(step); else { pager.style.scrollSnapType = ''; delete pager.dataset.anim; }
+  };
+  requestAnimationFrame(step);
 }
+function go(tab, page = 0) {
+  if (busy) return;
+  const prevTab = S.tab, prevPos = POS(S.tab, S.page);
+  S.page = tab === 'home' ? page : S.page;
+  if (tab === prevTab) {
+    if (tab === 'home') { slidePager(page); syncTabs(); if (isDesk()) flashCol(page); }
+    return;
+  }
+  const from = document.getElementById('scr-' + prevTab), to = document.getElementById('scr-' + tab);
+  S.tab = tab; syncTabs();
+  if (!from || !to) { render(); return; }
+  const dir = POS(tab, S.page) > prevPos ? 1 : -1;
+  to.classList.add('on');
+  if (tab === 'home') slidePager(page, true);
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) { from.classList.remove('on'); return; }
+  busy = true;
+  const o = { duration: DUR, easing: EASE };
+  from.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-dir * 100}%)` }], o);
+  const anim = to.animate([{ transform: `translateX(${dir * 100}%)` }, { transform: 'translateX(0)' }], o);
+  anim.onfinish = () => { from.classList.remove('on'); busy = false; if (isDesk() && tab === 'home') flashCol(page); };
+}
+function flashCol(p) {
+  const el = document.getElementById('pg' + p); if (!el) return;
+  el.animate([{ background: 'rgba(0,122,255,.06)' }, { background: 'transparent' }], { duration: 900, easing: 'ease-out' });
+}
+function goPage(p) { go('home', p); }
 function openSheet() { $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); }
 function closeSheet() { const s = $('#sheet'); if (s) { s.classList.remove('on'); $('#scrim').classList.remove('on'); } }
-document.addEventListener('input', (e) => { if (e.target.id === 'qai') $('#qa').classList.toggle('has', !!e.target.value.trim()); });
+document.addEventListener('input', (e) => { if (e.target.classList.contains('qai')) e.target.closest('.qa').classList.toggle('has', !!e.target.value.trim()); });
 document.addEventListener('submit', async (e) => {
-  if (e.target.id !== 'qa') return;
+  const form = e.target.closest('.qa'); if (!form) return;
   e.preventDefault();
-  const inp = $('#qai'); const text = inp.value.trim(); if (!text) return;
-  if (DEMO) { toast('Demo: would send “' + text + '” to Task Boards'); inp.value = ''; return; }
+  const inp = form.querySelector('.qai'); const text = inp.value.trim(); if (!text) return;
+  if (DEMO) { toast('Demo: would send “' + text + '” to Task Boards'); inp.value = ''; form.classList.remove('has'); return; }
   const { error } = await sb.from('task_inbox').insert({ user_id: S.user.id, text });
   if (error) { toast('Not sent: ' + error.message); return; }
-  inp.value = ''; $('#qa').classList.remove('has'); inp.blur();
+  inp.value = ''; form.classList.remove('has'); inp.blur();
   toast('Sent to Task Boards — it lands there next time it opens');
 });
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user && Date.now() - S.loadedAt > 60000) load(); });
+
+window.matchMedia('(min-width:1100px)').addEventListener('change', () => { if (S.d) render(); });
 
 /* ---------- demo ---------- */
 function demoData() {
