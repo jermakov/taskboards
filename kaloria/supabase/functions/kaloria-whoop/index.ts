@@ -3,7 +3,6 @@
 // verify_jwt = false: the OAuth callback comes from the browser without a JWT; other actions check the user's JWT here.
 const SB = Deno.env.get("SUPABASE_URL")!;
 const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const CID = Deno.env.get("WHOOP_CLIENT_ID") ?? "";
 const CSEC = Deno.env.get("WHOOP_CLIENT_SECRET") ?? "";
 const APP = Deno.env.get("KALORIA_APP_URL") || "https://jermakov.github.io/taskboards/kaloria/";
@@ -26,8 +25,9 @@ const upsertRow = (row: Record<string, unknown>) => db("kaloria_whoop?on_conflic
 
 async function userOf(req: Request): Promise<string | null> {
   const a = req.headers.get("Authorization"); if (!a) return null;
-  const r = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: ANON, Authorization: a } });
-  if (!r.ok) return null; return (await r.json())?.id ?? null;
+  const r = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: SRK, Authorization: a } });
+  if (!r.ok) { console.error("auth user", r.status, (await r.text()).slice(0, 200)); return null; }
+  return (await r.json())?.id ?? null;
 }
 
 async function tokenCall(params: Record<string, string>) {
@@ -56,6 +56,7 @@ async function list(token: string, path: string, start: string) {
   }
   return out;
 }
+const offMin = (off = "+00:00") => { const m = /^([+-])(\d{2}):?(\d{2})$/.exec(off || "+00:00"); return (m?.[1] === "-" ? -1 : 1) * ((Number(m?.[2]) || 0) * 60 + (Number(m?.[3]) || 0)); };
 // local calendar date of a UTC timestamp with Whoop's "+02:00" offset
 function localDay(iso: string, off = "+00:00") {
   const m = /^([+-])(\d{2}):?(\d{2})$/.exec(off || "+00:00"); const sign = m?.[1] === "-" ? -1 : 1;
@@ -67,7 +68,7 @@ const r1 = (x: number) => Math.round(x * 10) / 10, h = (ms: number) => Math.roun
 async function sync(uid: string, days = 14) {
   const token = await accessFor(uid);
   const start = new Date(Date.now() - days * 864e5).toISOString();
-  const [sleeps, recs, cycles] = await Promise.all([list(token, "/v2/activity/sleep", start), list(token, "/v2/recovery", start), list(token, "/v2/cycle", start)]);
+  const [sleeps, recs, cycles, works] = await Promise.all([list(token, "/v2/activity/sleep", start), list(token, "/v2/recovery", start), list(token, "/v2/cycle", start), list(token, "/v2/activity/workout", start)]);
   const rows: Record<string, unknown>[] = [];
   const put = (day: string, key: string, v: unknown) => { const n = Number(v); if (Number.isFinite(n)) rows.push({ user_id: uid, day, key, value: n, src: "whoop", updated_at: new Date().toISOString() }); };
   const sleepDay: Record<string, string> = {};
@@ -80,6 +81,16 @@ async function sync(uid: string, days = 14) {
     put(d, "rem_h", h(st.total_rem_sleep_time_milli || 0));
     if (s.score.sleep_performance_percentage != null) put(d, "sleep_score", Math.round(s.score.sleep_performance_percentage));
     if (s.score.respiratory_rate != null) put(d, "resp_rate", r1(s.score.respiratory_rate));
+    if (s.score.sleep_efficiency_percentage != null) put(d, "sleep_eff", Math.round(s.score.sleep_efficiency_percentage));
+    put(d, "light_h", h(st.total_light_sleep_time_milli || 0));
+    put(d, "awake_h", h(st.total_awake_time_milli || 0));
+    const nd = s.score.sleep_needed;
+    if (nd) {
+      put(d, "sleep_need_h", h((nd.baseline_milli || 0) + (nd.need_from_sleep_debt_milli || 0) + (nd.need_from_recent_strain_milli || 0) + (nd.need_from_recent_nap_milli || 0)));
+      put(d, "sleep_debt_h", h(nd.need_from_sleep_debt_milli || 0));
+    }
+    const lt = new Date(Date.parse(s.end) + offMin(s.timezone_offset) * 60000);
+    put(d, "wake_min", lt.getUTCHours() * 60 + lt.getUTCMinutes());
   }
   for (const r of recs) {
     const d = sleepDay[r.sleep_id]; if (!d || r.score_state !== "SCORED" || !r.score) continue;
@@ -87,6 +98,7 @@ async function sync(uid: string, days = 14) {
     put(d, "hrv", Math.round(r.score.hrv_rmssd_milli));
     put(d, "rhr", Math.round(r.score.resting_heart_rate));
     if (r.score.spo2_percentage != null) put(d, "spo2", r1(r.score.spo2_percentage));
+    if (r.score.skin_temp_celsius != null) put(d, "skin_temp", r1(r.score.skin_temp_celsius));
   }
   for (const c of cycles) {
     if (!c.score) continue;
@@ -95,11 +107,17 @@ async function sync(uid: string, days = 14) {
     // total_kcal only for finished cycles, otherwise the day's burn would be partial
     if (c.end && c.score.kilojoule) put(d, "total_kcal", Math.round(c.score.kilojoule / 4.184));
   }
+  const wrows = works.filter((w: any) => w.score_state === "SCORED" && w.score).map((w: any) => ({
+    user_id: uid, id: String(w.id), day: localDay(w.start, w.timezone_offset), sport: String(w.sport_name ?? w.sport_id ?? "activity"),
+    started_at: w.start, minutes: Math.round((Date.parse(w.end) - Date.parse(w.start)) / 60000),
+    strain: r1(w.score.strain ?? 0), kcal: w.score.kilojoule ? Math.round(w.score.kilojoule / 4.184) : null, avg_hr: w.score.average_heart_rate ?? null,
+  }));
+  if (wrows.length) await db("kaloria_workouts?on_conflict=user_id,id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(wrows) });
   // one row per (day, key): later records win
   const uniq = Object.values(Object.fromEntries(rows.map((x) => [`${x.day}|${x.key}`, x])));
   if (uniq.length) await db("kaloria_metrics?on_conflict=user_id,day,key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(uniq) });
   await upsertRow({ user_id: uid, synced_at: new Date().toISOString(), last_error: null });
-  return { metrics: uniq.length, days: new Set(uniq.map((x) => x.day)).size };
+  return { metrics: uniq.length, workouts: wrows.length, days: new Set(uniq.map((x) => x.day)).size };
 }
 
 Deno.serve(async (req) => {

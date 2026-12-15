@@ -280,6 +280,29 @@ input[type=datetime-local] { font-size: 16px; }
 .hleg span { display: inline-flex; align-items: center; gap: 4px; }
 .hleg i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
 
+.recov .rhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 15px; }
+.recov .rhead .muted { font-size: 12px; }
+.rbody { display: flex; gap: 14px; align-items: center; }
+.rrows { flex: 1; display: flex; flex-direction: column; }
+.rrow { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 5px 0; border-bottom: .5px solid var(--sep); font-size: 15px; }
+.rrow:last-child { border-bottom: 0; }
+.rrow small { grid-column: 2; text-align: right; font-size: 11px; }
+.radv { margin: 10px 0 0; font-size: 14px; line-height: 1.4; }
+.rbed { margin: 8px 0 0; font-size: 14px; color: var(--indigo); }
+.brow { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: .5px solid var(--sep); gap: 10px; }
+.bname { font-weight: 600; font-size: 15px; }
+.btrend { font-size: 14px; margin-top: 2px; }
+.corr { border-top: .5px solid var(--sep); padding: 10px 0 4px; }
+.corr .ct { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+.cleg { display: flex; gap: 12px; font-size: 12px; color: var(--text2); margin-bottom: 6px; flex-wrap: wrap; }
+.cleg span { display: inline-flex; align-items: center; gap: 4px; } .cleg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.cgrid { display: grid; grid-template-columns: 96px 1fr; gap: 3px 8px; align-items: center; }
+.cgrid .cm { grid-row: span 2; font-size: 13px; color: var(--text2); }
+.cb { display: flex; align-items: center; gap: 6px; height: 14px; }
+.cb i { height: 10px; border-radius: 5px; display: block; min-width: 4px; }
+.cb span { font-size: 12px; }
+.wkrow { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; gap: 8px; }
+
 /* ---------- desktop ---------- */
 @media (min-width: 960px) {
   body { padding-left: 232px; }

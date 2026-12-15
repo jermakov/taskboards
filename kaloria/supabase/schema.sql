@@ -194,3 +194,17 @@ create table if not exists public.kaloria_whoop (
   updated_at timestamptz not null default now()
 );
 alter table public.kaloria_whoop enable row level security;
+
+-- 1.10.0: Whoop workouts; service_role grants
+grant select, insert, update, delete on public.kaloria_whoop to service_role;
+grant select, insert, update on public.kaloria_metrics to service_role;
+create table if not exists public.kaloria_workouts (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null, day date not null, sport text, started_at timestamptz,
+  minutes numeric, strain numeric, kcal numeric, avg_hr numeric,
+  primary key (user_id, id)
+);
+alter table public.kaloria_workouts enable row level security;
+create policy kaloria_workouts_own on public.kaloria_workouts for select to authenticated using (user_id = (select auth.uid()));
+grant select on public.kaloria_workouts to authenticated;
+grant select, insert, update, delete on public.kaloria_workouts to service_role;
