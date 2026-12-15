@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -119,6 +119,7 @@ async function addEntry(food, grams, meal, ts = null) {
   return v.kcal;
 }
 const round1 = (n) => Math.round(n * 10) / 10;
+const gNum = (v) => Number(String(v ?? '').trim().replace(',', '.'));
 
 /* ================= Open Food Facts ================= */
 function parseOff(p, code) {
@@ -1023,7 +1024,7 @@ function viewWeight() {
     <section class="card" style="display:flex;justify-content:space-between;align-items:flex-end">
       <div><div class="muted" style="font-size:13px">Последний</div><div class="num" style="font-size:34px;font-weight:700">${last ? r1(last.kg) : '—'} <span class="muted" style="font-size:20px">кг</span></div></div>
       <div style="text-align:right"><div class="muted" style="font-size:13px">За 7 дней</div><div class="num" style="font-size:20px;font-weight:600;color:${diff == null ? 'inherit' : diff <= 0 ? 'var(--green)' : 'var(--red)'}">${diff == null ? '—' : (diff > 0 ? '+' : '') + r1(diff) + ' кг'}</div></div></section>
-    <form class="list form" data-form="weight"><div class="row"><label for="wkg">Вес сегодня, кг</label><input id="wkg" name="kg" type="number" inputmode="decimal" step="0.1" min="20" max="400" placeholder="${last ? r1(last.kg).replace(',', '.') : '80.0'}" required></div>
+    <form class="list form" data-form="weight"><div class="row"><label for="wkg">Вес сегодня, кг</label><input id="wkg" name="kg" type="text" inputmode="decimal" autocomplete="off" placeholder="${last ? r1(last.kg).replace(',', '.') : '80.0'}" required></div>
       <div class="row"><span></span><button class="link b" type="submit">Сохранить</button></div></form>
     <section class="card">${chart}</section>
     ${w.length ? `<div class="caption">История</div><div class="list">${w.slice(0, 14).map((x) => `<div class="row"><span class="grow"><span class="t">${parseDay(x.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })}</span></span><span class="num">${r1(x.kg)} кг</span></div>`).join('')}</div>` : ''}
@@ -1150,7 +1151,7 @@ function foodRow(f, i, act) {
 function sheetProduct(sh) {
   const f = sh.food; sh.time ||= defaultTime(sh.meal);
   const chipsG = [...new Set([f.serving_g ? Number(f.serving_g) : null, 100, 150, 200, 250].filter(Boolean))].slice(0, 5);
-  const chip = (g) => `<button class="chip ${Number(sh.grams) === g ? 'on' : ''}" data-act="grams" data-g="${g}">${f.serving_label && g === Number(f.serving_g) ? esc(f.serving_label) : g + ' г'}</button>`;
+  const chip = (g) => `<button class="chip ${gNum(sh.grams) === g ? 'on' : ''}" data-act="grams" data-g="${g}">${f.serving_label && g === Number(f.serving_g) ? esc(f.serving_label) : g + ' г'}</button>`;
   const seg = Object.entries(MEALS).map(([k, m]) => `<button class="${sh.meal === k ? 'on' : ''}" data-act="meal" data-meal="${k}">${m.short}</button>`).join('');
   const src = { seed: 'Базовая таблица', off: 'Open Food Facts', user: 'Твой продукт' }[f.source] || '';
   return `<div class="inner">
@@ -1160,7 +1161,7 @@ function sheetProduct(sh) {
     <p class="muted" style="margin:-8px 4px 0;font-size:15px">${fmt(f.kcal)} ккал на 100 г${f.brand ? ' · ' + esc(f.brand) : ''}${src ? ' · ' + src : ''}</p>
     <section class="card"><div class="stepper">
       <button class="bt" data-act="step" data-d="-10" aria-label="Меньше на 10 г">${I.minus}</button>
-      <div class="grams"><label class="sr" for="gIn">Граммы</label><input id="gIn" class="num" type="number" inputmode="decimal" value="${sh.grams}" data-in="grams"><span>г</span></div>
+      <div class="grams"><label class="sr" for="gIn">Граммы</label><input id="gIn" class="num" type="text" inputmode="decimal" value="${sh.grams}" data-in="grams"><span>г</span></div>
       <button class="bt" data-act="step" data-d="10" aria-label="Больше на 10 г">${I.plus}</button></div>
       <div class="chips">${chipsG.map(chip).join('')}</div></section>
     <section class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-weight:600">Калории</b><b class="num" id="pk" style="font-size:28px">0</b></div>
@@ -1174,7 +1175,7 @@ function sheetProduct(sh) {
 }
 function updateProduct() {
   const sh = top(); if (!sh || sh.type !== 'product') return;
-  const g = Number(sh.grams) || 0, v = per(sh.food, g);
+  const g = gNum(sh.grams) || 0, v = per(sh.food, g);
   $('#pk').textContent = fmt(v.kcal);
   $('#pp').textContent = r1(v.protein) + ' г'; $('#pf').textContent = r1(v.fat) + ' г'; $('#pc').textContent = r1(v.carbs) + ' г';
   const left = budget().remaining - v.kcal + (sh.oldKcal || 0);
@@ -1375,7 +1376,7 @@ const actions = {
     try { sh.off = await offSearch(sh.q.trim()); } catch (e) { sh.off = []; fail(e); }
     if (top() === sh) renderAddList();
   },
-  step(el) { const sh = top(); sh.grams = Math.max(1, (Number(sh.grams) || 0) + Number(el.dataset.d)); $('#gIn').value = sh.grams; updateProduct(); },
+  step(el) { const sh = top(); sh.grams = Math.max(1, (gNum(sh.grams) || 0) + Number(el.dataset.d)); $('#gIn').value = sh.grams; updateProduct(); },
   grams(el) { const sh = top(); sh.grams = Number(el.dataset.g); $('#gIn').value = sh.grams; updateProduct(); },
   meal(el) {
     const sh = top(); sh.meal = el.dataset.meal;
@@ -1390,7 +1391,7 @@ const actions = {
     if (r.error) fail(r.error); else toast(sh.fav ? 'В избранном' : 'Убрано из избранного');
   },
   async save(el) {
-    const sh = top(), g = Number(sh.grams);
+    const sh = top(), g = gNum(sh.grams);
     if (!(g > 0)) return toast('Укажи вес порции');
     el.disabled = true;
     try {
@@ -1566,7 +1567,8 @@ document.addEventListener('submit', async (ev) => {
       if (day !== S.day) { S.day = day; S.followToday = day === dayKey(); }
       await loadDay(); closeAll(); toast(w != null && w > 20 ? 'Активность и вес сохранены' : 'Активность сохранена');
     } else if (f === 'weight') {
-      const kg = Number(String(d.kg).replace(',', '.'));
+      const kg = Number(String(d.kg).trim().replace(',', '.'));
+      if (!(kg >= 20 && kg <= 400)) return toast('Вес от 20 до 400 кг, например 82,4');
       const { error } = await sb.from('kaloria_weights').upsert({ user_id: S.user.id, day: dayKey(), kg });
       if (error) throw error;
       await loadWeights(); render(); toast('Вес сохранён');
