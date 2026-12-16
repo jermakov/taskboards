@@ -259,6 +259,11 @@ html.login-open,html.login-open body{overflow:hidden}
 .login .lbtn{height:56px;margin-top:18px;border:0;border-radius:16px;background:#fff;color:#0B0F1A;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .login .lbtn:active{transform:scale(.98)}.login .lbtn:disabled{opacity:.7}
 .login .lmsg{margin:12px 0 0;font-size:14px;line-height:1.4;color:#FF8A8A;text-align:center}.login .lmsg.ok{color:rgba(255,255,255,.72)}
+.login .acc .av{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:34px;font-weight:700;color:#fff;background:linear-gradient(135deg,#4FB4FF,#3D6BFF);box-shadow:0 8px 24px rgba(61,107,255,.35)}
+.login .acc h1{margin:20px 0 4px;font-size:34px;overflow-wrap:anywhere}.login .acc .em{font-size:17px;color:rgba(255,255,255,.72);overflow-wrap:anywhere}
+.login .pill{margin-top:16px;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:4px 12px;border-radius:15px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:14px;color:rgba(255,255,255,.85)}
+.login .dot{width:8px;height:8px;border-radius:50%;background:var(--d);box-shadow:0 0 8px var(--d)}
+.login .acc .lbtn{margin-top:28px}.login .llink.out{color:#FF8A8A}
 .login .llink{margin-top:16px;align-self:center;background:none;border:0;color:rgba(255,255,255,.72);font:inherit;font-size:15px;min-height:44px;padding:0 8px;cursor:pointer}
 #boards{scrollbar-width:none}#boards::-webkit-scrollbar{display:none}
 body.tspace #boards{flex-wrap:wrap}
@@ -483,7 +488,6 @@ const save=()=>{S.v=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}c
 const CFG=window.BOARDS_CFG||{};
 const DEV=(()=>{try{let d=localStorage.getItem('boards-dev');if(!d){d=uid();localStorage.setItem('boards-dev',d)}return d}catch(e){return uid()}})();
 const sb=(CFG.url&&CFG.anon&&window.supabase)?window.supabase.createClient(CFG.url,CFG.anon,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
-if(sb&&/(^#|&)access_token=/.test(location.hash)){const p=new URLSearchParams(location.hash.slice(1));history.replaceState(null,'',location.pathname+location.search);if(!localStorage.getItem('sb-rdpuoqqkeyeonumkzxru-auth-token')&&p.get('refresh_token'))sb.auth.setSession({access_token:p.get('access_token'),refresh_token:p.get('refresh_token')}).then(()=>location.reload());}/* SSO hand-off from My Day */
 const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:false,
  set(st){this.state=st;if(st=='ok')this.last=new Date();const b=document.getElementById('cbtn');if(b)b.dataset.s=this.user?st:'off'},
  push(){if(!sb||!this.user)return;this.dirty=true;clearTimeout(this.t);this.set('sync');this.t=setTimeout(()=>this.flush(),700)},
@@ -1145,9 +1149,7 @@ function loginScreen(mode='in',msg='',ok=false){
  <button type="submit" class="lbtn" id="lbtn">${reg?'Create account':'Sign in'}</button>
  ${msg?`<p class="lmsg ${ok?'ok':''}">${esc(msg)}</p>`:''}
  <button type="button" class="llink" data-l="${reg?'in':'up'}">${reg?'I already have an account':'Create an account'}</button></form></main>`;
- el.hidden=false;document.documentElement.classList.add('login-open');
- const tc=[...document.querySelectorAll('meta[name=theme-color]')];el._tc=el._tc||tc.map(m=>m.content);tc.forEach(m=>m.content='#0A0F1C');
- const close=()=>{el.hidden=true;document.documentElement.classList.remove('login-open');tc.forEach((m,i)=>m.content=el._tc[i])};
+ const close=lOpen(el);
  el.onclick=e=>{const a=e.target.closest('[data-l]');if(!a)return;if(a.dataset.l=='close')return close();loginScreen(a.dataset.l)};
  el.onkeydown=e=>{if(e.key=='Escape')close()};
  const f=el.querySelector('#lform');
@@ -1161,7 +1163,29 @@ function loginScreen(mode='in',msg='',ok=false){
    if(error)return loginScreen('in',RU(error.message));
    close();await cloud.start(data.user);toast('Signed in, boards are syncing')}};
  setTimeout(()=>{const i=el.querySelector(reg?'#ln':'#le');i&&i.focus({preventScroll:true})},50)}
-function acct(mode='in',msg='',ok=false){if(!cloud.user){if(!ov.hidden){ov.classList.remove('show');setTimeout(()=>{ov.hidden=true;sh.innerHTML=''},300)}return loginScreen(mode,msg,ok)}
+function lOpen(el){el.hidden=false;document.documentElement.classList.add('login-open');
+ const tc=[...document.querySelectorAll('meta[name=theme-color]')];if(!el._tc)el._tc=tc.map(m=>m.content);tc.forEach(m=>m.content='#0A0F1C');
+ return()=>{el.hidden=true;document.documentElement.classList.remove('login-open');tc.forEach((m,i)=>m.content=el._tc[i])}}
+function accountScreen(msg='',ok=false){
+ let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.append(el)}
+ const u=cloud.user,nm=(u.user_metadata&&u.user_metadata.name)||(u.email||'').split('@')[0],st=cloud.state;
+ const dc=st=='ok'?'#34C759':st=='err'?'#FF8A8A':st=='offline'?'rgba(255,255,255,.45)':'#FFCB24';
+ el.innerHTML=`<main class="login">${LWM}<button class="lx" type="button" aria-label="Close" data-l="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ <div class="form acc"><div class="av">${esc((nm[0]||'?').toUpperCase())}</div><h1>${esc(nm)}</h1><div class="em">${esc(u.email||'')}</div>
+ <div class="pill"><span class="dot" style="--d:${dc}"></span>${esc(ST[st]||'')}${st=='ok'?' · '+fmtT(cloud.last):''}</div>
+ ${st=='err'&&cloud.err?`<p class="lmsg">${esc(RU(cloud.err))}</p>`:''}
+ <button type="button" class="lbtn" data-l="sync">Sync now</button>
+ ${msg?`<p class="lmsg ${ok?'ok':''}">${esc(msg)}</p>`:''}
+ <button type="button" class="llink out" data-l="out">Sign out</button></div></main>`;
+ const close=lOpen(el);
+ el.onkeydown=e=>{if(e.key=='Escape')close()};
+ el.onclick=async e=>{const a=e.target.closest('[data-l]');if(!a)return;const k=a.dataset.l;
+  if(k=='close')return close();
+  if(k=='sync'){a.disabled=true;a.textContent='Syncing…';await cloud.pull();if(cloud.dirty)await cloud.flush();render();return accountScreen(cloud.state=='ok'?'Up to date':'',cloud.state=='ok')}
+  if(k=='out'){await sb.auth.signOut();cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();close();toast('Signed out. Your boards stay in the cloud')}}}
+function acct(mode='in',msg='',ok=false){
+ if(cloud.user){if(!ov.hidden){ov.classList.remove('show');setTimeout(()=>{ov.hidden=true;sh.innerHTML=''},300)}return accountScreen(msg,ok)}
+ if(!cloud.user){if(!ov.hidden){ov.classList.remove('show');setTimeout(()=>{ov.hidden=true;sh.innerHTML=''},300)}return loginScreen(mode,msg,ok)}
  const u=cloud.user;let body;
  if(u){const nm=u.user_metadata&&u.user_metadata.name;
   body=`<div class="g"><div class="row"><span class="ico" style="--c:var(--green)">${sv('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/>',17,2.3)}</span><span class="l">${nm?`<b>${esc(nm)}</b><br>`:''}<span style="color:var(--ink2);font-size:14px">${esc(u.email||'')}</span></span></div></div>
