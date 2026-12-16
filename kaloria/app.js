@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -107,10 +107,10 @@ const per = (food, grams) => ({
 });
 const defaultGrams = (f) => Number(f._lastGrams || f.serving_g || 100);
 
-async function addEntry(food, grams, meal, ts = null) {
+async function addEntry(food, grams, meal, ts = null, day = S.day) {
   const v = per(food, grams);
   const { error } = await sb.from('kaloria_entries').insert({
-    user_id: S.user.id, day: S.day, meal, food_id: food.id ?? null, name: food.name, grams,
+    user_id: S.user.id, day, meal, food_id: food.id ?? null, name: food.name, grams,
     kcal: round1(v.kcal), protein: round1(v.protein), fat: round1(v.fat), carbs: round1(v.carbs),
     ...(ts ? { created_at: new Date(ts).toISOString() } : {}),
   });
@@ -316,10 +316,10 @@ function askFast(food, kcal) {
     box.querySelector('[data-ask="restart"]').focus();
   });
 }
-async function addWithFast(food, grams, meal, ts = null) {
+async function addWithFast(food, grams, meal, ts = null, day = S.day) {
   let choice = 'none';
-  if (S.day === dayKey() && fastState() && !FA.cur()?.auto && (ts == null || ts > FA.cur().start)) { choice = await askFast(food.name, per(food, grams).kcal); if (choice === 'cancel') return null; }
-  const k = await addEntry(food, grams, meal, ts);
+  if (day === dayKey() && fastState() && !FA.cur()?.auto && (ts == null || ts > FA.cur().start)) { choice = await askFast(food.name, per(food, grams).kcal); if (choice === 'cancel') return null; }
+  const k = await addEntry(food, grams, meal, ts, day);
   let note = '';
   if (choice === 'restart') { const ms = await endFast(); await startFast(Date.now()); note = ` · голодание заново (было ${dur(ms)})`; }
   else if (choice === 'end') { const ms = await endFast(); note = ` · голодание закончено: ${dur(ms)}`; }
@@ -839,9 +839,9 @@ async function openActivity(day = S.day) {
   const data = { type: 'activity', day, cur: a.data || {}, curW: w.data?.kg ?? null };
   if (sh) { Object.assign(sh, data); renderSheet(false); } else push(data);
 }
-async function shrinkImage(file) {
+async function shrinkImage(file, max = 1600) {
   const img = await createImageBitmap(file);
-  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const k = Math.min(1, max / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.85).split(',')[1];
@@ -857,6 +857,10 @@ function sheetMissed(sh) {
       <textarea id="mText" class="mtext" data-in="mtext" placeholder="Например: на завтрак два круассана и капучино, на обед тарелка борща со сметаной и кусок хлеба, на ужин макароны с сыром">${esc(sh.text || '')}</textarea>
       <div class="mrow"><span style="font-size:13px;color:var(--text2)">Чтобы надиктовать, нажми микрофон на клавиатуре iPhone.</span></div>
     </div>
+    <div class="mphotos">${(sh.photos || []).map((p, i) => `<span class="mph"><img src="data:image/jpeg;base64,${p}" alt="Фото еды ${i + 1}"><button data-act="mphdel" data-i="${i}" aria-label="Убрать фото ${i + 1}">×</button></span>`).join('')}
+      ${(sh.photos || []).length < 4 ? `<label class="mphadd" for="mPhoto">${I.camera}<span>${(sh.photos || []).length ? 'Ещё фото' : 'Добавить фото еды'}</span></label>` : ''}</div>
+    <input id="mPhoto" class="sr" type="file" accept="image/*" multiple data-ch="mphoto">
+    <p class="foot" style="margin:0">Можно только фото, только текст или вместе: текст уточняет фото — «это половина порции», «соус отдельно».</p>
     <div id="mErr"></div>
   </div>
   <div class="bottom"><button class="primary" data-act="estimate">Посчитать</button></div>`;
@@ -874,6 +878,7 @@ function sheetMissedResult(sh) {
   }).join('');
   return `<div class="inner">
     <div class="nav"><button class="link l" data-act="mback" style="display:flex;align-items:center;gap:2px">${I.left}Описание</button><div class="ttl">Проверь оценку<small>${dayTitle()}</small></div><span></span></div>
+    ${(sh.date ||= S.day, dayPicker(sh, 'mdate'))}
     ${sh.unclear ? `<p class="foot" style="margin:0;color:var(--orange)">${esc(sh.unclear)}</p>` : ''}
     ${sh.items.length ? groups : '<div class="empty">Все позиции убраны.</div>'}
     <p class="foot">Оценка по средним рецептам и порциям, точность ±20–30%. Поправь граммы, если помнишь лучше. В дневнике такие записи помечены «≈».</p>
@@ -1158,10 +1163,17 @@ function strainCoach(k) {
   else if (gap <= 2) tips = ['Быстрая прогулка 30–40 минут — примерно +1,5–2.', 'Или Утро/Alpha (~15 минут) — примерно +1,5–2.'];
   else if (gap <= 4) tips = ['Гребля 25–30 минут, сопротивление 6–7 — примерно +3–4.', 'Или интервалы бег 4 / шаг 4 × 3 — примерно +3–4.'];
   else tips = ['Alpha + гребля 20 минут — примерно +5.', 'Или бег 40–45 минут в разговорном темпе — примерно +5–6.'];
-  return `<div class="strain"><div class="sh"><b>Нагрузка сегодня</b><span class="num"><b>${f1(cur)}</b> из ${f1(tgt)}</span></div>
-    <span class="bar"><i style="width:${Math.min(100, (cur / tgt) * 100).toFixed(0)}%;background:${gap <= 0.3 ? 'var(--green)' : 'var(--blue)'}"></i></span>
-    <ul class="stips">${tips.map((x) => `<li>${x}</li>`).join('')}</ul>
-    <p class="foot" style="margin:2px 0 0">Цель — оценка Kaloria по восстановлению: красное → до 10, жёлтое → 10–14, зелёное → 14–18. Сам Whoop свою цель через API не отдаёт.${hard}</p></div>`;
+  const C = 2 * Math.PI * 36, frac = (x) => Math.min(1, x / 21), ang = frac(tgt) * 360 - 90;
+  const tx = 44 + 36 * Math.cos(ang * Math.PI / 180), ty = 44 + 36 * Math.sin(ang * Math.PI / 180);
+  const blue = '#0093E7';
+  return `<div class="strain"><div class="sring"><div class="ring" style="width:88px;height:88px"><svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="Нагрузка ${f1(cur)} из 21, цель ${f1(tgt)}">
+      <circle cx="44" cy="44" r="36" fill="none" stroke="var(--fill2)" stroke-width="8"/>
+      <circle cx="44" cy="44" r="36" fill="none" stroke="${blue}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(frac(cur) * C).toFixed(1)} 1000" transform="rotate(-90 44 44)"/>
+      <circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="5" fill="var(--card)" stroke="${blue}" stroke-width="2.5"/></svg>
+      <div class="c"><span class="num" style="font-size:22px;font-weight:700;color:${blue}">${f1(cur)}</span><small class="muted" style="font-size:10px">нагрузка</small></div></div>
+    <div class="sinfo"><div class="sh"><b>Цель ${f1(tgt)}</b><span class="muted num">${gap > 0.3 ? 'осталось ' + f1(gap) : 'выполнено'}</span></div>
+    <ul class="stips">${tips.map((x) => `<li>${x}</li>`).join('')}</ul></div></div>
+    <p class="foot" style="margin:6px 0 0">Шкала как в Whoop: 0–21, кружок — цель. Цель — оценка Kaloria по восстановлению: красное → до 10, жёлтое → 10–14, зелёное → 14–18.${hard}</p></div>`;
 }
 function recoveryHint() {
   const r = mv(dayKey(), 'recovery_pct');
@@ -1526,7 +1538,7 @@ function foodRow(f, i, act) {
 
 /* ---------- product ---------- */
 function sheetProduct(sh) {
-  const f = sh.food; sh.time ||= defaultTime(sh.meal);
+  const f = sh.food; sh.date ||= S.day; sh.time ||= defaultTime(sh.meal, sh.date);
   const chipsG = [...new Set([f.serving_g ? Number(f.serving_g) : null, 100, 150, 200, 250].filter(Boolean))].slice(0, 5);
   const chip = (g) => `<button class="chip ${gNum(sh.grams) === g ? 'on' : ''}" data-act="grams" data-g="${g}">${f.serving_label && g === Number(f.serving_g) ? esc(f.serving_label) : g + ' г'}</button>`;
   const seg = Object.entries(MEALS).map(([k, m]) => `<button class="${sh.meal === k ? 'on' : ''}" data-act="meal" data-meal="${k}">${m.short}</button>`).join('');
@@ -1543,6 +1555,7 @@ function sheetProduct(sh) {
       <div class="chips">${chipsG.map(chip).join('')}</div></section>
     <section class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-weight:600">Калории</b><b class="num" id="pk" style="font-size:28px">0</b></div>
       <div class="kv"><div><span>Белки</span><b class="num" id="pp" style="color:var(--p)">0</b></div><div><span>Жиры</span><b class="num" id="pf" style="color:var(--f)">0</b></div><div><span>Углеводы</span><b class="num" id="pc" style="color:var(--c)">0</b></div></div></section>
+    ${dayPicker(sh, 'pdate')}
     <div class="list form"><div class="row"><label for="tIn">Когда ел</label><input id="tIn" type="time" data-in="time" value="${sh.time}"></div></div>
     <div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr));height:36px">${seg}</div>
     ${sh.entryId ? '<button class="danger" data-act="delentry">Удалить запись</button>' : ''}
@@ -1559,9 +1572,16 @@ function updateProduct() {
   $('#pleft').textContent = left >= 0 ? `После этого останется ${fmt(left)} ккал` : `Будет ${fmt(-left)} ккал сверх бюджета`;
   document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', Number(c.dataset.g) === g));
 }
+function dayPicker(sh, act) {
+  const t = dayKey(), y = addDays(t, -1), d = sh.date;
+  const lbl = d === t ? 'Сегодня' : d === y ? 'Вчера' : parseDay(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  return `<div class="list form"><div class="row"><label for="dIn">День</label><span class="dpick">
+    <button type="button" class="chip ${d === y ? 'on' : ''}" data-act="${act}" data-v="${y}">Вчера</button><button type="button" class="chip ${d === t ? 'on' : ''}" data-act="${act}" data-v="${t}">Сегодня</button>
+    <input id="dIn" type="date" data-in="${act}" value="${d}" max="${t}" aria-label="День: ${lbl}"></span></div></div>`;
+}
 const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-function defaultTime(meal) { if (S.day === dayKey()) return hhmm(Date.now()); const [h, m] = MEAL_HOUR[meal] || [12, 0]; return `${pad(h)}:${pad(m)}`; }
-function timeTs(t) { const [y, mo, d] = S.day.split('-').map(Number); const [h, mi] = String(t || '').split(':').map(Number); if (!Number.isFinite(h)) return null; return Math.min(Date.now(), new Date(y, mo - 1, d, h, mi || 0).getTime()); }
+function defaultTime(meal, day = S.day) { if (day === dayKey()) return hhmm(Date.now()); const [h, m] = MEAL_HOUR[meal] || [12, 0]; return `${pad(h)}:${pad(m)}`; }
+function timeTs(t, day = S.day) { const [y, mo, d] = day.split('-').map(Number); const [h, mi] = String(t || '').split(':').map(Number); if (!Number.isFinite(h)) return null; return Math.min(Date.now(), new Date(y, mo - 1, d, h, mi || 0).getTime()); }
 async function openProduct(food, opts = {}, replace = false) {
   const sh = { type: 'product', food, grams: opts.grams ?? defaultGrams(food), meal: opts.meal || top()?.meal || guessMeal(), entryId: opts.entryId, oldKcal: opts.oldKcal, time: opts.time || null, fav: false };
   replace ? replaceTop(sh) : push(sh);
@@ -1774,11 +1794,11 @@ const actions = {
     try {
       if (sh.entryId) {
         const v = per(sh.food, g);
-        const { error } = await sb.from('kaloria_entries').update({ grams: g, meal: sh.meal, kcal: round1(v.kcal), protein: round1(v.protein), fat: round1(v.fat), carbs: round1(v.carbs), ...(timeTs(sh.time) ? { created_at: new Date(timeTs(sh.time)).toISOString() } : {}) }).eq('id', sh.entryId);
+        const { error } = await sb.from('kaloria_entries').update({ grams: g, meal: sh.meal, kcal: round1(v.kcal), protein: round1(v.protein), fat: round1(v.fat), carbs: round1(v.carbs), day: sh.date || S.day, ...(timeTs(sh.time, sh.date) ? { created_at: new Date(timeTs(sh.time, sh.date)).toISOString() } : {}) }).eq('id', sh.entryId);
         if (error) throw error;
-        await loadDay(); closeAll(); toast('Сохранено');
+        await loadDay(); closeAll(); toast(sh.date && sh.date !== S.day ? `Перенесено на ${parseDay(sh.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}` : 'Сохранено');
       } else {
-        const r = await addWithFast(sh.food, g, sh.meal, timeTs(sh.time));
+        const r = await addWithFast(sh.food, g, sh.meal, timeTs(sh.time, sh.date), sh.date || S.day);
         if (!r) { el.disabled = false; return; }
         toast(`Добавлено · ${fmt(r.k)} ккал${r.note}`);
         const below = S.stack[S.stack.length - 2];
@@ -1814,10 +1834,11 @@ const actions = {
   missed() { push({ type: 'missed', text: '' }); },
   async estimate(el) {
     const sh = top(); const text = ($('#mText')?.value || sh.text || '').trim(); sh.text = text;
-    if (text.length < 4) return toast('Опиши, что ты ел');
+    const images = sh.photos || [];
+    if (text.length < 4 && !images.length) return toast('Опиши, что ты ел, или добавь фото');
     el.disabled = true; el.textContent = 'Считаю…';
     const err = $('#mErr');
-    const { data, error } = await sb.functions.invoke('kaloria-estimate', { body: { text } });
+    const { data, error } = await sb.functions.invoke('kaloria-estimate', { body: { text, images } });
     if (top() !== sh) return;
     let msg = '';
     if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= 'Не получилось посчитать. Попробуй ещё раз.'; }
@@ -1826,14 +1847,15 @@ const actions = {
     Object.assign(sh, { items: data.items, unclear: data.unclear || '', stage: 'result' }); renderSheet(false);
   },
   mback() { top().stage = 'input'; renderSheet(false); },
+  mphdel(el) { const sh = top(); sh.text = $('#mText')?.value ?? sh.text; sh.photos.splice(Number(el.dataset.i), 1); renderSheet(false); },
   mdel(el) { top().items.splice(Number(el.dataset.i), 1); renderSheet(false); },
   async madd(el) {
     const sh = top(); el.disabled = true;
-    const base = parseDay(S.day), now = Date.now();
+    const day = sh.date || S.day, base = parseDay(day), now = Date.now();
     const rows = sh.items.map((x, i) => {
       const [h, m] = MEAL_HOUR[x.meal], v = per(x, x.grams);
       const at = Math.min(now - 60000, new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, m + i).getTime());
-      return { user_id: S.user.id, day: S.day, meal: x.meal, food_id: null, name: x.name, grams: Math.round(x.grams) || 1,
+      return { user_id: S.user.id, day, meal: x.meal, food_id: null, name: x.name, grams: Math.round(x.grams) || 1,
         kcal: round1(v.kcal), protein: round1(v.protein), fat: round1(v.fat), carbs: round1(v.carbs), est: true, created_at: new Date(at).toISOString() };
     });
     const { error } = await sb.from('kaloria_entries').insert(rows);
@@ -1857,6 +1879,8 @@ const actions = {
   async whoopconnect() { try { const { url } = await whoopCall('start'); location.href = url; } catch (e) { toast(e.message); } },
   async whoopsync() { toast('Синхронизирую Whoop…'); try { const r = await whoopCall('sync', { days: 14 }); S.whoop = await whoopCall('status'); await loadExtras(); S.bal = undefined; S.habE = undefined; render(); toast(`Whoop: ${r.days} дн. обновлено`); } catch (e) { toast(e.message); } },
   async whoopoff() { if (!confirm('Отключить Whoop? Уже загруженные данные останутся.')) return; try { await whoopCall('disconnect'); S.whoop = await whoopCall('status'); render(); } catch (e) { toast(e.message); } },
+  pdate(el) { const sh = top(); sh.date = el.dataset.v; renderSheet(false); },
+  mdate(el) { const sh = top(); sh.date = el.dataset.v; renderSheet(false); },
 };
 Object.assign(actions, gymActions);
 function refreshAddHeader() {
@@ -1877,7 +1901,7 @@ document.addEventListener('input', (ev) => {
   if (k === 'q') {
     const sh = top(); sh.q = ev.target.value; sh.off = null;
     clearTimeout(qTimer); qTimer = setTimeout(renderAddList, 250);
-  } else if (k === 'grams') { top().grams = ev.target.value; updateProduct(); } else if (k === 'time') { top().time = ev.target.value; }
+  } else if (k === 'grams') { top().grams = ev.target.value; updateProduct(); } else if (k === 'time') { top().time = ev.target.value; } else if ((k === 'pdate' || k === 'mdate') && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { top().date = ev.target.value > dayKey() ? dayKey() : ev.target.value; }
   else if (k === 'pct') { $('#pctv').textContent = ev.target.value + '%'; }
   else if (k === 'mtext') top().text = ev.target.value;
   else if (k === 'mgrams') {
@@ -1889,6 +1913,12 @@ document.addEventListener('input', (ev) => {
 });
 document.addEventListener('change', async (ev) => {
   if (ev.target.dataset?.ch === 'gkg') { await onGymKg(ev.target); return; }
+  if (ev.target.dataset?.ch === 'mphoto') {
+    const sh = top(); if (!sh) return; sh.text = $('#mText')?.value ?? sh.text; sh.photos ||= [];
+    const files = [...ev.target.files].slice(0, 4 - sh.photos.length);
+    try { for (const f of files) sh.photos.push(await shrinkImage(f, 1280)); } catch { toast('Не получилось прочитать фото'); }
+    renderSheet(false); return;
+  }
   if (ev.target.dataset?.ch === 'dev') {
     const files = [...(ev.target.files || [])]; ev.target.value = '';
     if (files.length) await processDevFiles(files);

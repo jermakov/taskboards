@@ -181,7 +181,8 @@ Deno.serve(async (req) => {
   }
 
   const text = String(body?.text ?? "").trim();
-  if (text.length < 4 || text.length > 4000) return json({ error: "bad_text", message: "Опиши, что ты ел (до 4000 символов)" }, 400);
+  const images = (Array.isArray(body?.images) ? body.images : []).map(String).filter((x: string) => x.length > 100 && x.length < 7_000_000).slice(0, 4);
+  if ((text.length < 4 && !images.length) || text.length > 4000) return json({ error: "bad_text", message: "Опиши, что ты ел, или добавь фото" }, 400);
 
   // справочник базовых продуктов — с правами вошедшего пользователя (RLS)
   let ref = "";
@@ -198,7 +199,10 @@ Deno.serve(async (req) => {
     body: JSON.stringify({
       model: Deno.env.get("ANTHROPIC_MODEL") || "claude-haiku-5-5",
       max_tokens: 2500,
-      messages: [{ role: "user", content: prompt(text, ref) }],
+      messages: [{ role: "user", content: images.length ? [
+        ...images.map((data: string) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })),
+        { type: "text", text: `На фото — еда, которую человек съел (${images.length} шт.). Определи блюда и оцени вес порций по фото: размер тарелки, приборы, толщина кусков. Если на фото еда не съедена целиком — учитывай слова человека. Если текст противоречит фото, верь тексту. Если на фото не еда — напиши это в unclear.\n\n` + prompt(text || "(описания нет — только фото)", ref) },
+      ] : prompt(text, ref) }],
     }),
   });
   if (!r.ok) return json({ error: "llm", message: await apiError(r) }, 502);
