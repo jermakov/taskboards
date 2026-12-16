@@ -1,8 +1,9 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
 'use strict';
-const VERSION = '1.3.0';
-const tabOn = (id) => id === 'home' ? S.tab === 'home' && S.page === 0 : id === 'tasks' ? S.tab === 'home' && S.page === 1 : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === id;
+const VERSION = '1.4.0';
+const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
+const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
 const CFG = window.BOARDS_CFG || {};
 const DEMO = new URLSearchParams(location.search).has('demo');
 const sb = !DEMO && CFG.url && window.supabase
@@ -47,14 +48,17 @@ const ICON = {
   send: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
   sparkW: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'
 };
-const CAL_LOGO = () => { const n = new Date(); return `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#fff" stroke="rgba(60,60,67,.22)" stroke-width=".8"/><text x="15" y="10.2" text-anchor="middle" font-size="6.6" font-weight="700" fill="#FF3B30" font-family="-apple-system,sans-serif">${DOW3[n.getDay()]}</text><text x="15" y="24.5" text-anchor="middle" font-size="14" font-weight="500" fill="#1C1C1E" font-family="-apple-system,sans-serif">${n.getDate()}</text></svg>`; };
-const APP_LOGO = {
-  home: () => '<img src="icon-180.png" alt="" width="30" height="30">',
-  health: () => '<img src="../kaloria/icons/kaloria-192-v2.png" alt="" width="30" height="30">',
-  tasks: () => '<img src="../icon-192.png" alt="" width="30" height="30">',
-  cal: CAL_LOGO,
-  more: () => '<span class="morei"><i></i><i></i><i></i><i></i></span>'
+/* app glyphs: the picture inside each app icon, no tile */
+let GID = 0;
+const GLYPH = {
+  home: (s = 28, u = 'gm' + (++GID)) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A2F"/><stop offset="1" stop-color="#F5A623"/></linearGradient></defs><path d="M38 14.5A38 38 0 1 0 62 14.5" fill="none" stroke="url(#${u})" stroke-width="12" stroke-linecap="round"/><path d="M31 52l13 13 26-27" fill="none" stroke="#1C1C1E" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  tasks: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect x="12" y="12" width="22" height="18" rx="5" fill="#FFCB24"/><rect x="12" y="33" width="22" height="16" rx="5" fill="#FFE59A"/><rect x="12" y="52" width="22" height="16" rx="5" fill="#FFE59A"/><rect x="12" y="71" width="22" height="16" rx="5" fill="#FFE59A"/><rect x="39" y="12" width="22" height="18" rx="5" fill="#34C759"/><rect x="39" y="33" width="22" height="16" rx="5" fill="#A8E6B8"/><rect x="66" y="12" width="22" height="18" rx="5" fill="#FF2D55"/><rect x="66" y="33" width="22" height="16" rx="5" fill="#FFADBC"/><rect x="66" y="52" width="22" height="16" rx="5" fill="#FFADBC"/></svg>`,
+  health: (s = 28, u = 'gk' + (++GID)) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${u}" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="84"><stop offset="0" stop-color="#1CC8FF"/><stop offset="1" stop-color="#22D3A6"/></linearGradient></defs><circle cx="50" cy="50" r="33" fill="none" stroke="#2F4459" stroke-opacity=".10" stroke-width="13"/><path d="M71.2 26.7A33 33 0 1 0 71.2 73.3" fill="none" stroke="url(#${u})" stroke-width="13" stroke-linecap="round"/><circle cx="71.6" cy="73.3" r="7.6" fill="#3BF1CB"/><text x="50" y="61.5" text-anchor="middle" font-family="-apple-system,Inter,sans-serif" font-weight="800" font-size="32" fill="url(#${u})">K</text></svg>`,
+  cal: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="16" width="44" height="13" rx="6.5" fill="#7A4EB7"/><rect x="60" y="16" width="20" height="13" rx="6.5" fill="#E8DAEB"/><rect x="10" y="36" width="20" height="13" rx="6.5" fill="#E8DAEB"/><rect x="36" y="36" width="54" height="13" rx="6.5" fill="#FFCB24"/><rect x="10" y="56" width="42" height="13" rx="6.5" fill="#0037A2"/><circle cx="66" cy="62.5" r="7" fill="#FF3B30"/><rect x="10" y="76" width="24" height="13" rx="6.5" fill="#FFCB24"/><rect x="40" y="76" width="50" height="13" rx="6.5" fill="#7A4EB7"/></svg>`,
+  more: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect x="14" y="14" width="30" height="30" rx="9" fill="#AF52DE"/><rect x="56" y="14" width="30" height="30" rx="9" fill="#1C1C1E"/><rect x="14" y="56" width="30" height="30" rx="9" fill="#FFCB24"/><rect x="56" y="56" width="30" height="30" rx="9" fill="#C7C7CC"/></svg>`,
+  editorix: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><path d="M30 20h40a10 10 0 0 1 0 20H42v20h28a10 10 0 0 1 0 20H30a10 10 0 0 1-10-10V30a10 10 0 0 1 10-10z" fill="#1C1C1E"/><path d="M50 42v16l14-8z" fill="#1C1C1E"/></svg>`
 };
+const APP_LOGO = { home: () => GLYPH.home(30), health: () => GLYPH.health(30), tasks: () => GLYPH.tasks(30), cal: () => GLYPH.cal(30), more: () => GLYPH.more(28) };
 const TAB_ICON = {
   home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.5 10.2 12 3.3l8.5 6.9V20a1.2 1.2 0 0 1-1.2 1.2H15v-6.4H9v6.4H4.7A1.2 1.2 0 0 1 3.5 20z"/></svg>',
   health: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="8.3"/><path d="M10 8v8M10 12l4-4M11.4 10.8 14.5 16" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -173,27 +177,213 @@ function gymToday() {
   return any;
 }
 
+/* ---------- Kaloria › Sport › Morning — same data and rules as Kaloria (kaloria_morning) ---------- */
+const EX = [
+  { id: 'tyson', perLeg: false, mult: 1, names: ['Tyson push-ups', 'Tyson with a pause at the bottom', 'Tyson with a clap'],
+    tips: ['Classic: on your fists, body straight as a plank, fast tempo down and up. Sore wrists — do them on your palms.', 'Hold 1 second at the bottom, chest 2–3 cm from the floor.', 'Explosive push, clap, soft landing on bent arms.'] },
+  { id: 'climber', perLeg: true, mult: 1, names: ['Mountain climbers', 'Cross-body climbers', 'Climbers with a push-up'],
+    tips: ['Plank, hips down, knee to chest one at a time, steady tempo.', 'Pull the knee to the opposite elbow.', 'Every 4 steps — one push-up.'] },
+  { id: 'squat', perLeg: false, mult: 1, names: ['Squats', 'Squats with a pause', 'Jump squats'],
+    tips: ['Feet shoulder-width, weight on heels, straight back, thighs to parallel.', 'Pause 2 seconds at the bottom, no bounce.', 'From the squat — jump up, land back in the squat.'] },
+  { id: 'burpee', perLeg: false, mult: 0.6, names: ['Burpees', 'Burpees with a push-up', 'Burpees with tuck jump'],
+    tips: ['Squat, hands down, feet back to plank, back to squat, jump.', 'One full push-up in the plank.', 'At the top — jump pulling knees to chest.'] },
+  { id: 'squatknee', perLeg: true, mult: 1, names: ['Squat + knee to elbow', 'Squat + knee to elbow, paused', 'Jump squat + knee to elbow'],
+    tips: ['Hands behind head. Squat to parallel, rising lift the knee to the opposite elbow. Alternate, count per side.', 'Pause 2 seconds at the bottom, knee-elbow touch without jerking.', 'Small jump out of the squat, land and go straight to knee-elbow.'] },
+  { id: 'kneeclap', perLeg: true, mult: 1, names: ['Knee raise with a clap', 'High knee with a clap', 'Fast knees with a clap'],
+    tips: ['Standing, lift the knee to waist height and clap under it. Count per leg.', 'Knee above the waist, hold 1 second at the top.', 'Running-in-place tempo, clap under every knee.'] },
+  { id: 'sidecrunch', perLeg: true, mult: 1, names: ['Side crunch: elbow to knee', 'Side crunch, paused', 'Side crunch on one leg'],
+    tips: ['Hands behind head. Lift the knee sideways and lean into it, touch with the same-side elbow. Count per side.', 'Hold the touch 2 seconds.', 'All reps on one side without putting the foot down.'] },
+  { id: 'kneepush', perLeg: true, mult: 1, names: ['Knee against hands', 'Knee against hands, hold', 'Knee against hands, slow'],
+    tips: ['Lift the knee, push it down with your palms while the knee resists. Count per leg.', 'Hold the pressure 3 seconds per rep.', 'Up and down 3 seconds each, hands pressing the whole time.'] },
+  { id: 'lungeknee', perLeg: true, mult: 1, names: ['Reverse lunge + knee up', 'Reverse lunge + knee up, paused', 'Reverse lunge + jump knee'],
+    tips: ['Step back into a lunge, both knees at 90°, drive the back leg forward into a knee raise. Count per leg.', 'Hold 1 second at the top on one leg.', 'Jump up out of the lunge with the knee. Land softly.'] },
+  { id: 'pushup', perLeg: false, mult: 1, names: ['Knee push-ups', 'Classic push-ups', 'Push-ups with a pause'],
+    tips: ['Knees and palms, hands slightly wider than shoulders, straight line knees to head, elbows at 45°.', 'On your toes, body a straight plank.', 'Hold 2 seconds at the bottom, then drive up.'] },
+  { id: 'glutebridge', perLeg: false, mult: 1, names: ['Glute bridge', 'Glute bridge, paused', 'Single-leg glute bridge'],
+    tips: ['On your back, feet near hips. Lift the hips with the glutes to a straight line, no arching.', 'Squeeze at the top and hold 2 seconds.', 'One leg up, lift on the other. Count per leg.'] }
+];
+const DEFAULT_ACTIVE = ['tyson'];
+const START_LEVEL = 5;
+const addK = (k, n) => iso(addDays(parse(k), n));
+const MS = { mday: null, mtip: null };
+const mState = () => {
+  const d = S.d;
+  if (!d.morning || !Object.keys(d.morning).length) d.morning = { levels: { tyson: 10 }, variants: { tyson: 0 }, log: {}, deload: true, active: ['tyson'], v2: true };
+  const M = d.morning; M.levels ||= {}; M.variants ||= {}; M.log ||= {};
+  return M;
+};
+const activeEX = (M) => EX.filter((ex) => (M.active || DEFAULT_ACTIVE).includes(ex.id));
+const planIds = (d) => Object.keys((d && d.plan) || {});
+const dayFull = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res && (d.res[id] === 'ok' || d.res[id] === 'fail'));
+const daySkipped = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res && d.res[id] === 'skip');
+const dayClosed = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res && d.res[id]);
+const curMorningKey = () => (MS.mday && MS.mday < TODAY ? MS.mday : TODAY);
+function planFor(ex, level, deload) {
+  let sets, reps;
+  if (level <= 20) { sets = 1; reps = level; } else if (level <= 29) { sets = 2; reps = level - 9; } else { sets = 3; reps = Math.min(20, level - 15); }
+  reps = Math.max(1, Math.round(reps * ex.mult * (deload ? 0.6 : 1)));
+  return { sets, reps };
+}
+function ensureMorning(M, k = TODAY) {
+  if (M.log[k]) return M.log[k];
+  const prevKey = Object.keys(M.log).filter((d) => d < k).sort().pop();
+  const prev = prevKey && M.log[prevKey];
+  for (const ex of EX) {
+    if (M.levels[ex.id] == null) M.levels[ex.id] = START_LEVEL;
+    if (M.variants[ex.id] == null) M.variants[ex.id] = 0;
+    if (prev && !prev.deload && prev.res && prev.res[ex.id] === 'ok' && !(prev.applied && prev.applied[ex.id])) {
+      M.levels[ex.id] += 1;
+      if (M.levels[ex.id] > 35 && M.variants[ex.id] < ex.names.length - 1) { M.variants[ex.id] += 1; M.levels[ex.id] = 10; }
+      M.levels[ex.id] = Math.min(M.levels[ex.id], 35);
+      (prev.applied ||= {})[ex.id] = true;
+    }
+  }
+  const doneDays = Object.values(M.log).filter(dayFull).length;
+  const deload = !!M.deload && doneDays > 0 && doneDays % 7 === 6;
+  M.log[k] = { deload, checks: {}, sets: {}, res: {}, plan: Object.fromEntries(activeEX(M).map((ex) => [ex.id, Object.assign({ level: M.levels[ex.id], variant: M.variants[ex.id] }, planFor(ex, M.levels[ex.id], deload))])) };
+  const cut = addK(k, -120); for (const d of Object.keys(M.log)) if (d < cut) delete M.log[d];
+  return M.log[k];
+}
+function morningLog(M, k) {
+  if (k >= TODAY) return ensureMorning(M, k);
+  if (!M.log[k]) {
+    const later = Object.keys(M.log).filter((d) => d > k).sort()[0];
+    const base = later ? M.log[later].plan : null;
+    M.log[k] = { deload: false, checks: {}, sets: {}, res: {}, retro: true,
+      plan: base ? JSON.parse(JSON.stringify(base)) : Object.fromEntries(activeEX(M).map((ex) => [ex.id, Object.assign({ level: M.levels[ex.id] ?? START_LEVEL, variant: M.variants[ex.id] || 0 }, planFor(ex, M.levels[ex.id] ?? START_LEVEL, false))])) };
+  }
+  return M.log[k];
+}
+function bumpLevel(M, id, dir) {
+  const ex = EX.find((e) => e.id === id); if (!ex) return;
+  M.levels[id] = (M.levels[id] ?? START_LEVEL) + dir;
+  if (dir > 0 && M.levels[id] > 35 && M.variants[id] < ex.names.length - 1) { M.variants[id] += 1; M.levels[id] = 10; }
+  M.levels[id] = Math.max(1, Math.min(35, M.levels[id]));
+  const T = M.log[TODAY];
+  if (T && T.plan[id] && !T.res[id] && !T.sets[id]) T.plan[id] = Object.assign({ level: M.levels[id], variant: M.variants[id] || 0 }, planFor(ex, M.levels[id], T.deload));
+}
+function retroApply(M, k, id, wasOk) {
+  if (k >= TODAY) return;
+  const D = M.log[k]; if (!D || D.deload) return;
+  const later = Object.keys(M.log).some((d) => d > k && d < TODAY && M.log[d].res && M.log[d].res[id] === 'ok');
+  if (later) return;
+  const isOk = D.res[id] === 'ok';
+  if (isOk && !wasOk && !(D.applied && D.applied[id])) { bumpLevel(M, id, 1); (D.applied ||= {})[id] = true; }
+  if (!isOk && wasOk && D.applied && D.applied[id]) { bumpLevel(M, id, -1); D.applied[id] = false; }
+}
+function morningStreak(M) {
+  const L = M.log; let n = 0, k = TODAY;
+  if (!dayFull(L[k])) k = addK(k, -1);
+  while (dayFull(L[k])) { n++; k = addK(k, -1); }
+  return n;
+}
+/* actions — applied to the freshest copy in the database, then saved */
+const MACT = {
+  mcheck: (M, k, el) => { const D = morningLog(M, k); D.checks[el.k] = !D.checks[el.k]; },
+  mset: (M, k, el) => {
+    const D = morningLog(M, k), id = el.ex, i = Number(el.i), pl = D.plan[id]; if (!pl) return;
+    const cur = D.sets[id] || 0, wasOk = D.res[id] === 'ok'; D.sets[id] = i < cur ? i : i + 1;
+    if (D.sets[id] >= pl.sets) D.res[id] = 'ok'; else if (D.res[id] === 'ok') delete D.res[id];
+    retroApply(M, k, id, wasOk); D.closed = dayFull(D);
+  },
+  mfail: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'fail'; retroApply(M, k, id, wasOk); D.closed = dayFull(D); },
+  mskip: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(M, k, id, wasOk); D.closed = false; },
+  mskipday: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) { const wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(M, k, id, wasOk); } D.closed = false; },
+  munskip: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; },
+  mundo: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; delete D.res[id]; D.sets[id] = 0; retroApply(M, k, id, wasOk); D.closed = false; }
+};
+let mSaving = Promise.resolve();
+function morningAct(act, el) {
+  const k = curMorningKey();
+  const fn = MACT[act]; if (!fn) return;
+  const before = JSON.stringify((S.d.morning.log || {})[k] || {});
+  fn(mState(), k, el);
+  const D = S.d.morning.log[k];
+  if (act === 'mset' && D && D.res[el.ex] === 'ok' && navigator.vibrate) navigator.vibrate(30);
+  if (act === 'mset' && D && D.res[el.ex] !== 'ok' && (D.sets[el.ex] || 0) > ((JSON.parse(before).sets || {})[el.ex] || 0) && k === TODAY) startRest(45);
+  render();
+  if (DEMO || !sb) return;
+  mSaving = mSaving.then(async () => {
+    const { data, error } = await sb.from('kaloria_morning').select('state').eq('user_id', S.user.id).maybeSingle();
+    if (error) { toast('Not saved: ' + error.message); return; }
+    let M = data && data.state && Object.keys(data.state).length ? data.state : null;
+    if (M && JSON.stringify(M) !== JSON.stringify(S.d.morning)) {
+      // someone saved meanwhile (Kaloria on another device): replay this tap on their copy
+      M.levels ||= {}; M.variants ||= {}; M.log ||= {};
+      if (k >= TODAY) ensureMorning(M, TODAY);
+      fn(M, k, el);
+      S.d.morning = M; render();
+    }
+    const { error: e2 } = await sb.from('kaloria_morning').upsert({ user_id: S.user.id, state: S.d.morning, updated_at: new Date().toISOString() });
+    if (e2) toast('Not saved: ' + e2.message);
+  });
+}
+let restTimer = null;
+function startRest(sec) {
+  clearInterval(restTimer);
+  const end = Date.now() + sec * 1000;
+  const tick = () => {
+    const el = document.getElementById('restBox'); const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    if (el) { el.hidden = false; el.querySelector('b').textContent = '0:' + pad(left); el.querySelector('i').style.width = (left / sec * 100) + '%'; }
+    if (left <= 0) { clearInterval(restTimer); if (el) el.hidden = true; if (navigator.vibrate) navigator.vibrate([80, 60, 80]); }
+  };
+  restTimer = setInterval(tick, 250); tick();
+}
+function viewMorningBlock() {
+  const M = mState(); ensureMorning(M, TODAY);
+  const k0 = curMorningKey(), D = morningLog(M, k0), isToday = k0 === TODAY;
+  const checks = [['water', 'Glass of water'], ['vitamins', 'Vitamins'], ['warmup', 'Warm-up 60 s: arms, hips, bends']];
+  const allDone = dayFull(D), skipped = daySkipped(D);
+  const total = Object.values(M.log).filter(dayFull).length;
+  const strip = Array.from({ length: 14 }, (_, i) => addK(TODAY, i - 13)).map((k) => {
+    const d = M.log[k], ids = planIds(d), n = ids.filter((id) => d.res && d.res[id] === 'ok').length, f = ids.filter((id) => d.res && d.res[id]).length;
+    const cls = daySkipped(d) ? 'skip' : ids.length && n === ids.length ? 'full' : f > 0 ? 'part' : '';
+    return `<button class="dstrip ${cls} ${k === TODAY ? 'today' : ''} ${k === k0 ? 'sel' : ''}" data-mday="${k}" aria-label="${fmtD(k)}"><i></i><small>${parse(k).getDate()}</small></button>`;
+  }).join('');
+  const exCards = EX.filter((ex) => D.plan[ex.id]).map((ex) => {
+    const pl = D.plan[ex.id], done = D.sets[ex.id] || 0, res = D.res[ex.id];
+    const name = ex.names[pl.variant] || ex.names[0];
+    const unit = ex.perLeg ? ' per leg' : '';
+    const planTxt = pl.sets > 1 ? `${pl.sets} × ${pl.reps}${unit}` : `${pl.reps}${unit}`;
+    const chips = Array.from({ length: pl.sets }, (_, i) => `<button class="setchip ${i < done ? 'on' : ''}" data-mact="mset" data-ex="${ex.id}" data-i="${i}" ${res ? 'disabled' : ''} aria-label="Set ${i + 1}">${i < done ? ICON.check : pl.reps}</button>`).join('');
+    return `<section class="excard ${res || ''}">
+      <div class="exhead"><div style="min-width:0"><b>${name}</b><span class="s">${planTxt} · level ${pl.level}${pl.variant ? ' · stage ' + (pl.variant + 1) : ''}</span></div>
+        <button class="klink" data-mtip="${ex.id}">Technique</button></div>
+      ${MS.mtip === ex.id ? `<p class="kfoot" style="margin:0">${esc(ex.tips[pl.variant] || ex.tips[0])}</p>` : ''}
+      <div class="setrow">${chips}
+        ${res === 'fail' ? '<span class="kmuted">Didn’t finish — same level</span>' : res === 'skip' ? '<span class="kmuted">Skipped — level unchanged</span>' : res === 'ok' ? `<span class="kok">Done — ${isToday ? 'tomorrow ' : ''}+1</span>` : `<button class="klink red" data-mact="mfail" data-ex="${ex.id}" style="margin-left:auto">Didn’t finish</button><button class="klink grey" data-mact="mskip" data-ex="${ex.id}">Skipped</button>`}
+        ${res ? `<button class="klink" data-mact="mundo" data-ex="${ex.id}" style="margin-left:auto">Undo</button>` : ''}</div>
+    </section>`;
+  }).join('');
+  const title = isToday ? 'Morning' : k0 === addK(TODAY, -1) ? 'Yesterday' : 'Morning ' + parse(k0).getDate();
+  return `<div class="kal-morning">
+    <div class="khead"><div><div class="keyebrow">${DOW[parse(k0).getDay()]}, ${fmtD(k0)} · Kaloria › Sport</div><h2>${title}</h2></div>
+      <div class="kbtns"><button class="kround" data-mnav="-1" aria-label="Previous day" ${k0 <= addK(TODAY, -13) ? 'disabled' : ''}>${ICON.prev}</button><button class="kround" data-mnav="1" aria-label="Next day" ${isToday ? 'disabled' : ''}>${ICON.next}</button></div></div>
+    ${isToday ? '' : '<p class="kfoot">A past day — mark it after the fact. If you did it, the level goes up right away and today’s plan is recalculated.</p>'}
+    <section class="kcard kstats"><div><span>In a row</span><b>${morningStreak(M)}</b><small> days</small></div><div><span>Total mornings</span><b>${total}</b></div><div style="text-align:right"><span>Today</span><b style="font-size:17px;color:${D.deload ? 'var(--k-indigo)' : 'inherit'}">${D.deload ? 'Light day' : 'Normal'}</b></div></section>
+    <div class="stripwrap">${strip}</div>
+    ${skipped ? '<section class="kcard row" style="gap:12px"><div><b>Day skipped.</b><div class="kmuted">Levels stay the same, the streak starts over.</div></div><button class="klink" data-mact="munskip">Undo</button></section>' : ''}
+    ${allDone ? `<section class="kcard kdone"><b>Morning done.</b><div>Tomorrow the plan grows where you did everything.${D.deload ? ' Today was a light day — levels stay.' : ''}</div></section>` : ''}
+    <div class="klist">${checks.map(([c, l]) => `<button class="krow" data-mact="mcheck" data-k="${c}"><span class="tick ${D.checks[c] ? 'on' : ''}">${D.checks[c] ? ICON.check : ''}</span><span>${l}</span></button>`).join('')}</div>
+    ${D.deload ? '<p class="kfoot">Light day: 60% volume. Tendons need to catch up with muscles — don’t add on top.</p>' : ''}
+    ${exCards}
+    ${!dayClosed(D) ? '<button class="ksecondary" data-mact="mskipday">Skipped this day</button>' : ''}
+    <div id="restBox" class="restbox" role="timer" hidden><span>Rest</span><b>0:45</b><span class="restbar"><i></i></span><button class="klink" data-act="rest0" style="color:#fff">Skip</button></div>
+    <a class="kfoot" href="../kaloria/" style="color:var(--k-blue)">Levels and exercises are set up in Kaloria ↗</a>
+  </div>`;
+}
+
 /* ---------- My Day routine ---------- */
 function routine() {
   const M = metricsBy();
-  const ml = mLog();
-  const meal = meals();
   const steps = latest(M.steps).day === TODAY ? latest(M.steps).v : null;
   const goal = (S.d.kset && S.d.kset.steps_goal) || 10000;
   const rec = latest(M.recovery_pct).v;
-  const reps = ml.plan && ml.plan.tyson ? ml.plan.tyson.reps : null;
-  const k = kcalToday();
   const tomCount = tasksFor(TOM).length;
   const workoutMeta = rec == null ? 'Gym, run or a long walk' : rec < 34 ? `Recovery ${rec}% — easy walk, no gym` : rec < 67 ? `Recovery ${rec}% — normal session` : `Recovery ${rec}% — green light, go hard`;
   return [
-    { id: 'pushups', sec: 'm', t: 'Tyson push-ups' + (reps ? ' · ' + reps : ''), m: 'Morning set in Kaloria', time: '07:30', auto: ml.res && ml.res.tyson === 'ok' },
-    { id: 'vit_am', sec: 'm', t: 'Morning vitamins', m: 'With breakfast', time: '08:00', auto: !!(ml.checks && ml.checks.vitamins) },
-    { id: 'basics', sec: 'm', t: 'Morning basics', m: 'Shower, water, no phone for 20 min', time: '08:15' },
-    { id: 'breakfast', sec: 'm', t: 'Log breakfast', m: 'Kaloria — snap it or dictate it', time: '09:00', auto: meal.has('breakfast'), href: '../kaloria/' },
-    { id: 'workout', sec: 'm', t: 'Workout', m: workoutMeta, time: '', auto: gymToday() || ((M.exercise_min || {})[TODAY] || 0) >= 45 },
-    { id: 'lunch', sec: 'd', t: 'Log lunch', m: num(Math.max(k.left, 0)) + ' kcal left today', time: '14:00', auto: meal.has('lunch'), href: '../kaloria/' },
+    { id: 'workout', sec: 'd', t: 'Workout', m: workoutMeta, time: '', auto: gymToday() || ((M.exercise_min || {})[TODAY] || 0) >= 45, href: '../kaloria/' },
     { id: 'steps', sec: 'd', t: num(goal) + ' steps', m: steps == null ? 'No steps synced yet today' : 'Now ' + num(steps), time: '', auto: steps != null && steps >= goal },
-    { id: 'dinner', sec: 'e', t: 'Log dinner', m: 'Before 20:00', time: '19:30', auto: meal.has('dinner'), href: '../kaloria/' },
     { id: 'plan', sec: 'e', t: 'Plan tomorrow', m: tomCount ? tomCount + ' tasks on Tomorrow' : 'Move tasks to Tomorrow', time: '21:00' },
     { id: 'wind', sec: 'e', t: 'Wind down', m: 'Screens off, dim the lights', time: '22:30' },
     { id: 'vit_pm', sec: 'e', t: 'Bedtime vitamins', m: 'Evening set', time: '22:45' },
@@ -204,25 +394,55 @@ function routine() {
     return Object.assign(it, { st, fromAuto: !manual && it.auto });
   });
 }
-function coachText(items) {
-  const M = metricsBy();
-  const rec = latest(M.recovery_pct), sl = latest(M.sleep_h);
+function dayScore() {
+  const items = routine();
+  const D = (mState().log || {})[TODAY];
+  const mDone = dayFull(D) ? 1 : 0;
+  return { done: items.filter((i) => i.st === 1).length + mDone, total: items.length + 1, items, mDone };
+}
+function coachText() {
+  const { items } = dayScore();
+  const Mx = metricsBy();
+  const rec = latest(Mx.recovery_pct), sl = latest(Mx.sleep_h);
   const h = new Date().getHours();
-  const sec = h < 12 ? 'm' : h < 18 ? 'd' : 'e';
-  const secName = { m: 'the morning', d: 'the day', e: 'the evening' }[sec];
-  const pend = items.filter((i) => i.sec === sec && i.st === 0);
-  const late = items.filter((i) => (sec === 'd' && i.sec === 'm' || sec === 'e' && i.sec !== 'e') && i.st === 0);
-  let head = pend.length
-    ? `Dude, ${pend.length} left for ${secName} — next up: ${pend[0].t.toLowerCase()}.`
-    : `Dude, ${secName} is done. Nice.`;
+  const D = mState().log[TODAY];
+  const left = D ? planIds(D).filter((id) => !D.res[id]) : [];
+  const head = h < 12
+    ? (dayFull(D) ? 'Dude, morning set is done. Nice.' : left.length ? `Dude, the morning set is waiting — ${left.map((id) => (EX.find((e) => e.id === id) || {}).names[0].toLowerCase()).join(', ')}.` : 'Dude, start the morning.')
+    : h < 18
+      ? (items.filter((i) => i.sec === 'd' && i.st === 0).length ? `Dude, the day isn’t done — ${items.filter((i) => i.sec === 'd' && i.st === 0).map((i) => i.t.toLowerCase()).join(', ')} left.` : 'Dude, the day is done. Nice.')
+      : (items.filter((i) => i.sec === 'e' && i.st === 0).length ? `Dude, ${items.filter((i) => i.sec === 'e' && i.st === 0).length} left for the evening — next: ${items.find((i) => i.sec === 'e' && i.st === 0).t.toLowerCase()}.` : 'Dude, the evening is done. Sleep.');
   const body = [];
-  if (late.length) body.push(`Still open from earlier: ${late.map((i) => i.t.toLowerCase()).join(', ')}.`);
+  if (h >= 12 && D && !dayFull(D) && !daySkipped(D)) body.push('The morning set is still open.');
   if (rec.v != null) body.push(`Recovery ${num(rec.v)}%${sl.v != null ? ', sleep ' + fmtH(sl.v) : ''}.`);
   if (rec.v != null) body.push(rec.v < 34 ? 'Keep it light today — a walk, not the gym.' : rec.v < 67 ? "A normal session is fine — don't max out." : 'Green day — go hard.');
   if (sl.v != null && sl.v < 6) body.push('Short night — lights out by 23:00.');
   const k = kcalToday();
   if (k.left < 0) body.push(`You're ${num(-k.left)} kcal over budget.`);
   return { head, body: body.join(' ') };
+}
+function viewMyDay() {
+  const sc = dayScore(), items = sc.items;
+  const c = coachText();
+  const sec = (key, label, color, icon) => {
+    const list = items.filter((i) => i.sec === key);
+    const n = list.filter((i) => i.st === 1).length;
+    return `<div class="card list">
+      <div class="row" style="margin-bottom:2px"><span class="lab" style="color:${color}">${icon}${label}</span><span class="muted" style="font-size:15px;font-weight:600">${n}/${list.length}</span></div>
+      ${list.map((i) => `<div class="it ${i.st ? 'd' : ''}">
+        <button class="chk ${i.st === 1 ? 'done' : i.st === 2 ? 'skip' : ''}" data-chk="${i.id}" aria-label="${esc(i.t)}: ${i.st === 1 ? 'done' : i.st === 2 ? 'skipped' : 'not done'}">${i.st === 1 ? ICON.check : i.st === 2 ? ICON.dash : ''}</button>
+        <div class="tx"><div class="t">${esc(i.t)}${i.fromAuto ? '<span class="auto">AUTO</span>' : ''}</div><div class="m">${i.href ? `<a href="${i.href}" style="color:var(--blue)">${esc(i.m)}</a>` : esc(i.m)}</div></div>
+        <span class="tm">${i.time || ''}</span></div>`).join('')}
+    </div>`;
+  };
+  return `<div class="pad">
+    ${header(dayKick() + ' · ' + sc.done + ' of ' + sc.total, 'My Day', `<button class="rbtn" data-act="refresh" aria-label="Refresh">${ICON.refresh}</button>`, 'home')}
+    <div class="card coach"><span class="lab" style="color:var(--amber)">${ICON.spark}Coach</span><p><b>${esc(c.head)}</b> ${esc(c.body)}</p></div>
+    ${viewMorningBlock()}
+    ${sec('d', 'Daytime', 'var(--green)', ICON.day)}
+    ${sec('e', 'Evening', 'var(--indigo)', ICON.moon)}
+    <p class="muted small" style="text-align:center">Tap once — done, again — skipped. AUTO = picked up from Kaloria.</p>
+  </div>`;
 }
 
 /* ---------- tasks ---------- */
@@ -271,7 +491,8 @@ function edTitle(it) {
 
 /* ---------- render ---------- */
 const QA_FORM = () => `<form class="qa glass"><svg class="plus" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#007AFF"/><path d="M13 7.5v11M7.5 13h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg><input class="qai" placeholder="New task" aria-label="New task for Task Boards" autocomplete="off" enterkeyhint="send"><button class="go" aria-label="Add">${ICON.send}</button></form>`;
-const isDesk = () => window.matchMedia('(min-width:1100px)').matches;
+const DESK_Q = '(min-width:700px)';
+const isDesk = () => window.matchMedia(DESK_Q).matches;
 function render() {
   const app = $('#app');
   if (!S.user && !DEMO) { app.innerHTML = authView(); bindAuth(); return; }
@@ -279,24 +500,24 @@ function render() {
   const keepScroll = {};
   document.querySelectorAll('.page,.screen').forEach((el) => { if (el.id) keepScroll[el.id] = el.scrollTop; });
   const pagerX = $('#pager') ? $('#pager').scrollLeft : null;
-  const items = routine(), k = kcalToday();
+  const sc = dayScore(), k = kcalToday();
   app.innerHTML = `
   <div class="shell">
     <aside class="side" aria-label="Applications">
-      <div class="brand"><img src="icon-180.png" alt="" width="40" height="40"><div><b>My Day</b><span class="muted small">${dayKick()}</span></div></div>
+      <div class="brand"><span class="bglyph">${GLYPH.home(34)}</span><div><b>My Day</b><span class="muted small">${dayKick()}</span></div></div>
       ${QA_FORM()}
       <nav class="snav" aria-label="Applications">
-        ${sideBtn('home', 'My Day', items.filter((i) => i.st === 1).length + '/' + items.length)}
+        ${sideBtn('home', 'My Day', sc.done + '/' + sc.total)}
         ${sideBtn('tasks', 'Task Boards', tasksFor(TODAY).length + ' today')}
         ${sideBtn('health', 'Kaloria', num(k.left) + ' kcal')}
         ${sideBtn('cal', 'Calendar', '')}
       </nav>
       <div class="slab">Open apps</div>
       <nav class="snav ext">
-        <a href="../kaloria/"><span class="logo">${APP_LOGO.health()}</span>Kaloria<span class="arr">↗</span></a>
-        <a href="../"><span class="logo">${APP_LOGO.tasks()}</span>Task Boards<span class="arr">↗</span></a>
-        <a href="../editorix/"><span class="logo"><img src="../editorix/icon-192.png" alt="" width="30" height="30"></span>Editorix<span class="arr">↗</span></a>
-        <span class="soon"><span class="logo"><span class="morei"><i></i><i></i><i></i><i></i></span></span>Prompter<span class="muted small">soon</span></span>
+        <a href="../kaloria/"><span class="logo">${GLYPH.health(26)}</span>Kaloria<span class="arr">↗</span></a>
+        <a href="../"><span class="logo">${GLYPH.tasks(26)}</span>Task Boards<span class="arr">↗</span></a>
+        <a href="../editorix/"><span class="logo">${GLYPH.editorix(26)}</span>Editorix<span class="arr">↗</span></a>
+        <span class="soon"><span class="logo">${GLYPH.more(24)}</span>Prompter<span class="muted small">soon</span></span>
       </nav>
       <div class="sfoot">
         <button data-act="refresh">${ICON.refresh}<span>Refresh</span><span class="muted small">${S.loadedAt ? new Date(S.loadedAt).toTimeString().slice(0, 5) : ''}</span></button>
@@ -306,17 +527,17 @@ function render() {
     <main class="stage" id="stage">
       <section id="scr-home" class="screen ${S.tab === 'home' ? 'on' : ''}">
         <div class="pager" id="pager">
-          <div class="page" id="pg0">${viewMyDay()}</div>
-          <div class="page" id="pg1">${viewToday()}</div>
-          <div class="page" id="pg2">${viewKcal()}</div>
+          <div class="page pg-myday" id="pg0">${viewMyDay()}</div>
+          <div class="page pg-tb" id="pg1">${viewToday()}</div>
+          <div class="page pg-kal" id="pg2">${viewKcal()}</div>
+          <div class="page pg-cal" id="pg3">${viewCalPage()}</div>
         </div>
       </section>
-      <section id="scr-health" class="screen wide ${S.tab === 'health' ? 'on' : ''}">${viewHealth()}</section>
-      <section id="scr-cal" class="screen wide ${S.tab === 'cal' ? 'on' : ''}">${viewCalendar()}</section>
+      <section id="scr-health" class="screen wide pg-kal ${S.tab === 'health' ? 'on' : ''}">${viewHealth()}</section>
     </main>
   </div>
   <div class="bottom ${S.tab === 'home' ? 'home' : ''}">
-    <div class="homechrome"><div class="pdots" role="tablist">${['My Day', 'Today', 'Kaloria'].map((l, i) => `<button data-page="${i}" aria-label="Page ${i + 1}: ${l}" class="${S.page === i ? 'on' : ''}"><i></i></button>`).join('')}</div>
+    <div class="homechrome"><div class="pdots" role="tablist">${['My Day', 'Task Boards', 'Kaloria', 'Calendar'].map((l, i) => `<button data-page="${i}" aria-label="Page ${i + 1}: ${l}" class="${S.page === i ? 'on' : ''}"><i></i></button>`).join('')}</div>
     ${QA_FORM()}</div>
     <nav class="tabs glass" aria-label="Applications">
       ${tabBtn('home', 'My Day')}${tabBtn('tasks', 'Task Boards')}${tabBtn('health', 'Kaloria')}${tabBtn('cal', 'Calendar')}${tabBtn('more', 'More')}
@@ -343,55 +564,7 @@ const tabBtn = (id, label) => {
   const on = tabOn(id);
   return `<button data-tab="${id}" class="${on ? 'on' : ''}" aria-label="${label}"><span class="logo">${APP_LOGO[id]()}</span>${label}</button>`;
 };
-function header(kick, title, right = '') {
-  return `<div class="hd"><div><div class="kick">${kick}</div><h1 class="ttl">${title}</h1></div>${right}</div>`;
-}
 function dayKick() { const n = new Date(); return DOW[n.getDay()] + ', ' + MON[n.getMonth()] + ' ' + n.getDate(); }
-
-function viewMyDay() {
-  const items = routine();
-  const done = items.filter((i) => i.st === 1).length;
-  const c = coachText(items);
-  const sec = (key, label, color, icon) => {
-    const list = items.filter((i) => i.sec === key);
-    const n = list.filter((i) => i.st === 1).length;
-    return `<div class="card list">
-      <div class="row" style="margin-bottom:2px"><span class="lab" style="color:${color}">${icon}${label}</span><span class="muted" style="font-size:15px;font-weight:600">${n}/${list.length}</span></div>
-      ${list.map((i) => `<div class="it ${i.st ? 'd' : ''}">
-        <button class="chk ${i.st === 1 ? 'done' : i.st === 2 ? 'skip' : ''}" data-chk="${i.id}" aria-label="${esc(i.t)}: ${i.st === 1 ? 'done' : i.st === 2 ? 'skipped' : 'not done'}">${i.st === 1 ? ICON.check : i.st === 2 ? ICON.dash : ''}</button>
-        <div class="tx"><div class="t">${esc(i.t)}${i.fromAuto ? '<span class="auto">AUTO</span>' : ''}</div><div class="m">${i.href ? `<a href="${i.href}" style="color:var(--blue)">${esc(i.m)}</a>` : esc(i.m)}</div></div>
-        <span class="tm">${i.time || ''}</span></div>`).join('')}
-    </div>`;
-  };
-  return `<div class="pad">
-    ${header(dayKick() + ' · ' + done + ' of ' + items.length, 'My Day', `<button class="rbtn" data-act="refresh" aria-label="Refresh">${ICON.refresh}</button>`)}
-    <div class="card coach"><span class="lab" style="color:var(--amber)">${ICON.spark}Coach</span><p><b>${esc(c.head)}</b> ${esc(c.body)}</p></div>
-    ${sec('m', 'Morning', 'var(--amber)', ICON.sun)}
-    ${sec('d', 'Daytime', 'var(--green)', ICON.day)}
-    ${sec('e', 'Evening', 'var(--indigo)', ICON.moon)}
-    <p class="muted small" style="text-align:center">Tap once — done, again — skipped. AUTO = picked up from Kaloria.</p>
-  </div>`;
-}
-
-function taskCard(t) {
-  const late = t.due < TODAY;
-  const cl = Array.isArray(t.checklist) ? t.checklist : [];
-  const cd = cl.filter((x) => x.done || x.d).length;
-  const meta = late ? `Overdue · ${fmtD(t.due)}` : esc(t.board) + (cl.length ? ` · ☐ ${cd}/${cl.length}` : '');
-  return `<a class="tk ${late ? 'late' : ''}" href="../" style="--k:${t.color}"><div class="t">${esc(t.title)}</div><div class="m">${late ? esc(t.board) + ' · ' + meta : meta}</div>${cl.length ? `<div class="bar"><i style="width:${Math.round(cd / cl.length * 100)}%"></i></div>` : ''}</a>`;
-}
-function viewTasks() {
-  const td = tasksFor(TODAY), tm = tasksFor(TOM);
-  const boards = ((S.d.boards && S.d.boards.boards) || []).filter((b) => b.type === 'tasks');
-  const col = (name, list) => `<div class="col"><div class="colh"><b>${name}</b><span class="muted small" style="font-weight:600">${list.length}</span></div>
-    ${list.length ? list.map(taskCard).join('') : '<div class="empty">Nothing here.</div>'}</div>`;
-  return `<div class="pad">
-    ${header('From Task Boards · ' + (td.length + tm.length) + ' tasks', 'Tasks', `<a class="rbtn" href="../" aria-label="Open Task Boards">${ICON.ext}</a>`)}
-    ${col('Today', td)}
-    ${col('Tomorrow', tm)}
-    <div class="legend">${boards.map((b) => `<span><i style="background:${BOARD_COLORS[b.color] || '#8E8E93'}"></i>${esc(b.title || b.name)}</span>`).join('')}</div>
-  </div>`;
-}
 
 function viewContent() {
   const items = (S.d.edItems || []).filter((i) => i.phase !== 'engage' && i.fmt !== 'task' && i.fmt !== 'engage');
@@ -521,7 +694,7 @@ function viewHealth() {
     { n: 'Steps', s: M.steps, v: num(steps.v), c: '#34C759', good: 1 }
   ];
   return `<div class="pad">
-    ${header('Health · Whoop · Apple Health', 'Kaloria', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`)}
+    ${header('Health · Whoop · Apple Health', 'Health', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`)}
     ${kcalCard()}
     <div class="card">
       <div class="lab" style="color:var(--amber);margin-bottom:10px">${ICON.heart}Recovery${rec.day && rec.day !== TODAY ? `<span class="muted small" style="font-weight:500">· ${fmtD(rec.day)}</span>` : ''}</div>
@@ -569,9 +742,44 @@ function habitFns() {
   return { morCell, gymCell, alcCell, gFirst };
 }
 
-function personColors() { const pc = {}; (S.d.people || []).forEach((p, i) => { pc[p.id] = PERSON_COLORS[i % PERSON_COLORS.length]; }); return pc; }
+function header(kick, title, right = '', glyph = '') {
+  return `<div class="hd"><div><div class="kick">${kick}</div><h1 class="ttl">${glyph ? `<span class="tglyph">${GLYPH[glyph](34)}</span>` : ''}${title}</h1></div>${right}</div>`;
+}
+/* ---------- Today — styled like Task Boards ---------- */
+const TB_ON = { yellow: '#2B2200', orange: '#2B2200' };
+function tbDue(t) {
+  if (!t.due) return '';
+  if (t.due < TODAY) return `<span class="due over">${fmtD(t.due)}</span>`;
+  if (t.due === TODAY) return '<span class="due today">Today</span>';
+  if (t.due === TOM) return '<span class="due soon">Tomorrow</span>';
+  return `<span class="due">${fmtD(t.due)}</span>`;
+}
+function taskCard(t) {
+  const cl = Array.isArray(t.checklist) ? t.checklist : [];
+  const cd = cl.filter((x) => x.done || x.d).length;
+  const st = t.due < TODAY ? 'st-over' : t.due === TODAY ? 'st-today' : '';
+  return `<a class="tbcard ${st}" href="../" style="--k:${t.color}">
+    <span class="tbchk" aria-hidden="true"></span>
+    <span class="cb"><span class="ct">${esc(t.title)}</span>
+      <span class="meta">${tbDue(t)}<span class="bname"><i></i>${esc(t.board)}</span>${cl.length ? `<span class="sp">${cd}/${cl.length}</span>` : ''}${t.notes ? '<span class="sp">≡</span>' : ''}</span></span>
+    ${t.flag ? '<svg class="flag" width="14" height="14" viewBox="0 0 24 24" fill="#FFCB24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H7v9z"/></svg>' : ''}
+  </a>`;
+}
+function calColor(e) {
+  const LILAC = '#E8DAEB', PURPLE = '#7A4EB7', NAVY = '#0037A2', GC = { kid: PURPLE, boys: NAVY, soft: LILAC };
+  const COLORS = ['#007aff', '#00a3a3', '#a2845e', '#ff2d55', '#34c759', '#8e8e93'];
+  const groups = (S.d.priv && S.d.priv.groups) || {};
+  const people = S.d.people || [];
+  const groupOf = (id) => { const p = people.find((x) => x.id === id); if (!p) return null; const n = p.name.trim().toLowerCase().split(/\s+/)[0]; return ['kid', 'boys', 'soft'].find((g) => (groups[g] || []).includes(n)) || null; };
+  const personC = (id) => { const p = people.find((x) => x.id === id); if (!p) return '#8e8e93'; const g = groupOf(id); const rest = people.filter((x) => !groupOf(x.id)); return g ? GC[g] : COLORS[rest.indexOf(p) % COLORS.length]; };
+  if (e === undefined) return personC;
+  if (!e.confirmed) return LILAC;
+  const found = ((e.members && e.members.length) ? e.members : [e.who]).map(groupOf);
+  const g = ['kid', 'boys', 'soft'].find((x) => found.includes(x));
+  return g ? GC[g] : personC(e.who);
+}
 function agendaOn(d) {
-  const pc = personColors(), people = S.d.people || [];
+  const people = S.d.people || [];
   const school = Array.isArray(S.d.priv.school) ? S.d.priv.school : [];
   const trips = Array.isArray(S.d.priv.trips) ? S.d.priv.trips : [];
   const out = [];
@@ -579,78 +787,125 @@ function agendaOn(d) {
   (S.d.events || []).forEach((e) => {
     if (d < e.from_date || d > e.to_date) return;
     const p = people.find((x) => x.id === e.who);
-    const multi = e.from_date !== e.to_date;
-    out.push({ t: e.title, s: (p ? p.name : 'Family') + (multi ? ' · ' + fmtD(e.from_date) + '–' + fmtD(e.to_date) : ''), c: pc[e.who] || '#8E8E93', time: e.at_time ? e.at_time.slice(0, 5) : '', kind: 'ev' });
+    out.push({ t: e.title, s: (p ? p.name : 'Family') + (e.from_date !== e.to_date ? ' · ' + fmtD(e.from_date) + '–' + fmtD(e.to_date) : '') + (e.confirmed ? '' : ' · planned'), c: calColor(e), plan: !e.confirmed, time: e.at_time ? e.at_time.slice(0, 5) : '', kind: 'ev' });
   });
   trips.forEach((t) => {
     const a0 = t.arrive || t.start;
-    if (t.opt || d < a0 || d > t.end) return;
-    out.push({ t: (t.city ? t.city + ' · ' : '') + t.name, s: d === a0 ? 'Travel day' : d === t.end ? 'Last day, flying home' : 'Trip', c: '#0A84FF', time: '', kind: 'trip' });
+    if (d < a0 || d > t.end) return;
+    out.push({ t: (t.city ? t.city + ' · ' : '') + t.name, s: (t.opt ? 'Planned · ' : '') + (d === a0 ? 'Travel day' : d === t.end ? 'Last day' : 'Trip'), c: t.opt ? '#E8DAEB' : '#FFCB24', plan: t.opt, time: '', kind: 'trip' });
   });
-  school.forEach((r) => { if (d >= r[0] && d <= r[1]) out.push({ t: r[2] || 'No school', s: 'School' + (r[0] !== r[1] ? ' · until ' + fmtD(r[1]) : ''), c: '#34C759', time: '', kind: 'school', start: r[0] }); });
-  return out.sort((x, y) => (x.time || '99') < (y.time || '99') ? -1 : 1);
+  school.forEach((r) => { if (d >= r[0] && d <= r[1]) out.push({ t: r[2] || 'No school', s: 'School' + (r[0] !== r[1] ? ' · until ' + fmtD(r[1]) : ''), c: '#7A4EB7', time: '', kind: 'school', start: r[0] }); });
+  return out.sort((x, y) => ((x.time || '99') < (y.time || '99') ? -1 : 1));
 }
-const evRow = (e) => `<div class="evc"><i style="background:${e.c}"></i><div class="tx"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div>${e.time ? `<span class="tm">${e.time}</span>` : ''}</div>`;
+const evRow = (e) => `<div class="evc"><i class="${e.plan ? 'plan' : ''}" style="--c:${e.c}"></i><div class="tx"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div>${e.time ? `<span class="tm">${e.time}</span>` : ''}</div>`;
+const SUN_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>';
+const TOM_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6"/></svg>';
 function viewToday() {
   const td = tasksFor(TODAY), tm = tasksFor(TOM);
   const boards = ((S.d.boards && S.d.boards.boards) || []).filter((b) => b.type === 'tasks');
-  const week = [];
-  for (let i = 0; i < 7; i++) {
-    const dt = addDays(new Date(), i), d = iso(dt), ag = agendaOn(d);
-    const noSchool = ag.some((x) => x.kind === 'school');
-    week.push(`<div class="wd ${i === 0 ? 'today' : ''} ${LV_HOLIDAYS[d] ? 'hol' : ''} ${noSchool ? 'br' : ''}"><small>${DOW3[dt.getDay()].slice(0, 2)}</small><b>${dt.getDate()}</b><span class="dots">${ag.filter((x) => x.kind !== 'school').slice(0, 3).map((x) => `<i style="background:${x.c}"></i>`).join('')}</span></div>`);
-  }
+  const board = (name, sub, color, icon, list, ag) => `<section class="tbboard" style="--c:${color}">
+    <div class="bh"><span class="bi">${icon}</span><div class="grow"><h2>${name}</h2><p>${sub}</p></div><span class="bcount">${list.length}</span></div>
+    ${ag.length ? `<div class="evs">${ag.map(evRow).join('')}</div>` : ''}
+    <div class="tblist">${list.length ? list.map(taskCard).join('') : '<div class="tbempty">Nothing here</div>'}</div>
+  </section>`;
   const later = [];
   for (let i = 2; i < 8; i++) {
     const d = iso(addDays(new Date(), i));
     agendaOn(d).forEach((x) => { if (x.kind === 'school' && x.start !== d) return; if (later.some((y) => y.t === x.t && y.kind !== 'hol')) return; later.push(Object.assign({ d }, x)); });
   }
-  const col = (name, list, ag) => `<div class="col"><div class="colh"><b>${name}</b><span class="muted small" style="font-weight:600">${list.length} task${list.length === 1 ? '' : 's'}${ag.length ? ' · ' + ag.length + ' event' + (ag.length === 1 ? '' : 's') : ''}</span></div>
-    ${ag.length ? `<div class="evs">${ag.map(evRow).join('')}</div>` : ''}
-    ${list.length ? list.map(taskCard).join('') : '<div class="empty">No tasks.</div>'}</div>`;
-  return `<div class="pad">
-    ${header('Tasks + family calendar', 'Today', `<a class="rbtn" href="../" aria-label="Open Task Boards">${ICON.ext}</a>`)}
-    <button class="card weekstrip" data-tab="cal" aria-label="Open the family calendar">${week.join('')}</button>
-    ${col('Today', td, agendaOn(TODAY))}
-    ${col('Tomorrow', tm, agendaOn(TOM))}
-    ${later.length ? `<div class="card list"><div class="lab" style="margin-bottom:2px">Later this week</div>${later.slice(0, 6).map((e) => `<div class="ev"><i style="background:${e.c}"></i><div style="flex:1;min-width:0"><div class="t">${esc(e.t)}</div><div class="muted small">${esc(e.s)}</div></div><span class="muted small">${DOW3[parse(e.d).getDay()].slice(0, 3)} ${parse(e.d).getDate()}</span></div>`).join('')}</div>` : ''}
+  const n = new Date();
+  return `<div class="pad tbpad">
+    ${header(DOW[n.getDay()] + ', ' + MON[n.getMonth()] + ' ' + n.getDate(), 'Task Boards', `<a class="rbtn" href="../" aria-label="Open Task Boards">${ICON.ext}</a>`, 'tasks')}
+    ${board('Today', td.filter((t) => t.due < TODAY).length ? td.filter((t) => t.due < TODAY).length + ' overdue' : 'Due today', '#34C759', SUN_I, td, agendaOn(TODAY))}
+    ${board('Tomorrow', fmtD(TOM), '#007AFF', TOM_I, tm, agendaOn(TOM))}
+    ${later.length ? `<section class="tbboard" style="--c:#7A4EB7"><div class="bh"><span class="bi">${GLYPH.cal(22).replace(/#7A4EB7|#E8DAEB|#FFCB24|#0037A2|#FF3B30/g, '#fff')}</span><div class="grow"><h2>Later this week</h2><p>Family calendar</p></div></div><div class="evs">${later.slice(0, 6).map((e) => evRow(Object.assign({}, e, { time: DOW3[parse(e.d).getDay()].slice(0, 3) + ' ' + parse(e.d).getDate() }))).join('')}</div></section>` : ''}
     <div class="legend">${boards.map((b) => `<span><i style="background:${BOARD_COLORS[b.color] || '#8E8E93'}"></i>${esc(b.title || b.name)}</span>`).join('')}</div>
   </div>`;
 }
+/* ---------- Kaloria — styled like Kaloria ---------- */
 function kcalCard() {
   const k = kcalToday();
-  return `<div class="card">
-      <a href="../kaloria/" class="lab" style="color:var(--green);margin-bottom:10px">${ICON.fork}Calories today</a>
-      <div class="ringrow">${ring(k.budget ? k.eaten / k.budget : 0, 'url(#kg)', num(k.left), k.left >= 0 ? 'kcal left' : 'kcal over', true)}
-        <div class="kv"><div><span>Limit</span><b>${num(k.limit)}</b></div><div><span>Eaten</span><b style="color:var(--orange)">${num(k.eaten)}</b></div><div><span>Activity</span><b style="color:var(--green)">+${num(k.active)}</b></div><div><span>Budget</span><b>${num(k.budget)}</b></div></div></div>
-    </div>`;
+  const C = 2 * Math.PI * 70, p = Math.max(0, Math.min(1, k.budget ? k.eaten / k.budget : 0)), u = 'kr' + (++GID);
+  return `<section class="kcard kring">
+    <svg viewBox="0 0 170 170" width="170" height="170" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1CC8FF"/><stop offset="1" stop-color="#22D3A6"/></linearGradient></defs>
+      <circle cx="85" cy="85" r="70" fill="none" stroke="var(--k-fill)" stroke-width="14"/>
+      <circle cx="85" cy="85" r="70" fill="none" stroke="${k.left < 0 ? '#FF3B30' : `url(#${u})`}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(p * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 85 85)"/></svg>
+    <div class="kc"><b>${num(Math.abs(k.left))}</b><span>${k.left >= 0 ? 'kcal left' : 'kcal over'}</span></div>
+    <div class="kkv"><div><span>Limit</span><b>${num(k.limit)}</b></div><div><span>Eaten</span><b>${num(k.eaten)}</b></div><div><span>Activity</span><b style="color:var(--k-green)">+${num(k.active)}</b></div></div>
+  </section>`;
 }
 function viewKcal() {
   const M = metricsBy();
-  const rec = latest(M.recovery_pct), sl = latest(M.sleep_h), hrv = latest(M.hrv);
-  const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks']];
+  const rec = latest(M.recovery_pct), sl = latest(M.sleep_h), hrv = latest(M.hrv), strain = latest(M.strain);
+  const MEALS = [['breakfast', 'Breakfast', '#FF9500'], ['lunch', 'Lunch', '#34C759'], ['dinner', 'Dinner', '#5856D6'], ['snack', 'Snacks', '#FF2D55']];
   const byMeal = {}; S.d.entries.filter((e) => e.day === TODAY).forEach((e) => { byMeal[e.meal] = (byMeal[e.meal] || 0) + Number(e.kcal || 0); });
   const { morCell, gymCell, alcCell } = habitFns();
   const days = Array.from({ length: 7 }, (_, i) => iso(addDays(new Date(), i - 6)));
-  const hrow = (name, fn) => { const cells = days.map(fn); const n = cells.filter((x) => x && x.ok).length;
-    return `<span class="hn">${name}</span>${cells.map((x, i) => `<i style="background:${x ? x.c : '#EFEFF4'};${days[i] === TODAY ? 'box-shadow:inset 0 0 0 1.5px #1C1C1E' : ''}"></i>`).join('')}<b>${n}</b>`; };
-  return `<div class="pad">
-    ${header('Calories · recovery · habits', 'Kaloria', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`)}
+  const hrow = (name, fn) => { const cells = days.map(fn); const nn = cells.filter((x) => x && x.ok).length;
+    return `<span class="hn">${name}</span>${cells.map((x, i) => `<i style="background:${x ? x.c : 'var(--k-fill2)'};${days[i] === TODAY ? 'box-shadow:inset 0 0 0 1.5px var(--k-text)' : ''}"></i>`).join('')}<b>${nn}</b>`; };
+  const n = new Date();
+  return `<div class="pad kpad">
+    ${header(DOW[n.getDay()] + ', ' + MON[n.getMonth()] + ' ' + n.getDate(), 'Kaloria', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`, 'health')}
     ${kcalCard()}
-    <div class="card list">
-      <div class="row" style="margin-bottom:2px"><span class="lab">Meals</span><a href="../kaloria/" class="small" style="color:var(--blue);font-weight:600">Log food</a></div>
-      ${MEALS.map(([id, l]) => `<div class="it mealrow"><div class="tx"><div class="t">${l}</div></div><span style="font-size:16px;font-weight:600;${byMeal[id] ? '' : 'color:var(--ink3);font-weight:500'}">${byMeal[id] ? num(byMeal[id]) + ' kcal' : 'Not logged'}</span></div>`).join('')}
+    <div class="kmeals">${MEALS.map(([id, l, c]) => `<a class="kmeal" href="../kaloria/"><span class="badge" style="background:${c}1f;color:${c}">${l[0]}</span><span class="grow"><span class="t">${l}</span><span class="s">${byMeal[id] ? num(byMeal[id]) + ' kcal' : 'Not logged'}</span></span><span class="kplus">+</span></a>`).join('')}</div>
+    <div class="ktiles">
+      <div class="ktile"><span>Recovery</span><b style="color:${rec.v == null ? 'inherit' : rec.v < 34 ? 'var(--k-red)' : rec.v < 67 ? '#FF9500' : 'var(--k-green)'}">${rec.v == null ? '—' : num(rec.v) + '%'}</b></div>
+      <div class="ktile"><span>Sleep</span><b style="color:${sl.v != null && sl.v < 6 ? 'var(--k-red)' : 'inherit'}">${fmtH(sl.v)}</b></div>
+      <div class="ktile"><span>HRV</span><b>${hrv.v == null ? '—' : num(hrv.v)}</b></div>
+      <div class="ktile"><span>Strain</span><b>${strain.v == null ? '—' : num(strain.v, 1)}</b></div>
     </div>
-    <div class="trio">
-      <div><span class="muted small">Recovery</span><b style="color:${rec.v == null ? 'var(--ink)' : rec.v < 34 ? 'var(--red)' : rec.v < 67 ? 'var(--amber)' : 'var(--green)'}">${rec.v == null ? '—' : num(rec.v) + '%'}</b></div>
-      <div><span class="muted small">Sleep</span><b style="color:${sl.v != null && sl.v < 6 ? 'var(--red)' : 'var(--ink)'}">${fmtH(sl.v)}</b></div>
-      <div><span class="muted small">HRV</span><b>${hrv.v == null ? '—' : num(hrv.v)}</b></div>
+    <div class="kcaption">Habits · last 7 days</div>
+    <section class="kcard"><div class="h7">${hrow('Mornings', morCell)}${hrow('Gym', gymCell)}${hrow('Alcohol-free', alcCell)}</div></section>
+    <button class="ksecondary" data-tab="health" data-full="1">Full health dashboard</button>
+  </div>`;
+}
+/* ---------- Calendar — styled like the family calendar ---------- */
+function viewCalPage() {
+  const now = new Date();
+  if (!S.calMonth) S.calMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const m0 = S.calMonth;
+  const people = S.d.people || [];
+  const pc = calColor();
+  const school = Array.isArray(S.d.priv.school) ? S.d.priv.school : [];
+  const trips = Array.isArray(S.d.priv.trips) ? S.d.priv.trips : [];
+  const evs = (S.d.events || []).filter((e) => S.calWho === 'all' || e.who === S.calWho || (e.members || []).includes(S.calWho));
+  const noSchool = (d) => school.some((r) => d >= r[0] && d <= r[1]);
+  const tripOn = (d) => trips.find((t) => d >= (t.arrive || t.start) && d <= t.end);
+  const startGrid = addDays(m0, -((m0.getDay() + 6) % 7));
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const dt = addDays(startGrid, i); const d = iso(dt);
+    if (i >= 35 && dt.getMonth() !== m0.getMonth()) break;
+    const out = dt.getMonth() !== m0.getMonth(), col = i % 7, we = col >= 5;
+    const tr = tripOn(d), sch = noSchool(d);
+    const prev = iso(addDays(dt, -1)), next = iso(addDays(dt, 1));
+    const cls = ['day'];
+    if (out) cls.push('out'); if (we) cls.push('we'); if (LV_HOLIDAYS[d]) cls.push('hol'); if (d === TODAY) cls.push('today');
+    let bar = '';
+    if (tr) { const from = col === 0 || tripOn(prev) !== tr, to = col === 6 || tripOn(next) !== tr; bar = `<em class="tbar ${tr.opt ? 'opt' : ''} ${from ? 'from' : ''} ${to ? 'to' : ''}">${from && !out ? esc(tr.city || tr.name) : ''}</em>`; }
+    else if (sch) { const from = col === 0 || !noSchool(prev), to = col === 6 || !noSchool(next); bar = `<em class="sbar2 ${from ? 'from' : ''} ${to ? 'to' : ''}"></em>`; }
+    const dots = evs.filter((e) => d >= e.from_date && d <= e.to_date).slice(0, 3).map((e) => `<i class="${e.confirmed ? '' : 'plan'}" style="--c:${calColor(e)}"></i>`).join('');
+    cells.push(`<div class="${cls.join(' ')}"><span>${dt.getDate()}</span>${dots ? `<u>${dots}</u>` : ''}${bar}</div>`);
+  }
+  const horizon = iso(addDays(now, 60));
+  const up = [];
+  Object.entries(LV_HOLIDAYS).forEach(([d, nm]) => { if (d >= TODAY && d <= horizon) up.push({ d, t: nm, s: 'Public holiday in Latvia', cls: 'h' }); });
+  (S.d.events || []).forEach((e) => { if (e.to_date >= TODAY && e.from_date <= horizon) { const p = people.find((x) => x.id === e.who); up.push({ d: e.from_date, t: e.title, s: (p ? p.name : '') + (e.from_date !== e.to_date ? ' · ' + fmtD(e.from_date) + '–' + fmtD(e.to_date) : '') + (e.at_time ? ' · ' + e.at_time.slice(0, 5) : ''), c: calColor(e), plan: !e.confirmed, cls: 'e' }); } });
+  school.forEach((r) => { if (r[1] >= TODAY && r[0] <= horizon) up.push({ d: r[0], t: r[2] || 'No school', s: 'School' + (r[0] !== r[1] ? ' · ' + fmtD(r[0]) + '–' + fmtD(r[1]) : ''), cls: 's' }); });
+  trips.forEach((t) => { if (t.end >= TODAY && (t.arrive || t.start) <= horizon) up.push({ d: t.arrive || t.start, t: (t.city ? t.city + ' · ' : '') + t.name, s: fmtD(t.start) + '–' + fmtD(t.end) + (t.opt ? ' · planned' : ''), cls: t.opt ? 't opt' : 't' }); });
+  up.sort((a, b) => (a.d < b.d ? -1 : 1));
+  return `<div class="pad fcpad">
+    ${header('Family calendar · ' + m0.getFullYear(), 'Calendar', `<div style="display:flex;gap:4px"><button class="farrow" data-cal="-1" aria-label="Previous month">‹</button><button class="farrow" data-cal="1" aria-label="Next month">›</button></div>`, 'cal')}
+    ${people.length ? `<div class="chips"><button class="pchip ${S.calWho === 'all' ? 'on' : ''}" data-who="all">All</button>${people.map((p) => `<button class="pchip ${S.calWho === p.id ? 'on' : ''}" data-who="${p.id}"><i style="background:${pc(p.id)}"></i>${esc(p.name)}</button>`).join('')}</div>` : ''}
+    <section class="fcard">
+      <h2 class="fmonth">${MONTHS[m0.getMonth()]} ${m0.getFullYear()}</h2>
+      <div class="fgrid">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x, i) => `<span class="dow ${i >= 5 ? 'we' : ''}">${x}</span>`).join('')}${cells.join('')}</div>
+    </section>
+    <div class="finfo">
+      <b>Coming up</b>
+      ${up.length ? up.slice(0, 9).map((e) => `<div class="fev"><i class="${e.cls === 'e' ? (e.plan ? 'plan' : '') : 'k-' + e.cls.replace(' ', '-')}" style="${e.c ? '--c:' + e.c : ''}"></i><span>${esc(e.t)}<small>${esc(e.s)}</small></span><span class="fd">${fmtD(e.d)}</span></div>`).join('') : '<div class="fev"><span>Nothing in the next 60 days</span></div>'}
     </div>
-    <div class="card">
-      <div class="row" style="margin-bottom:10px"><span class="lab">Last 7 days</span><span class="muted small">${days.map((d) => DOW3[parse(d).getDay()][0]).join(' ')}</span></div>
-      <div class="h7">${hrow('Mornings', morCell)}${hrow('Gym', gymCell)}${hrow('Alcohol-free', alcCell)}</div>
-    </div>
-    <button class="card morebtn" data-tab="health">Full health dashboard<span>›</span></button>
+    <div class="flegend"><span><i style="background:#FFCB24"></i>Trip</span><span><i style="background:#E8DAEB"></i>Planned</span><span><i style="background:#7A4EB7"></i>School break</span><span><i class="dot" style="background:#FF3B30"></i>Today</span></div>
   </div>`;
 }
 
@@ -659,55 +914,6 @@ const LV_HOLIDAYS = {
   '2026-01-01': 'New Year', '2026-04-03': 'Good Friday', '2026-04-05': 'Easter', '2026-04-06': 'Easter Monday', '2026-05-01': 'Labour Day', '2026-05-04': 'Restoration of Independence', '2026-06-23': 'Līgo', '2026-06-24': 'Jāņi', '2026-11-18': 'Proclamation Day', '2026-12-24': 'Christmas Eve', '2026-12-25': 'Christmas', '2026-12-26': 'Second Christmas Day', '2026-12-31': 'New Year’s Eve',
   '2027-01-01': 'New Year', '2027-03-26': 'Good Friday', '2027-03-28': 'Easter', '2027-03-29': 'Easter Monday', '2027-05-01': 'Labour Day', '2027-05-04': 'Restoration of Independence', '2027-06-23': 'Līgo', '2027-06-24': 'Jāņi', '2027-11-18': 'Proclamation Day', '2027-12-24': 'Christmas Eve', '2027-12-25': 'Christmas', '2027-12-26': 'Second Christmas Day', '2027-12-31': 'New Year’s Eve'
 };
-function viewCalendar() {
-  const now = new Date();
-  if (!S.calMonth) S.calMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const m0 = S.calMonth;
-  const people = S.d.people || [];
-  const linked = people.length > 0;
-  const pc = {}; people.forEach((p, i) => { pc[p.id] = PERSON_COLORS[i % PERSON_COLORS.length]; });
-  const school = Array.isArray(S.d.priv.school) ? S.d.priv.school : [];
-  const trips = Array.isArray(S.d.priv.trips) ? S.d.priv.trips : [];
-  const evs = (S.d.events || []).filter((e) => S.calWho === 'all' || e.who === S.calWho || (e.members || []).includes(S.calWho));
-  const inBreak = (d) => school.some((r) => d >= r[0] && d <= r[1] && /каникул|break|holiday/i.test(r[2] || ''));
-  const noSchool = (d) => school.some((r) => d >= r[0] && d <= r[1]);
-  const startGrid = addDays(m0, -((m0.getDay() + 6) % 7));
-  const cells = [];
-  for (let i = 0; i < 42; i++) {
-    const dt = addDays(startGrid, i); const d = iso(dt);
-    if (i >= 35 && dt.getMonth() !== m0.getMonth()) break;
-    const out = dt.getMonth() !== m0.getMonth();
-    const br = noSchool(d);
-    const col = i % 7;
-    const prevBr = col > 0 && noSchool(iso(addDays(dt, -1)));
-    const nextBr = col < 6 && noSchool(iso(addDays(dt, 1)));
-    const dots = evs.filter((e) => d >= e.from_date && d <= e.to_date).slice(0, 3).map((e) => pc[e.who] || '#8E8E93');
-    if (trips.some((t) => d >= (t.arrive || t.start) && d <= t.end && !t.opt)) dots.push('#0A84FF');
-    cells.push(`<div class="dc ${out ? 'out' : ''} ${LV_HOLIDAYS[d] ? 'hol' : ''} ${d === TODAY ? 'today' : ''} ${br ? 'br' : ''} ${br && !prevBr ? 'bs' : ''} ${br && !nextBr ? 'be' : ''}"><span class="dn">${dt.getDate()}</span><span class="dots">${dots.slice(0, 3).map((c) => `<i style="background:${c}"></i>`).join('')}</span></div>`);
-  }
-  const horizon = iso(addDays(now, 60));
-  const up = [];
-  Object.entries(LV_HOLIDAYS).forEach(([d, n]) => { if (d >= TODAY && d <= horizon) up.push({ d, t: n, s: 'Public holiday in Latvia', c: '#FF3B30' }); });
-  (S.d.events || []).forEach((e) => { if (e.to_date >= TODAY && e.from_date <= horizon) { const p = people.find((x) => x.id === e.who); up.push({ d: e.from_date, t: e.title, s: (p ? p.name : '') + (e.from_date !== e.to_date ? ' · ' + fmtD(e.from_date) + '–' + fmtD(e.to_date) : '') + (e.at_time ? ' · ' + e.at_time.slice(0, 5) : ''), c: pc[e.who] || '#8E8E93' }); } });
-  school.forEach((r) => { if (r[1] >= TODAY && r[0] <= horizon) up.push({ d: r[0], t: r[2] || 'No school', s: 'School' + (r[0] !== r[1] ? ' · ' + fmtD(r[0]) + '–' + fmtD(r[1]) : ''), c: '#34C759' }); });
-  trips.forEach((t) => { if (t.end >= TODAY && (t.arrive || t.start) <= horizon) up.push({ d: t.arrive || t.start, t: (t.city ? t.city + ' · ' : '') + t.name, s: fmtD(t.start) + '–' + fmtD(t.end) + (t.opt ? ' · tentative' : ''), c: '#0A84FF' }); });
-  up.sort((a, b) => (a.d < b.d ? -1 : 1));
-  return `<div class="pad">
-    ${header('Family calendar · ' + m0.getFullYear(), MONTHS[m0.getMonth()], `<div style="display:flex;gap:8px;margin-bottom:2px"><button class="rbtn sm" data-cal="-1" aria-label="Previous month">${ICON.prev}</button><button class="rbtn sm" data-cal="1" aria-label="Next month">${ICON.next}</button></div>`)}
-    ${linked ? `<div class="chips"><button class="pchip ${S.calWho === 'all' ? 'on' : ''}" data-who="all">All</button>${people.map((p) => `<button class="pchip ${S.calWho === p.id ? 'on' : ''}" data-who="${p.id}"><i style="background:${pc[p.id]}"></i>${esc(p.name)}</button>`).join('')}</div>`
-      : `<div class="note" style="margin:0">Family events didn’t load. Pull to refresh or sign out and back in.</div>`}
-    <div class="card" style="padding:14px 10px 10px">
-      <div class="wk"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span style="color:var(--red)">Sat</span><span style="color:var(--red)">Sun</span></div>
-      <div class="grid">${cells.join('')}</div>
-      <div class="legend" style="margin-top:10px"><span><i style="background:#D8F3DF"></i>No school</span><span><i style="border:1.5px solid var(--red);border-radius:50%"></i>LV holiday</span>${trips.length ? '<span><i style="background:#0A84FF;border-radius:50%"></i>Trip</span>' : ''}</div>
-    </div>
-    <div class="card list">
-      <div class="lab" style="margin-bottom:2px">Coming up</div>
-      ${up.length ? up.slice(0, 8).map((e) => `<div class="ev"><i style="background:${e.c}"></i><div style="flex:1;min-width:0"><div class="t">${esc(e.t)}</div><div class="muted small">${esc(e.s)}</div></div><span class="muted small">${fmtD(e.d)}</span></div>`).join('') : '<div class="empty">Nothing in the next 60 days.</div>'}
-    </div>
-  </div>`;
-}
-
 function viewMore() {
   const tasksLeft = S.d ? tasksFor(TODAY).length : 0;
   const ed = S.d ? (S.d.edItems || [])
@@ -753,9 +959,14 @@ function bindAuth() {
 
 /* ---------- events ---------- */
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-chk],[data-tab],[data-page],[data-act],[data-cal],[data-who],#scrim');
+  const t = e.target.closest('[data-chk],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
   if (!t) return;
   if (t.id === 'scrim') return closeSheet();
+  if (t.dataset.mact) { if (t.disabled) return; return morningAct(t.dataset.mact, Object.assign({}, t.dataset)); }
+  if (t.dataset.mtip) { MS.mtip = MS.mtip === t.dataset.mtip ? null : t.dataset.mtip; render(); return; }
+  if (t.dataset.mday) { MS.mday = t.dataset.mday; render(); return; }
+  if (t.dataset.mnav) { const n = addK(curMorningKey(), Number(t.dataset.mnav)); MS.mday = n >= TODAY ? null : n; render(); return; }
+  if (t.dataset.act === 'rest0') { clearInterval(restTimer); const rb = document.getElementById('restBox'); if (rb) rb.hidden = true; return; }
   if (t.dataset.chk) {
     const id = t.dataset.chk;
     const it = routine().find((i) => i.id === id);
@@ -769,10 +980,8 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.tab) {
     const tab = t.dataset.tab;
     if (tab === 'more') return openSheet();
-    if (tab === 'tasks') return go('home', 1);
-    if (tab === 'health' && !isDesk() && !t.classList.contains('morebtn') && !(S.tab === 'home' && S.page === 2)) return go('home', 2);
-    if (tab === 'home') return go('home', 0);
-    return go(tab, S.page);
+    if (tab === 'health' && (t.dataset.full || (S.tab === 'home' && S.page === 2 && !isDesk()))) return go('health', S.page);
+    return go('home', PAGE_OF[tab]);
   }
   if (t.dataset.page) return goPage(Number(t.dataset.page));
   if (t.dataset.cal) { S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + Number(t.dataset.cal), 1); render(); return; }
@@ -793,7 +1002,7 @@ const easeFn = (t) => { // matches cubic-bezier(.32,.72,0,1) closely
   let x = t; for (let i = 0; i < 6; i++) { const f = ((ax * x + bx) * x + cx) * x - t, d = (3 * ax * x + 2 * bx) * x + cx; if (Math.abs(d) < 1e-6) break; x -= f / d; }
   return ((ay * x + by) * x + cy) * x;
 };
-const POS = (tab, page) => (tab === 'home' ? [0, 1, 2][page] || 0 : { health: 2.5, cal: 3 }[tab]);
+const POS = (tab, page) => (tab === 'home' ? page : 2.5);
 let busy = false;
 function slidePager(p, instant) {
   const pager = $('#pager'); if (!pager) return;
@@ -852,7 +1061,7 @@ let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user && Date.now() - S.loadedAt > 60000) load(); });
 
-window.matchMedia('(min-width:1100px)').addEventListener('change', () => { if (S.d) render(); });
+window.matchMedia(DESK_Q).addEventListener('change', () => { if (S.d) render(); });
 
 /* ---------- demo ---------- */
 function demoData() {
