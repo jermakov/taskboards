@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Таски-Доски">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<link rel="icon" type="image/png" href="icon-192.png?v=4">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=5">
+<link rel="icon" type="image/png" href="icon-192.png?v=5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -239,6 +239,27 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 
 <style>
 /* ===== Reminders skin ===== */
+#login{position:fixed;inset:0;z-index:95;overflow-y:auto;background:#0A0F1C;-webkit-overflow-scrolling:touch}
+#login[hidden]{display:none}
+html.login-open,html.login-open body{overflow:hidden}
+.login{--glow1:#4FB4FF;--glow2:#3D6BFF;--glow3:#6A5CFF;position:relative;min-height:100dvh;overflow:hidden;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;
+ background:radial-gradient(120% 55% at 18% 6%,rgba(79,180,255,.55),transparent 62%),radial-gradient(90% 45% at 100% 42%,rgba(61,107,255,.5),transparent 70%),radial-gradient(90% 45% at 0% 100%,rgba(106,92,255,.32),transparent 70%),#0A0F1C;
+ padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.login::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-radial-gradient(circle at 82% 88%,rgba(255,255,255,.035) 0 1px,transparent 1px 30px)}
+.login .wm{position:absolute;right:-86px;bottom:-70px;width:330px;height:330px;color:#fff;opacity:.08;pointer-events:none}
+.login .lx{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.72);background:none;border:0;z-index:2}
+.login .form{position:relative;margin-top:27.5vh;display:flex;flex-direction:column;max-width:420px;width:100%}
+.login .icon{width:84px;height:84px;border-radius:22.37%;box-shadow:0 5px 15px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.12)}
+.login h1{margin:22px 0 32px;font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-.02em;color:#fff}
+.login .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.login input{height:54px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);padding:0 16px;font:inherit;font-size:17px;color:#fff;outline:none;width:100%}
+.login input+label+input{margin-top:16px}
+.login input::placeholder{color:rgba(235,235,245,.55)}
+.login input:focus{border-color:rgba(255,255,255,.38);background:rgba(255,255,255,.10)}
+.login .lbtn{height:56px;margin-top:18px;border:0;border-radius:16px;background:#fff;color:#0B0F1A;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.login .lbtn:active{transform:scale(.98)}.login .lbtn:disabled{opacity:.7}
+.login .lmsg{margin:12px 0 0;font-size:14px;line-height:1.4;color:#FF8A8A;text-align:center}.login .lmsg.ok{color:rgba(255,255,255,.72)}
+.login .llink{margin-top:16px;align-self:center;background:none;border:0;color:rgba(255,255,255,.72);font:inherit;font-size:15px;min-height:44px;padding:0 8px;cursor:pointer}
 #boards{scrollbar-width:none}#boards::-webkit-scrollbar{display:none}
 body.tspace #boards{flex-wrap:wrap}
 .kmorn{--kal:var(--teal)}
@@ -1109,7 +1130,37 @@ const RU=m=>{m=String(m||'');const t=[[/invalid login/i,'Wrong email or password
  [/signups? not allowed|signup.*disabled/i,'Sign-ups are disabled in Supabase settings'],[/at least 6|password should/i,'Password must be at least 6 characters'],
  [/email not confirmed/i,'Email not confirmed: email confirmation is on in Supabase'],[/rate limit|too many/i,'Too many attempts, wait a minute'],
  [/invalid.*email|unable to validate email/i,'Check the email'],[/fetch|network/i,'Can’t reach the server']];for(const[r,x]of t)if(r.test(m))return x;return m};
-function acct(mode='in',msg='',ok=false){
+/* ---------- full-screen sign-in (Jermakov Stack template) ---------- */
+const LWM='<svg class="wm" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Таски-Доски"><g transform="translate(0 6.6)"><rect x="14.5" y="18.5" width="22" height="48.8" rx="6" fill="currentColor" fill-opacity="0.24"/><rect x="17" y="21" width="17" height="9" rx="3.2" fill="currentColor"/><rect x="17" y="32.6" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="17" y="44.2" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="17" y="55.8" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="39" y="18.5" width="22" height="48.8" rx="6" fill="currentColor" fill-opacity="0.24"/><rect x="41.5" y="21" width="17" height="9" rx="3.2" fill="currentColor"/><rect x="41.5" y="32.6" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="63.5" y="18.5" width="22" height="48.8" rx="6" fill="currentColor" fill-opacity="0.24"/><rect x="66" y="21" width="17" height="9" rx="3.2" fill="currentColor"/><rect x="66" y="32.6" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="66" y="44.2" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="41.5" y="44.2" width="17" height="9" rx="3.2" fill="currentColor"/></g></svg>';
+const LICON='<svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Таски-Доски"><rect width="100" height="100" fill="#2F4459"/><defs><linearGradient id="jk-tsk" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="86" y2="0"><stop offset="0" stop-color="#4FB4FF"/><stop offset="1" stop-color="#3D6BFF"/></linearGradient></defs><g transform="translate(0 6.6)"><rect x="14.5" y="18.5" width="22" height="48.8" rx="6" fill="rgba(255,255,255,0.09)"/><rect x="17" y="21" width="17" height="9" rx="3.2" fill="url(#jk-tsk)"/><rect x="17" y="32.6" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="17" y="44.2" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="17" y="55.8" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="39" y="18.5" width="22" height="48.8" rx="6" fill="rgba(255,255,255,0.09)"/><rect x="41.5" y="21" width="17" height="9" rx="3.2" fill="url(#jk-tsk)"/><rect x="41.5" y="32.6" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="63.5" y="18.5" width="22" height="48.8" rx="6" fill="rgba(255,255,255,0.09)"/><rect x="66" y="21" width="17" height="9" rx="3.2" fill="url(#jk-tsk)"/><rect x="66" y="32.6" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="66" y="44.2" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="40" y="45.4" width="17" height="9" rx="3.2" fill="rgba(0,0,0,0.14)"/><rect x="41.5" y="44.2" width="17" height="9" rx="3.2" fill="#D6ECFF"/></g></svg>';
+function loginScreen(mode='in',msg='',ok=false){
+ let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.append(el)}
+ const reg=mode=='up';
+ el.innerHTML=`<main class="login">${LWM}<button class="lx" type="button" aria-label="Close" data-l="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ <form class="form" id="lform">${LICON}<h1>Таски-Доски</h1>
+ ${reg?'<label class="sr" for="ln">Name</label><input id="ln" autocomplete="name" placeholder="Name" required>':''}
+ <label class="sr" for="le">Email</label><input id="le" type="email" inputmode="email" autocomplete="${reg?'email':'username'}" placeholder="Email" required>
+ <label class="sr" for="lp">Password</label><input id="lp" type="password" autocomplete="${reg?'new-password':'current-password'}" minlength="6" placeholder="Password" required>
+ <button type="submit" class="lbtn" id="lbtn">${reg?'Create account':'Sign in'}</button>
+ ${msg?`<p class="lmsg ${ok?'ok':''}">${esc(msg)}</p>`:''}
+ <button type="button" class="llink" data-l="${reg?'in':'up'}">${reg?'I already have an account':'Create an account'}</button></form></main>`;
+ el.hidden=false;document.documentElement.classList.add('login-open');
+ const tc=[...document.querySelectorAll('meta[name=theme-color]')];el._tc=el._tc||tc.map(m=>m.content);tc.forEach(m=>m.content='#0A0F1C');
+ const close=()=>{el.hidden=true;document.documentElement.classList.remove('login-open');tc.forEach((m,i)=>m.content=el._tc[i])};
+ el.onclick=e=>{const a=e.target.closest('[data-l]');if(!a)return;if(a.dataset.l=='close')return close();loginScreen(a.dataset.l)};
+ el.onkeydown=e=>{if(e.key=='Escape')close()};
+ const f=el.querySelector('#lform');
+ f.onsubmit=async e=>{e.preventDefault();const b=el.querySelector('#lbtn');b.disabled=true;b.textContent='Wait…';
+  const em=el.querySelector('#le').value.trim(),pw=el.querySelector('#lp').value;
+  if(reg){const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{data:{name:el.querySelector('#ln').value.trim()}}});
+   if(error)return loginScreen('up',RU(error.message));
+   if(!data.session)return loginScreen('in','Account created, but email confirmation is on in Supabase — turn it off, otherwise you can’t sign in');
+   close();await cloud.start(data.user);toast('Account created, boards are syncing')}
+  else{const{data,error}=await sb.auth.signInWithPassword({email:em,password:pw});
+   if(error)return loginScreen('in',RU(error.message));
+   close();await cloud.start(data.user);toast('Signed in, boards are syncing')}};
+ setTimeout(()=>{const i=el.querySelector(reg?'#ln':'#le');i&&i.focus({preventScroll:true})},50)}
+function acct(mode='in',msg='',ok=false){if(!cloud.user){if(!ov.hidden){ov.classList.remove('show');setTimeout(()=>{ov.hidden=true;sh.innerHTML=''},300)}return loginScreen(mode,msg,ok)}
  const u=cloud.user;let body;
  if(u){const nm=u.user_metadata&&u.user_metadata.name;
   body=`<div class="g"><div class="row"><span class="ico" style="--c:var(--green)">${sv('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/>',17,2.3)}</span><span class="l">${nm?`<b>${esc(nm)}</b><br>`:''}<span style="color:var(--ink2);font-size:14px">${esc(u.email||'')}</span></span></div></div>
