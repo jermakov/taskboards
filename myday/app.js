@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
 'use strict';
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
 const CFG = window.BOARDS_CFG || {};
@@ -48,17 +48,17 @@ const ICON = {
   send: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
   sparkW: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'
 };
-/* app glyphs: the picture inside each app icon, no tile */
-let GID = 0;
+/* app glyphs: one colour (currentColor) in two tones, like SF Symbols “hierarchical” */
 const GLYPH = {
-  home: (s = 28, u = 'gm' + (++GID)) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A2F"/><stop offset="1" stop-color="#F5A623"/></linearGradient></defs><path d="M38 14.5A38 38 0 1 0 62 14.5" fill="none" stroke="url(#${u})" stroke-width="12" stroke-linecap="round"/><path d="M31 52l13 13 26-27" fill="none" stroke="#1C1C1E" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  tasks: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect x="12" y="12" width="22" height="18" rx="5" fill="#FFCB24"/><rect x="12" y="33" width="22" height="16" rx="5" fill="#FFE59A"/><rect x="12" y="52" width="22" height="16" rx="5" fill="#FFE59A"/><rect x="12" y="71" width="22" height="16" rx="5" fill="#FFE59A"/><rect x="39" y="12" width="22" height="18" rx="5" fill="#34C759"/><rect x="39" y="33" width="22" height="16" rx="5" fill="#A8E6B8"/><rect x="66" y="12" width="22" height="18" rx="5" fill="#FF2D55"/><rect x="66" y="33" width="22" height="16" rx="5" fill="#FFADBC"/><rect x="66" y="52" width="22" height="16" rx="5" fill="#FFADBC"/></svg>`,
-  health: (s = 28, u = 'gk' + (++GID)) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${u}" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="84"><stop offset="0" stop-color="#1CC8FF"/><stop offset="1" stop-color="#22D3A6"/></linearGradient></defs><circle cx="50" cy="50" r="33" fill="none" stroke="#2F4459" stroke-opacity=".10" stroke-width="13"/><path d="M71.2 26.7A33 33 0 1 0 71.2 73.3" fill="none" stroke="url(#${u})" stroke-width="13" stroke-linecap="round"/><circle cx="71.6" cy="73.3" r="7.6" fill="#3BF1CB"/><text x="50" y="61.5" text-anchor="middle" font-family="-apple-system,Inter,sans-serif" font-weight="800" font-size="32" fill="url(#${u})">K</text></svg>`,
-  cal: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="16" width="44" height="13" rx="6.5" fill="#7A4EB7"/><rect x="60" y="16" width="20" height="13" rx="6.5" fill="#E8DAEB"/><rect x="10" y="36" width="20" height="13" rx="6.5" fill="#E8DAEB"/><rect x="36" y="36" width="54" height="13" rx="6.5" fill="#FFCB24"/><rect x="10" y="56" width="42" height="13" rx="6.5" fill="#0037A2"/><circle cx="66" cy="62.5" r="7" fill="#FF3B30"/><rect x="10" y="76" width="24" height="13" rx="6.5" fill="#FFCB24"/><rect x="40" y="76" width="50" height="13" rx="6.5" fill="#7A4EB7"/></svg>`,
-  more: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect x="14" y="14" width="30" height="30" rx="9" fill="#AF52DE"/><rect x="56" y="14" width="30" height="30" rx="9" fill="#1C1C1E"/><rect x="14" y="56" width="30" height="30" rx="9" fill="#FFCB24"/><rect x="56" y="56" width="30" height="30" rx="9" fill="#C7C7CC"/></svg>`,
-  editorix: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><path d="M30 20h40a10 10 0 0 1 0 20H42v20h28a10 10 0 0 1 0 20H30a10 10 0 0 1-10-10V30a10 10 0 0 1 10-10z" fill="#1C1C1E"/><path d="M50 42v16l14-8z" fill="#1C1C1E"/></svg>`
+  home: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="12"/><path d="M50 12a38 38 0 1 1-36.1 26.3" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round"/><path d="M33 51l12 12 23-25" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  tasks: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><rect x="8" y="10" width="24" height="22" rx="6"/><rect x="8" y="37" width="24" height="17" rx="5" opacity=".32"/><rect x="8" y="59" width="24" height="17" rx="5" opacity=".32"/><rect x="8" y="81" width="24" height="11" rx="5" opacity=".32"/><rect x="38" y="10" width="24" height="22" rx="6"/><rect x="38" y="37" width="24" height="17" rx="5" opacity=".32"/><rect x="68" y="10" width="24" height="22" rx="6"/><rect x="68" y="37" width="24" height="17" rx="5" opacity=".32"/><rect x="68" y="59" width="24" height="17" rx="5" opacity=".32"/></svg>`,
+  health: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="36" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="13"/><path d="M75.5 24.5A36 36 0 1 0 75.5 75.5" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/><circle cx="75.5" cy="75.5" r="8" fill="currentColor"/><text x="50" y="62" text-anchor="middle" font-family="-apple-system,Inter,sans-serif" font-weight="800" font-size="34" fill="currentColor">K</text></svg>`,
+  cal: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><rect x="8" y="12" width="50" height="15" rx="7.5"/><rect x="64" y="12" width="28" height="15" rx="7.5" opacity=".32"/><rect x="8" y="34" width="22" height="15" rx="7.5" opacity=".32"/><rect x="36" y="34" width="56" height="15" rx="7.5"/><rect x="8" y="56" width="46" height="15" rx="7.5"/><circle cx="69" cy="63.5" r="7.5" opacity=".32"/><rect x="8" y="78" width="26" height="15" rx="7.5" opacity=".32"/><rect x="40" y="78" width="52" height="15" rx="7.5"/></svg>`,
+  more: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><rect x="12" y="12" width="32" height="32" rx="10"/><rect x="56" y="12" width="32" height="32" rx="10" opacity=".32"/><rect x="12" y="56" width="32" height="32" rx="10" opacity=".32"/><rect x="56" y="56" width="32" height="32" rx="10" opacity=".32"/></svg>`,
+  editorix: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><path d="M30 16h40a12 12 0 0 1 0 24H44v20h26a12 12 0 0 1 0 24H30a12 12 0 0 1-12-12V28a12 12 0 0 1 12-12z" opacity=".32"/><path d="M47 40v20l17-10z"/></svg>`,
+  prompter: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><rect x="10" y="22" width="58" height="56" rx="12" opacity=".32"/><path d="M72 42l18-11v38L72 58z"/><rect x="20" y="38" width="36" height="7" rx="3.5"/><rect x="20" y="53" width="24" height="7" rx="3.5"/></svg>`
 };
-const APP_LOGO = { home: () => GLYPH.home(30), health: () => GLYPH.health(30), tasks: () => GLYPH.tasks(30), cal: () => GLYPH.cal(30), more: () => GLYPH.more(28) };
+const APP_LOGO = { home: () => GLYPH.home(28), health: () => GLYPH.health(28), tasks: () => GLYPH.tasks(28), cal: () => GLYPH.cal(28), more: () => GLYPH.more(26) };
 const TAB_ICON = {
   home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.5 10.2 12 3.3l8.5 6.9V20a1.2 1.2 0 0 1-1.2 1.2H15v-6.4H9v6.4H4.7A1.2 1.2 0 0 1 3.5 20z"/></svg>',
   health: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="8.3"/><path d="M10 8v8M10 12l4-4M11.4 10.8 14.5 16" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -98,7 +98,7 @@ async function fetchAll() {
     q(sb.from('editorix_items').select('id,data')),
     q(sb.from('editorix_meta').select('series').maybeSingle()),
     q(sb.from('kaloria_settings').select('*').maybeSingle()),
-    q(sb.from('kaloria_entries').select('day,meal,kcal').gte('day', iso(addDays(now, -1)))),
+    q(sb.from('kaloria_entries').select('day,meal,kcal,name,protein,fat,carbs').gte('day', iso(addDays(now, -1)))),
     q(sb.from('kaloria_activity').select('day,active_kcal,steps').gte('day', iso(addDays(now, -60)))),
     q(sb.from('kaloria_metrics').select('day,key,value').gte('day', iso(addDays(now, -60)))),
     q(sb.from('kaloria_weights').select('day,kg').gte('day', iso(addDays(now, -90))).order('day')),
@@ -357,7 +357,7 @@ function viewMorningBlock() {
   }).join('');
   const title = isToday ? 'Morning' : k0 === addK(TODAY, -1) ? 'Yesterday' : 'Morning ' + parse(k0).getDate();
   return `<div class="kal-morning">
-    <div class="khead"><div><div class="keyebrow">${DOW[parse(k0).getDay()]}, ${fmtD(k0)} · Kaloria › Sport</div><h2>${title}</h2></div>
+    <div class="khead"><div><h2>${title}</h2></div>
       <div class="kbtns"><button class="kround" data-mnav="-1" aria-label="Previous day" ${k0 <= addK(TODAY, -13) ? 'disabled' : ''}>${ICON.prev}</button><button class="kround" data-mnav="1" aria-label="Next day" ${isToday ? 'disabled' : ''}>${ICON.next}</button></div></div>
     ${isToday ? '' : '<p class="kfoot">A past day — mark it after the fact. If you did it, the level goes up right away and today’s plan is recalculated.</p>'}
     <section class="kcard kstats"><div><span>In a row</span><b>${morningStreak(M)}</b><small> days</small></div><div><span>Total mornings</span><b>${total}</b></div><div style="text-align:right"><span>Today</span><b style="font-size:17px;color:${D.deload ? 'var(--k-indigo)' : 'inherit'}">${D.deload ? 'Light day' : 'Normal'}</b></div></section>
@@ -387,7 +387,7 @@ function routine() {
     { id: 'plan', sec: 'e', t: 'Plan tomorrow', m: tomCount ? tomCount + ' tasks on Tomorrow' : 'Move tasks to Tomorrow', time: '21:00' },
     { id: 'wind', sec: 'e', t: 'Wind down', m: 'Screens off, dim the lights', time: '22:30' },
     { id: 'vit_pm', sec: 'e', t: 'Bedtime vitamins', m: 'Evening set', time: '22:45' },
-    { id: 'bed', sec: 'e', t: 'Lights out', m: 'Sleep goal — 7 h', time: '23:30' }
+    { id: 'bed', sec: 'e', t: 'Lights out', m: (bedtimeNow() ? fmtH(bedtimeNow().need) + ' of sleep needed' : 'Sleep goal — 7 h'), time: bedtimeNow() ? bedtimeNow().at : '23:30' }
   ].map((it) => {
     // S.checks[id]: 1 = done · 2 = removed for today · 3 = not done (overrides AUTO)
     const manual = S.checks[it.id] || 0;
@@ -401,55 +401,6 @@ function dayScore() {
   const mDone = dayFull(D) ? 1 : 0;
   return { done: items.filter((i) => i.st === 1).length + mDone, total: items.filter((i) => i.st !== -1).length + 1, items, mDone };
 }
-function coachText() {
-  const { items } = dayScore();
-  const Mx = metricsBy();
-  const rec = latest(Mx.recovery_pct), sl = latest(Mx.sleep_h);
-  const h = new Date().getHours();
-  const D = mState().log[TODAY];
-  const left = D ? planIds(D).filter((id) => !D.res[id]) : [];
-  const head = h < 12
-    ? (dayFull(D) ? 'Dude, morning set is done. Nice.' : left.length ? `Dude, the morning set is waiting — ${left.map((id) => (EX.find((e) => e.id === id) || {}).names[0].toLowerCase()).join(', ')}.` : 'Dude, start the morning.')
-    : h < 18
-      ? (items.filter((i) => i.sec === 'd' && i.st === 0).length ? `Dude, the day isn’t done — ${items.filter((i) => i.sec === 'd' && i.st === 0).map((i) => i.t.toLowerCase()).join(', ')} left.` : 'Dude, the day is done. Nice.')
-      : (items.filter((i) => i.sec === 'e' && i.st === 0).length ? `Dude, ${items.filter((i) => i.sec === 'e' && i.st === 0).length} left for the evening — next: ${items.find((i) => i.sec === 'e' && i.st === 0).t.toLowerCase()}.` : 'Dude, the evening is done. Sleep.');
-  const body = [];
-  if (h >= 12 && D && !dayFull(D) && !daySkipped(D)) body.push('The morning set is still open.');
-  if (rec.v != null) body.push(`Recovery ${num(rec.v)}%${sl.v != null ? ', sleep ' + fmtH(sl.v) : ''}.`);
-  if (rec.v != null) body.push(rec.v < 34 ? 'Keep it light today — a walk, not the gym.' : rec.v < 67 ? "A normal session is fine — don't max out." : 'Green day — go hard.');
-  if (sl.v != null && sl.v < 6) body.push('Short night — lights out by 23:00.');
-  const k = kcalToday();
-  if (k.left < 0) body.push(`You're ${num(-k.left)} kcal over budget.`);
-  return { head, body: body.join(' ') };
-}
-function viewMyDay() {
-  const sc = dayScore(), items = sc.items;
-  const c = coachText();
-  const sec = (key, label, color, icon) => {
-    const all = items.filter((i) => i.sec === key);
-    const list = all.filter((i) => i.st !== -1), gone = all.filter((i) => i.st === -1);
-    const n = list.filter((i) => i.st === 1).length;
-    return `<div class="card list">
-      <div class="row" style="margin-bottom:2px"><span class="lab" style="color:${color}">${icon}${label}</span><span class="muted" style="font-size:15px;font-weight:600">${n}/${list.length}</span></div>
-      ${list.map((i) => `<div class="it ${i.st ? 'd' : ''}">
-        <button class="chk ${i.st === 1 ? 'done' : ''}" data-chk="${i.id}" aria-label="${esc(i.t)}: ${i.st === 1 ? 'done' : 'not done'}">${i.st === 1 ? ICON.check : ''}</button>
-        <div class="tx"><div class="t">${esc(i.t)}${i.fromAuto ? '<span class="auto">AUTO</span>' : ''}</div><div class="m">${i.href ? `<a href="${i.href}" style="color:var(--blue)">${esc(i.m)}</a>` : esc(i.m)}</div></div>
-        <span class="tm">${i.time || ''}</span>
-        <button class="rm" data-rm="${i.id}" aria-label="Remove ${esc(i.t)} for today"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join('')}
-      ${list.length ? '' : '<div class="empty">Nothing planned for today.</div>'}
-      ${gone.length ? `<div class="gone"><span>Removed today: ${gone.map((i) => esc(i.t)).join(', ')}</span>${gone.map((i) => `<button data-restore="${i.id}" aria-label="Restore ${esc(i.t)}">Restore${gone.length > 1 ? ' ' + esc(i.t.split(' ')[0].toLowerCase()) : ''}</button>`).join('')}</div>` : ''}
-    </div>`;
-  };
-  return `<div class="pad">
-    ${header(dayKick() + ' · ' + sc.done + ' of ' + sc.total, 'My Day', `<button class="rbtn" data-act="refresh" aria-label="Refresh">${ICON.refresh}</button>`, 'home')}
-    <div class="card coach"><span class="lab" style="color:var(--amber)">${ICON.spark}Coach</span><p><b>${esc(c.head)}</b> ${esc(c.body)}</p></div>
-    ${viewMorningBlock()}
-    ${sec('d', 'Daytime', 'var(--green)', ICON.day)}
-    ${sec('e', 'Evening', 'var(--indigo)', ICON.moon)}
-    <p class="muted small" style="text-align:center">Tap the circle — done. × — not today, it comes back tomorrow. AUTO = picked up from Kaloria.</p>
-  </div>`;
-}
-
 /* ---------- tasks ---------- */
 function allTasks() {
   const out = [];
@@ -522,7 +473,7 @@ function render() {
         <a href="../kaloria/"><span class="logo">${GLYPH.health(26)}</span>Kaloria<span class="arr">↗</span></a>
         <a href="../"><span class="logo">${GLYPH.tasks(26)}</span>Task Boards<span class="arr">↗</span></a>
         <a href="../editorix/"><span class="logo">${GLYPH.editorix(26)}</span>Editorix<span class="arr">↗</span></a>
-        <span class="soon"><span class="logo">${GLYPH.more(24)}</span>Prompter<span class="muted small">soon</span></span>
+        <span class="soon"><span class="logo">${GLYPH.prompter(26)}</span>Prompter<span class="muted small">soon</span></span>
       </nav>
       <div class="sfoot">
         <button data-act="refresh">${ICON.refresh}<span>Refresh</span><span class="muted small">${S.loadedAt ? new Date(S.loadedAt).toTimeString().slice(0, 5) : ''}</span></button>
@@ -699,8 +650,7 @@ function viewHealth() {
     { n: 'Steps', s: M.steps, v: num(steps.v), c: '#34C759', good: 1 }
   ];
   return `<div class="pad">
-    ${header('Health · Whoop · Apple Health', 'Health', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`)}
-    ${kcalCard()}
+    ${header('', 'Health', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`)}
     <div class="card">
       <div class="lab" style="color:var(--amber);margin-bottom:10px">${ICON.heart}Recovery${rec.day && rec.day !== TODAY ? `<span class="muted small" style="font-weight:500">· ${fmtD(rec.day)}</span>` : ''}</div>
       <div class="ringrow">${ring((rec.v || 0) / 100, '#F5A623', rec.v == null ? '—' : num(rec.v) + '%', 'Whoop')}
@@ -747,29 +697,8 @@ function habitFns() {
   return { morCell, gymCell, alcCell, gFirst };
 }
 
-function header(kick, title, right = '', glyph = '') {
-  return `<div class="hd"><div><div class="kick">${kick}</div><h1 class="ttl">${glyph ? `<span class="tglyph">${GLYPH[glyph](34)}</span>` : ''}${title}</h1></div>${right}</div>`;
-}
 /* ---------- Today — styled like Task Boards ---------- */
 const TB_ON = { yellow: '#2B2200', orange: '#2B2200' };
-function tbDue(t) {
-  if (!t.due) return '';
-  if (t.due < TODAY) return `<span class="due over">${fmtD(t.due)}</span>`;
-  if (t.due === TODAY) return '<span class="due today">Today</span>';
-  if (t.due === TOM) return '<span class="due soon">Tomorrow</span>';
-  return `<span class="due">${fmtD(t.due)}</span>`;
-}
-function taskCard(t) {
-  const cl = Array.isArray(t.checklist) ? t.checklist : [];
-  const cd = cl.filter((x) => x.done || x.d).length;
-  const st = t.due < TODAY ? 'st-over' : t.due === TODAY ? 'st-today' : '';
-  return `<a class="tbcard ${st}" href="../" style="--k:${t.color}">
-    <span class="tbchk" aria-hidden="true"></span>
-    <span class="cb"><span class="ct">${esc(t.title)}</span>
-      <span class="meta">${tbDue(t)}<span class="bname"><i></i>${esc(t.board)}</span>${cl.length ? `<span class="sp">${cd}/${cl.length}</span>` : ''}${t.notes ? '<span class="sp">≡</span>' : ''}</span></span>
-    ${t.flag ? '<svg class="flag" width="14" height="14" viewBox="0 0 24 24" fill="#FFCB24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H7v9z"/></svg>' : ''}
-  </a>`;
-}
 function calColor(e) {
   const LILAC = '#E8DAEB', PURPLE = '#7A4EB7', NAVY = '#0037A2', GC = { kid: PURPLE, boys: NAVY, soft: LILAC };
   const COLORS = ['#007aff', '#00a3a3', '#a2845e', '#ff2d55', '#34c759', '#8e8e93'];
@@ -802,68 +731,210 @@ function agendaOn(d) {
   school.forEach((r) => { if (d >= r[0] && d <= r[1]) out.push({ t: r[2] || 'No school', s: 'School' + (r[0] !== r[1] ? ' · until ' + fmtD(r[1]) : ''), c: '#7A4EB7', time: '', kind: 'school', start: r[0] }); });
   return out.sort((x, y) => ((x.time || '99') < (y.time || '99') ? -1 : 1));
 }
-const evRow = (e) => `<div class="evc"><i class="${e.plan ? 'plan' : ''}" style="--c:${e.c}"></i><div class="tx"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div>${e.time ? `<span class="tm">${e.time}</span>` : ''}</div>`;
-const SUN_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>';
-const TOM_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6"/></svg>';
+function header(_kick, title, right = '', glyph = '') {
+  return `<div class="hd"><h1 class="ttl">${glyph ? `<span class="tglyph">${GLYPH[glyph](30)}</span>` : ''}${title}</h1>${right}</div>`;
+}
+/* ---------- Task Boards (Reminders skin, exactly as in the app) ---------- */
+const TB_PAL = { red: ['#FF3B30'], orange: ['#FFCB24', '#9E7500'], yellow: ['#FFCC00', '#9E7500'], green: ['#34C759', '#248A3D'], teal: ['#30B0C7', '#0E7C8C'], blue: ['#007AFF'], indigo: ['#5856D6'], purple: ['#AF52DE'], pink: ['#FF2D55'], gray: ['#8E8E93'], brown: ['#A2845E'] };
+const tbC = (n) => (TB_PAL[n] || TB_PAL.gray)[0];
+const tbInk = (n) => (TB_PAL[n] || TB_PAL.gray)[1] || tbC(n);
+const WD3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function tbRing(d, n) {
+  const C = 2 * Math.PI * 5, p = n ? d / n : 0;
+  return `<svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="2"/><circle cx="6.5" cy="6.5" r="5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="${(p * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 6.5 6.5)"/></svg>`;
+}
+function taskCard(t) {
+  const cl = Array.isArray(t.checklist) ? t.checklist : [];
+  const cd = cl.filter((x) => x.done || x.d).length;
+  const over = t.due && t.due < TODAY;
+  const meta = [over ? `<span class="due over">${fmtD(t.due)}</span>` : '', cl.length ? `<span class="sp">${tbRing(cd, cl.length)}${cd}/${cl.length}</span>` : '', t.notes ? '<span class="nt"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg></span>' : ''].filter(Boolean).join('');
+  return `<a class="rcard" href="../" style="--tc:${t.color}">
+    <span class="rchk" aria-hidden="true"></span>
+    <span class="rcb"><span class="rct">${esc(t.title)}</span>${meta ? `<span class="rmeta">${meta}</span>` : ''}</span>
+    ${t.flag ? '<span class="rflag"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF9500" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h12l-2 4 2 4H5"/></svg></span>' : ''}
+  </a>`;
+}
 function viewToday() {
-  const td = tasksFor(TODAY), tm = tasksFor(TOM);
-  const boards = ((S.d.boards && S.d.boards.boards) || []).filter((b) => b.type === 'tasks');
-  const board = (name, sub, color, icon, list, ag) => `<section class="tbboard" style="--c:${color}">
-    <div class="bh"><span class="bi">${icon}</span><div class="grow"><h2>${name}</h2><p>${sub}</p></div><span class="bcount">${list.length}</span></div>
-    ${ag.length ? `<div class="evs">${ag.map(evRow).join('')}</div>` : ''}
-    <div class="tblist">${list.length ? list.map(taskCard).join('') : '<div class="tbempty">Nothing here</div>'}</div>
-  </section>`;
+  const all = allTasks();
+  const over = all.filter((t) => !t.done && t.due && t.due < TODAY).sort((a, b) => (a.due < b.due ? -1 : 1));
+  const td = all.filter((t) => !t.done && t.due === TODAY);
+  const tm = all.filter((t) => !t.done && t.due === TOM);
+  const ts = (S.d.boards && S.d.boards.tspace) || {};
+  const cfg = (k) => Object.assign({ today: { color: 'red' }, tom: { color: 'orange' } }[k], ts[k] || {});
+  const legend = (arr) => { const bs = [...new Map(arr.map((t) => [t.board, t.color])).entries()]; return bs.length ? `<div class="rlegend">${bs.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div>` : ''; };
+  const evs = (ag) => ag.length ? `<div class="rsec"><span>Family</span><b>${ag.length}</b></div>${ag.map((e) => `<div class="rcard ev"><i class="${e.plan ? 'plan' : ''}" style="--c:${e.c}"></i><span class="rcb"><span class="rct">${esc(e.t)}</span><span class="rmeta"><span class="nt">${esc(e.s)}${e.time ? ' · ' + e.time : ''}</span></span></span></div>`).join('')}` : '';
+  const col = (k, title, sub, body) => { const g = cfg(k); return `<section class="rboard" style="--c:${tbC(g.color)};--ci:${tbInk(g.color)}"><div class="rbh"><h2>${title}</h2><p>${sub}</p></div>${body}</section>`; };
+  const n = new Date(), m = addDays(n, 1);
   const later = [];
   for (let i = 2; i < 8; i++) {
-    const d = iso(addDays(new Date(), i));
-    agendaOn(d).forEach((x) => { if (x.kind === 'school' && x.start !== d) return; if (later.some((y) => y.t === x.t && y.kind !== 'hol')) return; later.push(Object.assign({ d }, x)); });
+    const d = iso(addDays(n, i));
+    agendaOn(d).forEach((x) => { if (x.kind === 'school' && x.start !== d) return; if (later.some((y) => y.t === x.t && y.kind !== 'hol')) return; later.push(Object.assign({ d }, x, { time: WD3[parse(d).getDay()] + ' ' + parse(d).getDate() })); });
   }
-  const n = new Date();
   return `<div class="pad tbpad">
-    ${header(DOW[n.getDay()] + ', ' + MON[n.getMonth()] + ' ' + n.getDate(), 'Task Boards', `<a class="rbtn" href="../" aria-label="Open Task Boards">${ICON.ext}</a>`, 'tasks')}
-    ${board('Today', td.filter((t) => t.due < TODAY).length ? td.filter((t) => t.due < TODAY).length + ' overdue' : 'Due today', '#34C759', SUN_I, td, agendaOn(TODAY))}
-    ${board('Tomorrow', fmtD(TOM), '#007AFF', TOM_I, tm, agendaOn(TOM))}
-    ${later.length ? `<section class="tbboard" style="--c:#7A4EB7"><div class="bh"><span class="bi">${GLYPH.cal(22).replace(/#7A4EB7|#E8DAEB|#FFCB24|#0037A2|#FF3B30/g, '#fff')}</span><div class="grow"><h2>Later this week</h2><p>Family calendar</p></div></div><div class="evs">${later.slice(0, 6).map((e) => evRow(Object.assign({}, e, { time: DOW3[parse(e.d).getDay()].slice(0, 3) + ' ' + parse(e.d).getDate() }))).join('')}</div></section>` : ''}
-    <div class="legend">${boards.map((b) => `<span><i style="background:${BOARD_COLORS[b.color] || '#8E8E93'}"></i>${esc(b.title || b.name)}</span>`).join('')}</div>
+    ${header('', 'Task Boards', `<a class="rbtn" href="../" aria-label="Open Task Boards">${ICON.ext}</a>`, 'tasks')}
+    ${col('today', 'Today', `${WD3[n.getDay()]}, ${MON[n.getMonth()]} ${n.getDate()} · ${td.length} today${over.length ? ` · ${over.length} overdue` : ''}`,
+      legend([...over, ...td]) + evs(agendaOn(TODAY))
+      + (over.length ? `<div class="rsec ov"><span>Overdue</span><b>${over.length}</b></div>${over.map(taskCard).join('')}<div class="rsec"><span>Today</span><b>${td.length}</b></div>` : '')
+      + (td.length ? td.map(taskCard).join('') : '<div class="rempty">Nothing due today</div>'))}
+    ${col('tom', 'Tomorrow', `${WD3[m.getDay()]}, ${MON[m.getMonth()]} ${m.getDate()} · ${tm.length} task${tm.length === 1 ? '' : 's'}`,
+      legend(tm) + evs(agendaOn(TOM)) + (tm.length ? tm.map(taskCard).join('') : '<div class="rempty">Nothing for tomorrow yet</div>'))}
+    ${later.length ? `<section class="rboard" style="--c:#7A4EB7;--ci:#7A4EB7"><div class="rbh"><h2>Later this week</h2><p>Family calendar</p></div>${later.slice(0, 6).map((e) => `<div class="rcard ev"><i class="${e.plan ? 'plan' : ''}" style="--c:${e.c}"></i><span class="rcb"><span class="rct">${esc(e.t)}</span><span class="rmeta"><span class="nt">${e.time} · ${esc(e.s)}</span></span></span></div>`).join('')}</section>` : ''}
   </div>`;
 }
-/* ---------- Kaloria — styled like Kaloria ---------- */
-function kcalCard() {
-  const k = kcalToday();
-  const C = 2 * Math.PI * 70, p = Math.max(0, Math.min(1, k.budget ? k.eaten / k.budget : 0)), u = 'kr' + (++GID);
-  return `<section class="kcard kring">
-    <svg viewBox="0 0 170 170" width="170" height="170" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1CC8FF"/><stop offset="1" stop-color="#22D3A6"/></linearGradient></defs>
-      <circle cx="85" cy="85" r="70" fill="none" stroke="var(--k-fill)" stroke-width="14"/>
-      <circle cx="85" cy="85" r="70" fill="none" stroke="${k.left < 0 ? '#FF3B30' : `url(#${u})`}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(p * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 85 85)"/></svg>
-    <div class="kc"><b>${num(Math.abs(k.left))}</b><span>${k.left >= 0 ? 'kcal left' : 'kcal over'}</span></div>
-    <div class="kkv"><div><span>Limit</span><b>${num(k.limit)}</b></div><div><span>Eaten</span><b>${num(k.eaten)}</b></div><div><span>Activity</span><b style="color:var(--k-green)">+${num(k.active)}</b></div></div>
-  </section>`;
+/* ---------- Kaloria (Today dashboard, as in the app) ---------- */
+const K_MEALS = { breakfast: ['Breakfast', 'B', 'rgba(255,149,0,.16)', '#C46A00'], lunch: ['Lunch', 'L', 'rgba(52,199,89,.16)', '#1F9D49'], dinner: ['Dinner', 'D', 'rgba(0,122,255,.14)', '#2F6FE0'], snack: ['Snacks', 'S', 'rgba(175,82,222,.16)', '#9B4DCA'] };
+const strainTarget = (r) => Math.max(6, Math.min(18, Math.round((6 + r * 0.12) * 2) / 2));
+function strainNow() {
+  const M = metricsBy();
+  const r = (M.recovery_pct || {})[TODAY];
+  if (r == null) return null;
+  const cur = (M.strain || {})[TODAY] ?? 0, tgt = strainTarget(r), gap = Math.round((tgt - cur) * 10) / 10;
+  let tips;
+  if (gap <= 0.3) tips = ['Today’s target is done.', 'From here — just a walk and sleep: recovery matters more now than extra load.'];
+  else if (r < 34) tips = ['Recovery is red — build it only with easy stuff: a 30–40 min walk.', 'Skip Alpha and intervals today.'];
+  else if (gap <= 2) tips = ['Brisk walk 30–40 min — about +1.5–2.', 'Or Morning/Alpha (~15 min) — about +1.5–2.'];
+  else if (gap <= 4) tips = ['Rowing 25–30 min, resistance 6–7 — about +3–4.', 'Or run 4 / walk 4 intervals × 3 — about +3–4.'];
+  else tips = ['Alpha + rowing 20 min — about +5.', 'Or a 40–45 min easy-pace run — about +5–6.'];
+  return { r, cur, tgt, gap, tips };
+}
+function bedtimeNow() {
+  const M = metricsBy();
+  const need = latest(M.sleep_need_h).v; if (need == null) return null;
+  const w = []; for (let i = 0; i < 7; i++) { const x = (M.wake_min || {})[iso(addDays(new Date(), -i))]; if (x != null) w.push(x); }
+  if (!w.length) return null;
+  w.sort((a, b) => a - b); const wake = w[Math.floor(w.length / 2)];
+  let mm = wake - Math.round(need * 60) - 15; if (mm < 0) mm += 1440;
+  return { at: pad(Math.floor(mm / 60)) + ':' + pad(mm % 60), need };
+}
+function macrosToday() {
+  const e = S.d.entries.filter((x) => x.day === TODAY);
+  const s = (k) => Math.round(e.reduce((t, x) => t + Number(x[k] || 0), 0));
+  return { p: s('protein'), f: s('fat'), c: s('carbs') };
 }
 function viewKcal() {
+  const k = kcalToday(), set = S.d.kset || {}, mc = macrosToday();
+  const total = k.budget, over = k.left < 0;
+  const C = 2 * Math.PI * 64, pct = Math.min(1, total ? k.eaten / total : 0);
+  const bar = (v, g, c) => `<div class="kbar"><i style="width:${Math.min(100, g ? v / g * 100 : 0)}%;background:${c}"></i></div>`;
+  const mac = (n, v, g, c) => `<div><span class="kmut">${n}</span>${bar(v, g, c)}<b>${num(v)} / ${g} g</b></div>`;
+  const sn = strainNow(), bt = bedtimeNow();
   const M = metricsBy();
-  const rec = latest(M.recovery_pct), sl = latest(M.sleep_h), hrv = latest(M.hrv), strain = latest(M.strain);
-  const MEALS = [['breakfast', 'Breakfast', '#FF9500'], ['lunch', 'Lunch', '#34C759'], ['dinner', 'Dinner', '#5856D6'], ['snack', 'Snacks', '#FF2D55']];
-  const byMeal = {}; S.d.entries.filter((e) => e.day === TODAY).forEach((e) => { byMeal[e.meal] = (byMeal[e.meal] || 0) + Number(e.kcal || 0); });
+  const steps = (M.steps || {})[TODAY], goal = set.steps_goal || 10000;
+  let strainHtml = '';
+  if (sn) {
+    const SC = 2 * Math.PI * 36, frac = (x) => Math.min(1, x / 21), ang = frac(sn.tgt) * 360 - 90;
+    const tx = 44 + 36 * Math.cos(ang * Math.PI / 180), ty = 44 + 36 * Math.sin(ang * Math.PI / 180), blue = '#0093E7';
+    strainHtml = `<section class="kcard"><div class="krh"><b>Strain</b><span class="kmut">Recovery ${num(sn.r)}%</span></div><div class="ksring">
+      <div class="ksr"><svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="36" fill="none" stroke="var(--k-fill2)" stroke-width="8"/><circle cx="44" cy="44" r="36" fill="none" stroke="${blue}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(frac(sn.cur) * SC).toFixed(1)} 1000" transform="rotate(-90 44 44)"/><circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="5" fill="#fff" stroke="${blue}" stroke-width="2.5"/></svg>
+        <div class="c"><b style="color:${blue}">${num(sn.cur, 1)}</b><small>strain</small></div></div>
+      <div class="ksinfo"><div class="ksh"><b>Target ${num(sn.tgt, 1)}</b><span class="kmut">${sn.gap > 0.3 ? num(sn.gap, 1) + ' to go' : 'done'}</span></div><ul class="kstips">${sn.tips.map((x) => `<li>${x}</li>`).join('')}</ul></div></div></section>`;
+  }
+  const byMeal = {}; S.d.entries.filter((e) => e.day === TODAY).forEach((e) => { (byMeal[e.meal] ||= []).push(e); });
   const { morCell, gymCell, alcCell } = habitFns();
   const days = Array.from({ length: 7 }, (_, i) => iso(addDays(new Date(), i - 6)));
   const hrow = (name, fn) => { const cells = days.map(fn); const nn = cells.filter((x) => x && x.ok).length;
-    return `<span class="hn">${name}</span>${cells.map((x, i) => `<i style="background:${x ? x.c : 'var(--k-fill2)'};${days[i] === TODAY ? 'box-shadow:inset 0 0 0 1.5px var(--k-text)' : ''}"></i>`).join('')}<b>${nn}</b>`; };
-  const n = new Date();
+    return `<span class="hn">${name}</span>${cells.map((x, i) => `<i style="background:${x ? x.c : 'var(--k-fill2)'};${days[i] === TODAY ? 'box-shadow:inset 0 0 0 1.5px #000' : ''}"></i>`).join('')}<b>${nn}</b>`; };
   return `<div class="pad kpad">
-    ${header(DOW[n.getDay()] + ', ' + MON[n.getMonth()] + ' ' + n.getDate(), 'Kaloria', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`, 'health')}
-    ${kcalCard()}
-    <div class="kmeals">${MEALS.map(([id, l, c]) => `<a class="kmeal" href="../kaloria/"><span class="badge" style="background:${c}1f;color:${c}">${l[0]}</span><span class="grow"><span class="t">${l}</span><span class="s">${byMeal[id] ? num(byMeal[id]) + ' kcal' : 'Not logged'}</span></span><span class="kplus">+</span></a>`).join('')}</div>
-    <div class="ktiles">
-      <div class="ktile"><span>Recovery</span><b style="color:${rec.v == null ? 'inherit' : rec.v < 34 ? 'var(--k-red)' : rec.v < 67 ? '#FF9500' : 'var(--k-green)'}">${rec.v == null ? '—' : num(rec.v) + '%'}</b></div>
-      <div class="ktile"><span>Sleep</span><b style="color:${sl.v != null && sl.v < 6 ? 'var(--k-red)' : 'inherit'}">${fmtH(sl.v)}</b></div>
-      <div class="ktile"><span>HRV</span><b>${hrv.v == null ? '—' : num(hrv.v)}</b></div>
-      <div class="ktile"><span>Strain</span><b>${strain.v == null ? '—' : num(strain.v, 1)}</b></div>
+    ${header('', 'Kaloria', `<a class="rbtn" href="../kaloria/" aria-label="Open Kaloria">${ICON.ext}</a>`, 'health')}
+    <section class="kcard"><div class="ksum">
+      <div class="kr150"><svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="64" fill="none" stroke="#E9F8EE" stroke-width="16"/>${pct > 0 ? '' : '<!--'}<circle cx="75" cy="75" r="64" fill="none" stroke="${over ? '#FF3B30' : '#34C759'}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 75 75)"/>${pct > 0 ? '' : '-->'}</svg>
+        <div class="c"><b>${num(Math.abs(k.left))}</b><span>${over ? 'over' : 'left'}</span></div></div>
+      <div class="keq"><div><span>Limit</span><b>${num(k.limit)}</b></div><hr><div><span>Activity · ${set.activity_pct ?? 60}%</span><b style="color:#C2410C">+ ${num(k.active)}</b></div><hr><div><span>Eaten</span><b>− ${num(k.eaten)}</b></div></div>
+    </div><div class="kmac">${mac('Protein', mc.p, set.protein_g || 150, '#007AFF')}${mac('Fat', mc.f, set.fat_g || 75, '#FF9500')}${mac('Carbs', mc.c, set.carbs_g || 250, '#34C759')}</div></section>
+    ${strainHtml}
+    <div class="ktiles2">
+      <a class="ktile2" href="../kaloria/"><span class="k" style="color:#C2410C">${KI.flame}Active kcal</span><span class="v">${num(k.activeRaw)}</span><span class="s">counted ${num(k.active)}</span></a>
+      <a class="ktile2" href="../kaloria/"><span class="k" style="color:#007AFF">${KI.steps}Steps</span><span class="v">${steps == null ? '—' : num(steps)}</span><span class="s">${steps != null && steps < goal ? num(goal - steps) + ' to goal' : 'Goal ' + num(goal)}</span>${bar(steps || 0, goal, '#007AFF')}</a>
+      ${bt ? `<div class="ktile2"><span class="k" style="color:#5856D6">${KI.moon}Lights out</span><span class="v">${bt.at}</span><span class="s">${fmtH(bt.need)} of sleep needed</span></div>` : ''}
     </div>
-    <div class="kcaption">Habits · last 7 days</div>
+    <div class="ksec"><h2>Meals</h2><span class="kmut">${num(k.eaten)} kcal</span></div>
+    ${Object.entries(K_MEALS).map(([id, [nm, l, bg, ink]]) => { const list = byMeal[id] || []; const kc = list.reduce((t, e) => t + Number(e.kcal || 0), 0);
+      return `<a class="kmeal2" href="../kaloria/"><span class="badge" style="background:${bg};color:${ink}">${l}</span><span class="grow"><b>${nm}</b><span class="s">${list.length ? esc(list.map((e) => e.name).join(', ')) : 'Nothing yet'}</span></span><span class="kc">${list.length ? num(kc) : '—'}</span><span class="kplus2">${KI.plus}</span></a>`; }).join('')}
+    <div class="ksec"><h2>Habits</h2><span class="kmut">last 7 days</span></div>
     <section class="kcard"><div class="h7">${hrow('Mornings', morCell)}${hrow('Gym', gymCell)}${hrow('Alcohol-free', alcCell)}</div></section>
-    <button class="ksecondary" data-tab="health" data-full="1">Full health dashboard</button>
+    <button class="ksecondary" data-tab="health" data-full="1">Biomarkers and trends</button>
   </div>`;
 }
+const KI = {
+  flame: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 3s0-4 0-7z"/></svg>',
+  steps: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4c-2 0-3 2-3 5s1 5 3 5 2-2 2-5-1-5-2-5zM15 10c-2 0-2 2-2 5s1 5 3 5 2-2 2-5-1-5-3-5z"/></svg>',
+  moon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
+  plus: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+};
+/* ---------- coach: what is still left today, from real numbers ---------- */
+function coachItems() {
+  const out = [];
+  const D = mState().log[TODAY];
+  const set = S.d.kset || {}, M = metricsBy();
+  if (D) {
+    const ids = planIds(D), left = ids.filter((id) => !D.res[id]);
+    const pl = (id) => D.plan[id], ex = (id) => EX.find((e) => e.id === id);
+    out.push({ k: 'Morning set', done: dayFull(D) || daySkipped(D), v: dayFull(D) ? 'done' : daySkipped(D) ? 'skipped' : left.map((id) => (pl(id).sets > 1 ? pl(id).sets + '×' : '') + pl(id).reps + ' ' + (ex(id).names[pl(id).variant || 0] || ex(id).names[0]).toLowerCase()).join(', ') });
+  }
+  const steps = (M.steps || {})[TODAY], goal = set.steps_goal || 10000;
+  out.push({ k: 'Steps', done: steps != null && steps >= goal, v: steps == null ? 'not synced yet' : steps >= goal ? num(steps) + ' — goal reached' : num(goal - steps) + ' to go · ' + num(steps) + ' / ' + num(goal) });
+  const sn = strainNow();
+  if (sn) out.push({ k: 'Strain', done: sn.gap <= 0.3, v: sn.gap <= 0.3 ? num(sn.cur, 1) + ' — target ' + num(sn.tgt, 1) + ' reached' : num(sn.gap, 1) + ' to go · ' + num(sn.cur, 1) + ' / ' + num(sn.tgt, 1), tip: sn.gap > 0.3 ? sn.tips[0] : '' });
+  const k = kcalToday(), mc = macrosToday(), pg = set.protein_g || 150;
+  out.push({ k: 'Calories', info: 1, done: false, warn: k.left < 0, v: k.left >= 0 ? num(k.left) + ' kcal left' : num(-k.left) + ' kcal over' });
+  out.push({ k: 'Protein', done: mc.p >= pg, v: mc.p >= pg ? num(mc.p) + ' g — goal reached' : num(pg - mc.p) + ' g to go · ' + num(mc.p) + ' / ' + pg });
+  const bt = bedtimeNow();
+  if (bt) out.push({ k: 'Lights out', info: 1, done: false, v: 'by ' + bt.at + ' · ' + fmtH(bt.need) + ' of sleep needed' });
+  return out;
+}
+function viewCoach() {
+  const it = coachItems();
+  const left = it.filter((x) => !x.done && x.k !== 'Calories' && x.k !== 'Lights out');
+  const head = left.length ? `Dude, ${left.length} thing${left.length === 1 ? '' : 's'} left today.` : 'Dude, today’s targets are done. Eat well, sleep on time.';
+  const tip = (it.find((x) => x.tip) || {}).tip;
+  return `<div class="card coach"><span class="lab" style="color:var(--amber)">${ICON.spark}Coach</span>
+    <p><b>${head}</b>${tip ? ' ' + esc(tip) : ''}</p>
+    <div class="clist">${it.map((x) => `<div class="crow ${x.done ? 'ok' : ''} ${x.warn ? 'warn' : ''} ${x.info ? 'info' : ''}"><span class="cdot">${x.done ? ICON.check : ''}</span><span class="ck">${x.k}</span><span class="cv">${esc(x.v)}</span></div>`).join('')}</div>
+  </div>`;
+}
+/* ---------- My Day ---------- */
+function secDone(list) { return list.length > 0 && list.every((i) => i.st === 1); }
+function viewMyDay() {
+  const sc = dayScore(), items = sc.items;
+  S.open = S.open && S.open.day === TODAY ? S.open : { day: TODAY };
+  const D = mState().log[TODAY];
+  const mDone = !!D && (dayFull(D) || daySkipped(D));
+  const chev = (open) => `<svg class="schev ${open ? 'up' : ''}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+  const sec = (key, label, color, icon) => {
+    const all = items.filter((i) => i.sec === key);
+    const list = all.filter((i) => i.st !== -1), gone = all.filter((i) => i.st === -1);
+    const n = list.filter((i) => i.st === 1).length;
+    const done = secDone(list) || (!list.length && gone.length > 0);
+    const open = !done || S.open[key];
+    return `<div class="card list ${open ? '' : 'collapsed'}">
+      <button class="row sechd" data-sec="${key}" ${done ? '' : 'disabled'} aria-expanded="${open}"><span class="lab" style="color:${color}">${icon}${label}${done ? '<span class="donechip">Done</span>' : ''}</span><span class="muted" style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">${n}/${list.length}${done ? chev(open) : ''}</span></button>
+      ${open ? list.map((i) => `<div class="it ${i.st ? 'd' : ''}">
+        <button class="chk ${i.st === 1 ? 'done' : ''}" data-chk="${i.id}" aria-label="${esc(i.t)}: ${i.st === 1 ? 'done' : 'not done'}">${i.st === 1 ? ICON.check : ''}</button>
+        <div class="tx"><div class="t">${esc(i.t)}${i.fromAuto ? '<span class="auto">AUTO</span>' : ''}</div><div class="m">${i.href ? `<a href="${i.href}" style="color:var(--blue)">${esc(i.m)}</a>` : esc(i.m)}</div></div>
+        <span class="tm">${i.time || ''}</span>
+        <button class="rm" data-rm="${i.id}" aria-label="Remove ${esc(i.t)} for today"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join('') : ''}
+      ${open && !list.length ? '<div class="empty">Nothing planned for today.</div>' : ''}
+      ${open && gone.length ? `<div class="gone"><span>Removed today: ${gone.map((i) => esc(i.t)).join(', ')}</span>${gone.map((i) => `<button data-restore="${i.id}" aria-label="Restore ${esc(i.t)}">Restore${gone.length > 1 ? ' ' + esc(i.t.split(' ')[0].toLowerCase()) : ''}</button>`).join('')}</div>` : ''}
+    </div>`;
+  };
+  const mOpen = !mDone || S.open.m || !!MS.mday;
+  const morning = mOpen
+    ? (mDone ? `<div class="mwrap"><button class="row sechd mtop" data-sec="m" aria-expanded="true"><span class="lab" style="color:var(--amber)">${ICON.sun}Morning<span class="donechip">Done</span></span>${chev(true)}</button>${viewMorningBlock()}</div>` : viewMorningBlock())
+    : `<div class="card list collapsed"><button class="row sechd" data-sec="m" aria-expanded="false"><span class="lab" style="color:var(--amber)">${ICON.sun}Morning<span class="donechip">${daySkipped(D) ? 'Skipped' : 'Done'}</span></span><span class="muted" style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">${morningStreak(mState())}-day streak${chev(false)}</span></button></div>`;
+  return `<div class="pad">
+    ${header('', 'My Day', `<button class="rbtn" data-act="refresh" aria-label="Refresh">${ICON.refresh}</button>`, 'home')}
+    ${viewCoach()}
+    ${morning}
+    ${sec('d', 'Daytime', 'var(--green)', ICON.day)}
+    ${sec('e', 'Evening', 'var(--indigo)', ICON.moon)}
+    <p class="muted small" style="text-align:center">Tap the circle — done. × — not today, it comes back tomorrow. Finished sections fold up.</p>
+  </div>`;
+}
+
+const evRow = (e) => `<div class="evc"><i class="${e.plan ? 'plan' : ''}" style="--c:${e.c}"></i><div class="tx"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div>${e.time ? `<span class="tm">${e.time}</span>` : ''}</div>`;
+const SUN_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>';
+const TOM_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6"/></svg>';
+/* ---------- Kaloria — styled like Kaloria ---------- */
 /* ---------- Calendar — styled like the family calendar ---------- */
 function viewCalPage() {
   const now = new Date();
@@ -900,7 +971,7 @@ function viewCalPage() {
   trips.forEach((t) => { if (t.end >= TODAY && (t.arrive || t.start) <= horizon) up.push({ d: t.arrive || t.start, t: (t.city ? t.city + ' · ' : '') + t.name, s: fmtD(t.start) + '–' + fmtD(t.end) + (t.opt ? ' · planned' : ''), cls: t.opt ? 't opt' : 't' }); });
   up.sort((a, b) => (a.d < b.d ? -1 : 1));
   return `<div class="pad fcpad">
-    ${header('Family calendar · ' + m0.getFullYear(), 'Calendar', `<div style="display:flex;gap:4px"><button class="farrow" data-cal="-1" aria-label="Previous month">‹</button><button class="farrow" data-cal="1" aria-label="Next month">›</button></div>`, 'cal')}
+    ${header('', 'Calendar', `<div style="display:flex;gap:4px"><button class="farrow" data-cal="-1" aria-label="Previous month">‹</button><button class="farrow" data-cal="1" aria-label="Next month">›</button></div>`, 'cal')}
     ${people.length ? `<div class="chips"><button class="pchip ${S.calWho === 'all' ? 'on' : ''}" data-who="all">All</button>${people.map((p) => `<button class="pchip ${S.calWho === p.id ? 'on' : ''}" data-who="${p.id}"><i style="background:${pc(p.id)}"></i>${esc(p.name)}</button>`).join('')}</div>` : ''}
     <section class="fcard">
       <h2 class="fmonth">${MONTHS[m0.getMonth()]} ${m0.getFullYear()}</h2>
@@ -926,10 +997,10 @@ function viewMore() {
   return `<div class="grab"></div>
     <div class="row" style="margin-top:14px"><h2 style="font-size:24px">More apps</h2><button class="rbtn sm" data-act="close" aria-label="Close" style="width:36px;height:36px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3A3A3C" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="apps">
-      <a class="app" href="../editorix/"><span class="ic" style="background:#AF52DE"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><b>Editorix</b><small>${ed} in progress</small></a>
-      <a class="app" href="../kaloria/"><span class="ic" style="background:#111"><svg width="34" height="34" viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="kg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A84FF"/><stop offset="1" stop-color="#30D5C8"/></linearGradient></defs><circle cx="22" cy="22" r="14" fill="none" stroke="url(#kg3)" stroke-width="4"/><text x="22" y="27.5" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="-apple-system,sans-serif">K</text></svg></span><b>Kaloria</b><small>${num(kcalToday().left)} kcal left</small></a>
-      <a class="app" href="../"><span class="ic" style="background:#007AFF"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/></svg></span><b>Task Boards</b><small>${tasksLeft} due today</small></a>
-      <div class="app soon"><span class="ic" style="background:#1C1C1E"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3z"/></svg></span><b>Prompter</b><small>Coming soon</small></div>
+      <a class="app" href="../kaloria/"><span class="ic">${GLYPH.health(34)}</span><b>Kaloria</b><small>${num(kcalToday().left)} kcal left</small></a>
+      <a class="app" href="../"><span class="ic">${GLYPH.tasks(34)}</span><b>Task Boards</b><small>${tasksLeft} due today</small></a>
+      <a class="app" href="../editorix/"><span class="ic">${GLYPH.editorix(34)}</span><b>Editorix</b><small>${ed} in progress</small></a>
+      <div class="app soon"><span class="ic">${GLYPH.prompter(34)}</span><b>Prompter</b><small>Soon</small></div>
     </div>
     <div class="grp">
       <button data-act="refresh">${ICON.refresh}<span style="flex:1">Refresh data</span><span class="muted small">${S.loadedAt ? 'updated ' + new Date(S.loadedAt).toTimeString().slice(0, 5) : ''}</span></button>
@@ -964,7 +1035,7 @@ function bindAuth() {
 
 /* ---------- events ---------- */
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-chk],[data-rm],[data-restore],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
+  const t = e.target.closest('[data-sec],[data-chk],[data-rm],[data-restore],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
   if (!t) return;
   if (t.id === 'scrim') return closeSheet();
   if (t.dataset.mact) { if (t.disabled) return; return morningAct(t.dataset.mact, Object.assign({}, t.dataset)); }
@@ -980,6 +1051,7 @@ document.addEventListener('click', async (e) => {
     if (navigator.vibrate) navigator.vibrate(8);
     saveChecks(); render(); return;
   }
+  if (t.dataset.sec) { S.open = S.open && S.open.day === TODAY ? S.open : { day: TODAY }; S.open[t.dataset.sec] = !S.open[t.dataset.sec]; render(); return; }
   if (t.dataset.rm) { S.checks[t.dataset.rm] = 2; saveChecks(); render(); toast('Removed for today'); return; }
   if (t.dataset.restore) { delete S.checks[t.dataset.restore]; saveChecks(); render(); return; }
   if (t.dataset.tab) {
