@@ -483,6 +483,7 @@ const save=()=>{S.v=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}c
 const CFG=window.BOARDS_CFG||{};
 const DEV=(()=>{try{let d=localStorage.getItem('boards-dev');if(!d){d=uid();localStorage.setItem('boards-dev',d)}return d}catch(e){return uid()}})();
 const sb=(CFG.url&&CFG.anon&&window.supabase)?window.supabase.createClient(CFG.url,CFG.anon,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+if(sb&&/(^#|&)access_token=/.test(location.hash)){const p=new URLSearchParams(location.hash.slice(1));history.replaceState(null,'',location.pathname+location.search);if(!localStorage.getItem('sb-rdpuoqqkeyeonumkzxru-auth-token')&&p.get('refresh_token'))sb.auth.setSession({access_token:p.get('access_token'),refresh_token:p.get('refresh_token')}).then(()=>location.reload());}/* SSO hand-off from My Day */
 const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:false,
  set(st){this.state=st;if(st=='ok')this.last=new Date();const b=document.getElementById('cbtn');if(b)b.dataset.s=this.user?st:'off'},
  push(){if(!sb||!this.user)return;this.dirty=true;clearTimeout(this.t);this.set('sync');this.t=setTimeout(()=>this.flush(),700)},

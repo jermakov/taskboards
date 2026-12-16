@@ -481,6 +481,7 @@ const platsTxt=it=>it.plats.map(p=>PL[p].a).join(' ');
 /* ---------- storage: Supabase, with a local copy for offline ---------- */
 const CFG=window.EDX_CFG||{};
 const sb=(CFG.url&&CFG.anon&&window.supabase)?window.supabase.createClient(CFG.url,CFG.anon,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+if(sb&&/(^#|&)access_token=/.test(location.hash)){const p=new URLSearchParams(location.hash.slice(1));history.replaceState(null,'',location.pathname+location.search);if(!localStorage.getItem('sb-rdpuoqqkeyeonumkzxru-auth-token')&&p.get('refresh_token'))sb.auth.setSession({access_token:p.get('access_token'),refresh_token:p.get('refresh_token')}).then(()=>location.reload());}/* SSO hand-off from My Day */
 let user=null,chan=null,lsT=0;
 function setSync(t){$('#sync').textContent=t;$('#menuBtn').dataset.s=/^Synced/.test(t)?'ok':/Saving|Syncing/.test(t)?'sync':/Offline|stopped|unavailable/.test(t)?'err':user?'ok':'off'}
 const cacheKey=u=>'edx.v1.'+(u?u.id:'local');

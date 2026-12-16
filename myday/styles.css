@@ -524,3 +524,44 @@ h1,h2,p{margin:0}
 .pg-myday .kal-morning{background:none;padding:0}
 .pg-myday .mtop{background:#fff}
 .pg-myday .crow{border-top-color:#E5E5EA}
+
+/* ===== 1.7 — Jermakov Stack: app glyphs in app colours, sign-in screen ===== */
+.tabs button,.tabs button:not(.on){color:#8E8E93}
+.tabs button .logo,.tabs button:not(.on) .logo{color:#8E8E93}
+.tabs button.on,.tabs button.on .logo{color:var(--ac)}
+.tabs .logo svg{width:26px;height:26px}
+.tabs button.on .logo{transform:none}
+.snav button .logo{color:#8E8E93}
+.snav button.on .logo{color:var(--ac)}
+.bicon{border-radius:22.37%;display:block}
+.bglyph{color:inherit}
+.tglyph svg{width:30px;height:30px}
+@media (min-width:700px){.tglyph svg{width:26px;height:26px}}
+.app .ic{background:none!important;border-radius:0}
+.app .ic img,.app .gtile{display:block;border-radius:22.37%;box-shadow:0 2px 6px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.1)}
+.gtile{background:#2F4459;display:flex!important;align-items:center;justify-content:center}
+.gtile svg{width:86%!important;height:86%!important}
+/* sign-in — Jermakov Stack template (login-reference.html) */
+html.dark-login,html.dark-login body{background:#0A0F1C}
+.login{--glow1:#22D3A6;--glow2:#4F8BFF;--glow3:#FF6F7D;position:relative;min-height:100dvh;overflow:hidden;color:#fff;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;
+  background:radial-gradient(120% 55% at 18% 6%,rgba(34,211,166,.55),transparent 62%),radial-gradient(90% 45% at 100% 42%,rgba(79,139,255,.5),transparent 70%),radial-gradient(90% 45% at 0% 100%,rgba(255,111,125,.32),transparent 70%),#0A0F1C;
+  padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:flex-start}
+.login::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-radial-gradient(circle at 82% 88%,rgba(255,255,255,.035) 0 1px,transparent 1px 30px)}
+.login .wm{position:absolute;right:-86px;bottom:-70px;width:330px;height:330px;color:#fff;opacity:.08;pointer-events:none}
+.lform{position:relative;margin-top:27.5vh;display:flex;flex-direction:column;max-width:420px;width:100%}
+.licon{width:84px;height:84px;border-radius:22.37%;box-shadow:0 5px 15px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.12)}
+.lform h1{margin:22px 0 32px;font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.lform .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.lform input{height:54px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);padding:0 16px;font:inherit;font-size:17px;color:#fff;outline:none;-webkit-appearance:none;appearance:none}
+.lform input+label+input{margin-top:16px}
+.lform input::placeholder{color:rgba(235,235,245,.55)}
+.lform input:focus{border-color:rgba(255,255,255,.38);background:rgba(255,255,255,.10)}
+.lform input:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-box-shadow:0 0 0 40px #1b2233 inset;caret-color:#fff}
+.lform .btn{height:56px;margin-top:18px;border:0;border-radius:16px;background:#fff;color:#0B0F1A;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.lform .btn:active{transform:scale(.98)}
+.lform .btn.spin{opacity:.6}
+.lform .err{margin:12px 0 0;min-height:0;font-size:15px;color:#FF8A8A;text-align:center}
+.lform .err:empty{display:none}
+.lform .llink{margin-top:16px;align-self:center;font-size:15px;color:rgba(255,255,255,.72)}
+@media (min-width:700px){.lform{align-self:center;margin-top:22vh}}

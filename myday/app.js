@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
 'use strict';
-const VERSION = '1.6.1';
+const VERSION = '1.7.0';
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
 const CFG = window.BOARDS_CFG || {};
@@ -48,17 +48,20 @@ const ICON = {
   send: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
   sparkW: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'
 };
-/* app glyphs: one colour (currentColor) in two tones, like SF Symbols “hierarchical” */
+/* Jermakov Stack glyphs (menu-glyphs/*.svg, final files from the icon package): one colour via currentColor */
+const GSVG = {"home": "<circle cx=\"50\" cy=\"50\" r=\"29\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.24\" stroke-width=\"13\"/><path d=\"M50.00 21.00 A29 29 0 1 1 24.89 35.50\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"13\" stroke-linecap=\"round\"/>", "health": "<circle cx=\"50\" cy=\"50\" r=\"30\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.24\" stroke-width=\"14\"/><path d=\"M69.28 27.02 A30 30 0 1 0 69.28 72.98\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"14\" stroke-linecap=\"round\"/><circle cx=\"69.88\" cy=\"72.98\" r=\"7.4\" fill=\"currentColor\"/><text x=\"50\" y=\"61\" text-anchor=\"middle\" font-family=\"-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, system-ui, sans-serif\" font-weight=\"800\" font-size=\"30\" fill=\"currentColor\">K</text>", "tasks": "<g transform=\"translate(0 6.6)\"><rect x=\"14.5\" y=\"18.5\" width=\"22\" height=\"48.8\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"17\" y=\"21\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\"/><rect x=\"17\" y=\"32.6\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"17\" y=\"44.2\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"17\" y=\"55.8\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"39\" y=\"18.5\" width=\"22\" height=\"48.8\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"41.5\" y=\"21\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\"/><rect x=\"41.5\" y=\"32.6\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"63.5\" y=\"18.5\" width=\"22\" height=\"48.8\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"66\" y=\"21\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\"/><rect x=\"66\" y=\"32.6\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"66\" y=\"44.2\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"41.5\" y=\"44.2\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\"/></g>", "cal": "<rect x=\"15\" y=\"20.5\" width=\"48\" height=\"11\" rx=\"5.5\" fill=\"currentColor\"/><rect x=\"68\" y=\"20.5\" width=\"17\" height=\"11\" rx=\"5.5\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"15\" y=\"37\" width=\"18\" height=\"11\" rx=\"5.5\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"38\" y=\"37\" width=\"47\" height=\"11\" rx=\"5.5\" fill=\"currentColor\"/><rect x=\"15\" y=\"53.5\" width=\"37\" height=\"11\" rx=\"5.5\" fill=\"currentColor\"/><circle cx=\"66\" cy=\"59\" r=\"6\" fill=\"currentColor\"/><rect x=\"15\" y=\"70\" width=\"22\" height=\"11\" rx=\"5.5\" fill=\"currentColor\"/><rect x=\"42\" y=\"70\" width=\"43\" height=\"11\" rx=\"5.5\" fill=\"currentColor\" fill-opacity=\"0.24\"/>", "editorix": "<rect x=\"27\" y=\"24\" width=\"47\" height=\"13\" rx=\"6.5\" fill=\"currentColor\"/><rect x=\"27\" y=\"63\" width=\"47\" height=\"13\" rx=\"6.5\" fill=\"currentColor\"/><rect x=\"27\" y=\"24\" width=\"13\" height=\"52\" rx=\"6.5\" fill=\"currentColor\"/><path d=\"M50 42.5 L50 57.5 L63 50 Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"4\" stroke-linejoin=\"round\"/>", "prompter": "<rect x=\"36\" y=\"16\" width=\"28\" height=\"10\" rx=\"5\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"26\" y=\"30\" width=\"48\" height=\"10\" rx=\"5\" fill=\"currentColor\"/><rect x=\"23\" y=\"44\" width=\"54\" height=\"12\" rx=\"6\" fill=\"currentColor\"/><rect x=\"28\" y=\"60\" width=\"44\" height=\"10\" rx=\"5\" fill=\"currentColor\"/><rect x=\"38\" y=\"74\" width=\"24\" height=\"10\" rx=\"5\" fill=\"currentColor\" fill-opacity=\"0.24\"/><path d=\"M13 45 L19 50 L13 55 Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M87 45 L81 50 L87 55 Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/>", "lines": "<g fill=\"currentColor\" fill-opacity=\"0.24\"><circle cx=\"22\" cy=\"22\" r=\"4.2\"/><circle cx=\"36\" cy=\"22\" r=\"4.2\"/><circle cx=\"50\" cy=\"22\" r=\"4.2\"/><circle cx=\"64\" cy=\"22\" r=\"4.2\"/><circle cx=\"22\" cy=\"36\" r=\"4.2\"/><circle cx=\"36\" cy=\"36\" r=\"4.2\"/><circle cx=\"50\" cy=\"36\" r=\"4.2\"/><circle cx=\"78\" cy=\"36\" r=\"4.2\"/><circle cx=\"22\" cy=\"50\" r=\"4.2\"/><circle cx=\"36\" cy=\"50\" r=\"4.2\"/><circle cx=\"64\" cy=\"50\" r=\"4.2\"/><circle cx=\"78\" cy=\"50\" r=\"4.2\"/><circle cx=\"22\" cy=\"64\" r=\"4.2\"/><circle cx=\"50\" cy=\"64\" r=\"4.2\"/><circle cx=\"64\" cy=\"64\" r=\"4.2\"/><circle cx=\"78\" cy=\"64\" r=\"4.2\"/><circle cx=\"36\" cy=\"78\" r=\"4.2\"/><circle cx=\"50\" cy=\"78\" r=\"4.2\"/><circle cx=\"64\" cy=\"78\" r=\"4.2\"/><circle cx=\"78\" cy=\"78\" r=\"4.2\"/></g><circle cx=\"22\" cy=\"78\" r=\"8.6\" fill=\"currentColor\"/><circle cx=\"36\" cy=\"64\" r=\"8.6\" fill=\"currentColor\"/><circle cx=\"50\" cy=\"50\" r=\"8.6\" fill=\"currentColor\"/><circle cx=\"64\" cy=\"36\" r=\"8.6\" fill=\"currentColor\"/><circle cx=\"78\" cy=\"22\" r=\"8.6\" fill=\"currentColor\"/>"};
+const gsvg = (k) => (s = 26) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true">${GSVG[k]}</svg>`;
 const GLYPH = {
-  home: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="12"/><path d="M50 12a38 38 0 1 1-36.1 26.3" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round"/><path d="M33 51l12 12 23-25" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  tasks: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><rect x="8" y="10" width="24" height="22" rx="6"/><rect x="8" y="37" width="24" height="17" rx="5" opacity=".32"/><rect x="8" y="59" width="24" height="17" rx="5" opacity=".32"/><rect x="8" y="81" width="24" height="11" rx="5" opacity=".32"/><rect x="38" y="10" width="24" height="22" rx="6"/><rect x="38" y="37" width="24" height="17" rx="5" opacity=".32"/><rect x="68" y="10" width="24" height="22" rx="6"/><rect x="68" y="37" width="24" height="17" rx="5" opacity=".32"/><rect x="68" y="59" width="24" height="17" rx="5" opacity=".32"/></svg>`,
-  health: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="36" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="13"/><path d="M75.5 24.5A36 36 0 1 0 75.5 75.5" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/><circle cx="75.5" cy="75.5" r="8" fill="currentColor"/><text x="50" y="62" text-anchor="middle" font-family="-apple-system,Inter,sans-serif" font-weight="800" font-size="34" fill="currentColor">K</text></svg>`,
-  cal: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><rect x="8" y="12" width="50" height="15" rx="7.5"/><rect x="64" y="12" width="28" height="15" rx="7.5" opacity=".32"/><rect x="8" y="34" width="22" height="15" rx="7.5" opacity=".32"/><rect x="36" y="34" width="56" height="15" rx="7.5"/><rect x="8" y="56" width="46" height="15" rx="7.5"/><circle cx="69" cy="63.5" r="7.5" opacity=".32"/><rect x="8" y="78" width="26" height="15" rx="7.5" opacity=".32"/><rect x="40" y="78" width="52" height="15" rx="7.5"/></svg>`,
+  home: gsvg('home'), health: gsvg('health'), tasks: gsvg('tasks'), cal: gsvg('cal'), editorix: gsvg('editorix'), prompter: gsvg('prompter'), lines: gsvg('lines'),
   more: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><rect x="12" y="12" width="32" height="32" rx="10"/><rect x="56" y="12" width="32" height="32" rx="10" opacity=".32"/><rect x="12" y="56" width="32" height="32" rx="10" opacity=".32"/><rect x="56" y="56" width="32" height="32" rx="10" opacity=".32"/></svg>`,
-  editorix: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><path d="M30 16h40a12 12 0 0 1 0 24H44v20h26a12 12 0 0 1 0 24H30a12 12 0 0 1-12-12V28a12 12 0 0 1 12-12z" opacity=".32"/><path d="M47 40v20l17-10z"/></svg>`,
-  prompter: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><rect x="10" y="22" width="58" height="56" rx="12" opacity=".32"/><path d="M72 42l18-11v38L72 58z"/><rect x="20" y="38" width="36" height="7" rx="3.5"/><rect x="20" y="53" width="24" height="7" rx="3.5"/></svg>`
 };
-const APP_LOGO = { home: () => GLYPH.home(28), health: () => GLYPH.health(28), tasks: () => GLYPH.tasks(28), cal: () => GLYPH.cal(28), more: () => GLYPH.more(26) };
+/* app colours — active tab, page header, sidebar (light theme) */
+const APP_COLOR = { home: '#1C1C1E', health: '#0E96AA', tasks: '#3D6BFF', cal: '#D93A6C', editorix: '#D46A00', prompter: '#7C4DFF' };
+/* bright variants for glyphs on the graphite tile (#2F4459) */
+const APP_BRIGHT = { tasks: '#5C9BFF', editorix: '#FFB02E', prompter: '#B57BFF', cal: '#FF6F8A' };
+const MYDAY_ICON = (s = 84, cls = '') => `<svg class="${cls}" width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#2F4459"/><circle cx="50" cy="50" r="29" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="13"/><circle cx="50.00" cy="21.00" r="6.5" fill="#22D3A6"/><g fill="none" stroke-width="13"><path d="M50.00 21.00 A29 29 0 0 1 52.43 21.10" stroke="#23D2A8"/><path d="M52.02 21.07 A29 29 0 0 1 54.44 21.34" stroke="#25CFAB"/><path d="M54.04 21.28 A29 29 0 0 1 56.42 21.72" stroke="#26CCAF"/><path d="M56.03 21.63 A29 29 0 0 1 58.38 22.24" stroke="#28C9B2"/><path d="M57.99 22.12 A29 29 0 0 1 60.30 22.89" stroke="#2AC6B6"/><path d="M59.92 22.75 A29 29 0 0 1 62.16 23.67" stroke="#2CC3BA"/><path d="M61.80 23.51 A29 29 0 0 1 63.97 24.59" stroke="#2EC0BD"/><path d="M63.61 24.39 A29 29 0 0 1 65.71 25.62" stroke="#30BDC1"/><path d="M65.37 25.41 A29 29 0 0 1 67.37 26.78" stroke="#31BBC4"/><path d="M67.05 26.54 A29 29 0 0 1 68.95 28.05" stroke="#33B8C8"/><path d="M68.64 27.78 A29 29 0 0 1 70.43 29.42" stroke="#35B5CB"/><path d="M70.15 29.14 A29 29 0 0 1 71.82 30.90" stroke="#37B2CF"/><path d="M71.55 30.60 A29 29 0 0 1 73.10 32.47" stroke="#38AFD2"/><path d="M72.85 32.15 A29 29 0 0 1 74.27 34.12" stroke="#3AACD6"/><path d="M74.04 33.78 A29 29 0 0 1 75.31 35.85" stroke="#3CA9DA"/><path d="M75.11 35.50 A29 29 0 0 1 76.24 37.65" stroke="#3EA6DD"/><path d="M76.07 37.29 A29 29 0 0 1 77.04 39.51" stroke="#40A3E1"/><path d="M76.89 39.14 A29 29 0 0 1 77.70 41.42" stroke="#42A1E4"/><path d="M77.58 41.04 A29 29 0 0 1 78.23 43.38" stroke="#439EE8"/><path d="M78.14 42.98 A29 29 0 0 1 78.63 45.36" stroke="#459BEB"/><path d="M78.56 44.96 A29 29 0 0 1 78.88 47.37" stroke="#4798EF"/><path d="M78.84 46.97 A29 29 0 0 1 78.99 49.39" stroke="#4995F3"/><path d="M78.98 48.99 A29 29 0 0 1 78.97 51.42" stroke="#4A92F6"/><path d="M78.98 51.01 A29 29 0 0 1 78.80 53.43" stroke="#4C8FFA"/><path d="M78.84 53.03 A29 29 0 0 1 78.49 55.43" stroke="#4E8CFD"/><path d="M78.56 55.04 A29 29 0 0 1 78.04 57.41" stroke="#538AFC"/><path d="M78.14 57.02 A29 29 0 0 1 77.45 59.35" stroke="#5A89F7"/><path d="M77.58 58.96 A29 29 0 0 1 76.73 61.24" stroke="#6188F2"/><path d="M76.89 60.86 A29 29 0 0 1 75.88 63.08" stroke="#6887ED"/><path d="M76.07 62.71 A29 29 0 0 1 74.91 64.85" stroke="#6F86E8"/><path d="M75.11 64.50 A29 29 0 0 1 73.81 66.55" stroke="#7685E2"/><path d="M74.04 66.22 A29 29 0 0 1 72.60 68.17" stroke="#7D84DD"/><path d="M72.85 67.85 A29 29 0 0 1 71.28 69.70" stroke="#8483D8"/><path d="M71.55 69.40 A29 29 0 0 1 69.85 71.14" stroke="#8B81D3"/><path d="M70.15 70.86 A29 29 0 0 1 68.33 72.47" stroke="#9280CE"/><path d="M68.64 72.22 A29 29 0 0 1 66.72 73.70" stroke="#997FC8"/><path d="M67.05 73.46 A29 29 0 0 1 65.02 74.81" stroke="#A07EC3"/><path d="M65.37 74.59 A29 29 0 0 1 63.26 75.79" stroke="#A77DBE"/><path d="M63.61 75.61 A29 29 0 0 1 61.42 76.65" stroke="#AE7CB9"/><path d="M61.80 76.49 A29 29 0 0 1 59.54 77.39" stroke="#B57BB4"/><path d="M59.92 77.25 A29 29 0 0 1 57.60 77.99" stroke="#BC7AAE"/><path d="M57.99 77.88 A29 29 0 0 1 55.63 78.45" stroke="#C379A9"/><path d="M56.03 78.37 A29 29 0 0 1 53.63 78.77" stroke="#CA77A4"/><path d="M54.04 78.72 A29 29 0 0 1 51.62 78.95" stroke="#D1769F"/><path d="M52.02 78.93 A29 29 0 0 1 49.60 79.00" stroke="#D8759A"/><path d="M50.00 79.00 A29 29 0 0 1 47.57 78.90" stroke="#DF7494"/><path d="M47.98 78.93 A29 29 0 0 1 45.56 78.66" stroke="#E6738F"/><path d="M45.96 78.72 A29 29 0 0 1 43.58 78.28" stroke="#ED728A"/><path d="M43.97 78.37 A29 29 0 0 1 41.62 77.76" stroke="#F47185"/><path d="M42.01 77.88 A29 29 0 0 1 39.70 77.11" stroke="#FB7080"/><path d="M40.08 77.25 A29 29 0 0 1 37.84 76.33" stroke="#FF707B"/><path d="M38.20 76.49 A29 29 0 0 1 36.03 75.41" stroke="#FF7378"/><path d="M36.39 75.61 A29 29 0 0 1 34.29 74.38" stroke="#FF7575"/><path d="M34.63 74.59 A29 29 0 0 1 32.63 73.22" stroke="#FF7872"/><path d="M32.95 73.46 A29 29 0 0 1 31.05 71.95" stroke="#FF7B6F"/><path d="M31.36 72.22 A29 29 0 0 1 29.57 70.58" stroke="#FF7D6C"/><path d="M29.85 70.86 A29 29 0 0 1 28.18 69.10" stroke="#FF8068"/><path d="M28.45 69.40 A29 29 0 0 1 26.90 67.53" stroke="#FF8365"/><path d="M27.15 67.85 A29 29 0 0 1 25.73 65.88" stroke="#FF8562"/><path d="M25.96 66.22 A29 29 0 0 1 24.69 64.15" stroke="#FF885F"/><path d="M24.89 64.50 A29 29 0 0 1 23.76 62.35" stroke="#FF8A5C"/><path d="M23.93 62.71 A29 29 0 0 1 22.96 60.49" stroke="#FF8D59"/><path d="M23.11 60.86 A29 29 0 0 1 22.30 58.58" stroke="#FF9056"/><path d="M22.42 58.96 A29 29 0 0 1 21.77 56.62" stroke="#FF9252"/><path d="M21.86 57.02 A29 29 0 0 1 21.37 54.64" stroke="#FF954F"/><path d="M21.44 55.04 A29 29 0 0 1 21.12 52.63" stroke="#FF974C"/><path d="M21.16 53.03 A29 29 0 0 1 21.01 50.61" stroke="#FF9A49"/><path d="M21.02 51.01 A29 29 0 0 1 21.03 48.58" stroke="#FF9C46"/><path d="M21.02 48.99 A29 29 0 0 1 21.20 46.57" stroke="#FF9F43"/><path d="M21.16 46.97 A29 29 0 0 1 21.51 44.57" stroke="#FFA23F"/><path d="M21.44 44.96 A29 29 0 0 1 21.96 42.59" stroke="#FFA43C"/><path d="M21.86 42.98 A29 29 0 0 1 22.55 40.65" stroke="#FFA739"/><path d="M22.42 41.04 A29 29 0 0 1 23.27 38.76" stroke="#FFAA36"/><path d="M23.11 39.14 A29 29 0 0 1 24.12 36.92" stroke="#FFAC33"/><path d="M23.93 37.29 A29 29 0 0 1 24.89 35.50" stroke="#FFAF30"/></g><circle cx="23.79" cy="38.01" r="6.9" fill="rgba(0,0,0,0.14)"/><circle cx="24.89" cy="35.50" r="6.9" fill="#FFD9A3"/></svg>`;
+const appTile = (k, s = 52) => k === 'health' ? `<img src="../kaloria/icons/icon.svg" width="${s}" height="${s}" alt="">` : `<span class="gtile" style="width:${s}px;height:${s}px;color:${APP_BRIGHT[k]}">${GLYPH[k](Math.round(s * .86))}</span>`;
+const APP_LOGO = { home: () => GLYPH.home(26), health: () => GLYPH.health(26), tasks: () => GLYPH.tasks(26), cal: () => GLYPH.cal(26), more: () => GLYPH.more(24) };
 const TAB_ICON = {
   home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.5 10.2 12 3.3l8.5 6.9V20a1.2 1.2 0 0 1-1.2 1.2H15v-6.4H9v6.4H4.7A1.2 1.2 0 0 1 3.5 20z"/></svg>',
   health: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="8.3"/><path d="M10 8v8M10 12l4-4M11.4 10.8 14.5 16" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -451,6 +454,7 @@ const DESK_Q = '(min-width:700px)';
 const isDesk = () => window.matchMedia(DESK_Q).matches;
 function render() {
   const app = $('#app');
+  setTheme(!S.user && !DEMO ? '#0A0F1C' : '#FFFFFF');
   if (!S.user && !DEMO) { app.innerHTML = authView(); bindAuth(); return; }
   if (!S.d) { app.innerHTML = '<div class="auth"><p class="muted">Loading…</p></div>'; return; }
   const keepScroll = {};
@@ -460,7 +464,7 @@ function render() {
   app.innerHTML = `
   <div class="shell">
     <aside class="side" aria-label="Applications">
-      <div class="brand"><span class="bglyph">${GLYPH.home(34)}</span><div><b>My Day</b><span class="muted small">${dayKick()}</span></div></div>
+      <div class="brand"><span class="bglyph">${MYDAY_ICON(34, 'bicon')}</span><div><b>My Day</b><span class="muted small">${dayKick()}</span></div></div>
       ${QA_FORM()}
       <nav class="snav" aria-label="Applications">
         ${sideBtn('home', 'My Day', sc.done + '/' + sc.total)}
@@ -470,10 +474,10 @@ function render() {
       </nav>
       <div class="slab">Open apps</div>
       <nav class="snav ext">
-        <a href="../kaloria/"><span class="logo">${GLYPH.health(26)}</span>Kaloria<span class="arr">↗</span></a>
-        <a href="../"><span class="logo">${GLYPH.tasks(26)}</span>Task Boards<span class="arr">↗</span></a>
-        <a href="../editorix/"><span class="logo">${GLYPH.editorix(26)}</span>Editorix<span class="arr">↗</span></a>
-        <span class="soon"><span class="logo">${GLYPH.prompter(26)}</span>Prompter<span class="muted small">soon</span></span>
+        <a href="../kaloria/" data-sso><span class="logo" style="color:${APP_COLOR.health}">${GLYPH.health(26)}</span>Kaloria<span class="arr">↗</span></a>
+        <a href="../" data-sso><span class="logo" style="color:${APP_COLOR.tasks}">${GLYPH.tasks(26)}</span>Task Boards<span class="arr">↗</span></a>
+        <a href="../editorix/" data-sso><span class="logo" style="color:${APP_COLOR.editorix}">${GLYPH.editorix(26)}</span>Editorix<span class="arr">↗</span></a>
+        <span class="soon"><span class="logo" style="color:${APP_COLOR.prompter}">${GLYPH.prompter(26)}</span>Prompter<span class="muted small">soon</span></span>
       </nav>
       <div class="sfoot">
         <button data-act="refresh">${ICON.refresh}<span>Refresh</span><span class="muted small">${S.loadedAt ? new Date(S.loadedAt).toTimeString().slice(0, 5) : ''}</span></button>
@@ -514,11 +518,11 @@ function render() {
 }
 const sideBtn = (id, label, meta) => {
   const on = tabOn(id);
-  return `<button data-tab="${id}" class="${on ? 'on' : ''}"><span class="logo">${APP_LOGO[id]()}</span><span class="lbl">${label}</span><span class="meta">${meta}</span></button>`;
+  return `<button data-tab="${id}" class="${on ? 'on' : ''}" style="--ac:${APP_COLOR[id] || '#1C1C1E'}"><span class="logo">${APP_LOGO[id]()}</span><span class="lbl">${label}</span><span class="meta">${meta}</span></button>`;
 };
 const tabBtn = (id, label) => {
   const on = tabOn(id);
-  return `<button data-tab="${id}" class="${on ? 'on' : ''}" aria-label="${label}"><span class="logo">${APP_LOGO[id]()}</span>${label}</button>`;
+  return `<button data-tab="${id}" class="${on ? 'on' : ''}" style="--ac:${APP_COLOR[id] || '#1C1C1E'}" aria-label="${label}"><span class="logo">${APP_LOGO[id]()}</span>${label}</button>`;
 };
 function dayKick() { const n = new Date(); return DOW[n.getDay()] + ', ' + MON[n.getMonth()] + ' ' + n.getDate(); }
 
@@ -732,7 +736,7 @@ function agendaOn(d) {
   return out.sort((x, y) => ((x.time || '99') < (y.time || '99') ? -1 : 1));
 }
 function header(_kick, title, right = '', glyph = '') {
-  return `<div class="hd"><h1 class="ttl">${glyph ? `<span class="tglyph">${GLYPH[glyph](30)}</span>` : ''}${title}</h1>${right}</div>`;
+  return `<div class="hd"><h1 class="ttl">${glyph ? `<span class="tglyph" style="color:${APP_COLOR[glyph]}">${GLYPH[glyph](34)}</span>` : ''}${title}</h1>${right}</div>`;
 }
 /* ---------- Task Boards (Reminders skin, exactly as in the app) ---------- */
 const TB_PAL = { red: ['#FF3B30'], orange: ['#FFCB24', '#9E7500'], yellow: ['#FFCC00', '#9E7500'], green: ['#34C759', '#248A3D'], teal: ['#30B0C7', '#0E7C8C'], blue: ['#007AFF'], indigo: ['#5856D6'], purple: ['#AF52DE'], pink: ['#FF2D55'], gray: ['#8E8E93'], brown: ['#A2845E'] };
@@ -991,10 +995,10 @@ function viewMore() {
   return `<div class="grab"></div>
     <div class="row" style="margin-top:14px"><h2 style="font-size:24px">More apps</h2><button class="rbtn sm" data-act="close" aria-label="Close" style="width:36px;height:36px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3A3A3C" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="apps">
-      <a class="app" href="../kaloria/"><span class="ic">${GLYPH.health(34)}</span><b>Kaloria</b><small>${num(kcalToday().left)} kcal left</small></a>
-      <a class="app" href="../"><span class="ic">${GLYPH.tasks(34)}</span><b>Task Boards</b><small>${tasksLeft} due today</small></a>
-      <a class="app" href="../editorix/"><span class="ic">${GLYPH.editorix(34)}</span><b>Editorix</b><small>${ed} in progress</small></a>
-      <div class="app soon"><span class="ic">${GLYPH.prompter(34)}</span><b>Prompter</b><small>Soon</small></div>
+      <a class="app" href="../kaloria/" data-sso><span class="ic">${appTile('health')}</span><b>Kaloria</b><small>${num(kcalToday().left)} kcal left</small></a>
+      <a class="app" href="../" data-sso><span class="ic">${appTile('tasks')}</span><b>Task Boards</b><small>${tasksLeft} due today</small></a>
+      <a class="app" href="../editorix/" data-sso><span class="ic">${appTile('editorix')}</span><b>Editorix</b><small>${ed} in progress</small></a>
+      <div class="app soon"><span class="ic">${appTile('prompter')}</span><b>Prompter</b><small>Soon</small></div>
     </div>
     <div class="grp">
       <button data-act="refresh">${ICON.refresh}<span style="flex:1">Refresh data</span><span class="muted small">${S.loadedAt ? 'updated ' + new Date(S.loadedAt).toTimeString().slice(0, 5) : ''}</span></button>
@@ -1004,16 +1008,22 @@ function viewMore() {
 }
 
 /* ---------- auth ---------- */
+function setTheme(c) { const m = document.querySelector('meta[name=theme-color]'); if (m && m.content !== c) m.content = c; document.documentElement.classList.toggle('dark-login', c === '#0A0F1C'); }
 function authView() {
-  return `<form class="auth" id="auth">
-    <h1 class="ttl">My Day</h1>
-    <p class="muted" style="font-size:17px;line-height:23px;margin-bottom:8px">Sign in with the same account you use in Task Boards and Kaloria.</p>
-    <input type="email" id="em" placeholder="Email" autocomplete="username" required>
-    <input type="password" id="pw" placeholder="Password" autocomplete="current-password" required>
-    <button class="btn" type="submit">Sign in</button>
-    <p class="err" id="aerr"></p>
-    <a href="?demo" class="muted small" style="text-align:center;margin-top:8px">Look around in demo mode</a>
-  </form>`;
+  return `<main class="login">
+    <svg class="wm" viewBox="0 0 100 100" aria-hidden="true">${GSVG.home}</svg>
+    <form class="lform" id="auth">
+      ${MYDAY_ICON(84, 'licon')}
+      <h1>My Day</h1>
+      <label class="sr" for="em">Email</label>
+      <input type="email" id="em" placeholder="Email" autocomplete="username" required>
+      <label class="sr" for="pw">Password</label>
+      <input type="password" id="pw" placeholder="Password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Sign in</button>
+      <p class="err" id="aerr" role="alert"></p>
+      <a class="llink" href="?demo">Demo mode</a>
+    </form>
+  </main>`;
 }
 function bindAuth() {
   $('#auth').addEventListener('submit', async (e) => {
@@ -1029,6 +1039,16 @@ function bindAuth() {
 
 /* ---------- events ---------- */
 document.addEventListener('click', async (e) => {
+  const sso = e.target.closest('a[data-sso]');
+  if (sso && sb && !DEMO) {
+    e.preventDefault();
+    const { data } = await sb.auth.getSession();
+    const ss = data && data.session;
+    const u = new URL(sso.getAttribute('href'), location.href);
+    if (ss) u.hash = 'access_token=' + encodeURIComponent(ss.access_token) + '&refresh_token=' + encodeURIComponent(ss.refresh_token) + '&expires_in=' + Math.max(60, (ss.expires_at || 0) - Math.floor(Date.now() / 1000)) + '&token_type=bearer&type=sso';
+    location.href = u.href;
+    return;
+  }
   const t = e.target.closest('[data-sec],[data-chk],[data-rm],[data-restore],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
   if (!t) return;
   if (t.id === 'scrim') return closeSheet();
