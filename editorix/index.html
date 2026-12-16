@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Editorix">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=3">
 <title>Editorix</title>
-<link rel="icon" href="icon-64.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-64.png?v=3"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <style>
 /* VOICE: native iOS app — quiet, precise, generous touch targets
    IDEA: Apple Calendar + Reminders: inset grouped cards on a grouped background
@@ -31,6 +31,43 @@ body.noai .ai{display:none!important}
 </style>
 </head>
 <body class="noai">
+<style>
+/* Jermakov Stack · sign-in screen (from login-reference.html) */
+.login{position:fixed;inset:0;z-index:100;overflow-x:hidden;overflow-y:auto;color:#fff;color-scheme:dark;letter-spacing:normal;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;
+  background:radial-gradient(120% 55% at 18% 6%,rgba(255,212,59,0.55),transparent 62%),radial-gradient(90% 45% at 100% 42%,rgba(255,122,26,0.5),transparent 70%),radial-gradient(90% 45% at 0% 100%,rgba(232,69,127,0.32),transparent 70%),#0A0F1C;
+  padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:flex-start}
+.login::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-radial-gradient(circle at 82% 88%,rgba(255,255,255,.035) 0 1px,transparent 1px 30px)}
+.login .wm{position:absolute;right:-86px;bottom:-70px;width:330px;height:330px;color:#fff;opacity:.08;pointer-events:none}
+.login .lform{position:relative;margin-top:27.5vh;display:flex;flex-direction:column;max-width:420px;width:100%}
+.login .licon{width:84px;height:84px;border-radius:22.37%;box-shadow:0 5px 15px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.12)}
+.login h1{margin:22px 0 32px;font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.login .lsr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.login input{height:54px;min-height:0;width:auto;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);padding:0 16px;font:inherit;font-size:17px;color:#fff;outline:none}
+.login input+label+input{margin-top:16px}
+.login input::placeholder{color:rgba(235,235,245,.55)}
+.login input:focus,.login input:focus-visible{border-color:rgba(255,255,255,.38);background:rgba(255,255,255,.10);outline:none}
+.login .lgo{height:56px;margin-top:18px;border:0;border-radius:16px;background:#fff;color:#0B0F1A;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.login .lgo:active{transform:scale(.98)}.login .lgo:disabled{opacity:.6}
+.login .llink{margin-top:16px;align-self:center;background:none;border:0;padding:4px 8px;color:rgba(255,255,255,.72);font:inherit;font-size:15px;cursor:pointer}
+.login .lmsg{margin:16px 0 0;text-align:center;font-size:15px;color:rgba(255,255,255,.72)}.login .lmsg:empty{display:none}
+@media(min-width:700px){.login{align-items:center}}
+</style>
+<section class="login" id="login" hidden>
+<svg class="wm" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Editorix"><rect x="27" y="24" width="47" height="13" rx="6.5" fill="currentColor"/><rect x="27" y="63" width="47" height="13" rx="6.5" fill="currentColor"/><rect x="27" y="24" width="13" height="52" rx="6.5" fill="currentColor"/><path d="M50 42.5 L50 57.5 L63 50 Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg>
+<form class="lform" id="lgForm" novalidate>
+<svg class="licon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Editorix"><rect width="100" height="100" fill="#2F4459"/><defs><linearGradient id="jk-edx" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="84"><stop offset="0" stop-color="#FFD43B"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient></defs><rect x="25.6" y="25.2" width="47" height="13" rx="6.5" fill="rgba(0,0,0,0.14)"/><rect x="25.6" y="64.2" width="47" height="13" rx="6.5" fill="rgba(0,0,0,0.14)"/><rect x="25.6" y="25.2" width="13" height="52" rx="6.5" fill="rgba(0,0,0,0.14)"/><rect x="27" y="24" width="47" height="13" rx="6.5" fill="url(#jk-edx)"/><rect x="27" y="63" width="47" height="13" rx="6.5" fill="url(#jk-edx)"/><rect x="27" y="24" width="13" height="52" rx="6.5" fill="url(#jk-edx)"/><path d="M48.6 43.3 L48.6 58.3 L61.6 50.8 Z" fill="rgba(0,0,0,0.14)" stroke="rgba(0,0,0,0.14)" stroke-width="4" stroke-linejoin="round"/><path d="M50 42.5 L50 57.5 L63 50 Z" fill="#FFF4CC" stroke="#FFF4CC" stroke-width="4" stroke-linejoin="round"/></svg>
+<h1>Editorix</h1>
+<label class="lsr" for="lgEm">Email</label>
+<input id="lgEm" type="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Email">
+<label class="lsr" for="lgPw">Password</label>
+<input id="lgPw" type="password" autocomplete="current-password" placeholder="Password">
+<button type="submit" class="lgo" id="lgGo">Sign in</button>
+<button type="button" class="llink" id="lgAlt">Create account</button>
+<p class="lmsg" id="lgMsg" role="status"></p>
+</form>
+</section>
+
 
 <style>
 .top{position:relative;padding-top:env(safe-area-inset-top)}
@@ -52,7 +89,7 @@ body.noai .ai{display:none!important}
 </style>
 <header class="top">
   <div class="bar">
-    <img class="logo" src="icon-64.png" alt="" width="40" height="40"><div class="brand"><b>Editorix</b><span><span id="seriesName">10 Lead-to-Order Predictions for 2027</span> · <button id="sync" class="syncb">Connecting…</button></span></div>
+    <img class="logo" src="icon-64.png?v=3" alt="" width="40" height="40"><div class="brand"><b>Editorix</b><span><span id="seriesName">10 Lead-to-Order Predictions for 2027</span> · <button id="sync" class="syncb">Connecting…</button></span></div>
     </div>
 </header>
 <div class="fab">
@@ -487,7 +524,7 @@ async function pull(first){
   lsSave();renderViews();setSync('Synced');
   for(const id of [...dirty])if(!timers[id]&&!busy[id])flush(id);
 }
-async function startCloud(u){if(user&&user.id===u.id)return;user=u;mode='cloud';lsLoad();renderViews();setSync('Syncing…');
+async function startCloud(u){showLogin(false);if(user&&user.id===u.id)return;user=u;mode='cloud';lsLoad();renderViews();setSync('Syncing…');
   await pull(true);
   if(chan)sb.removeChannel(chan);
   chan=sb.channel('edx-'+u.id)
@@ -499,14 +536,25 @@ function stopCloud(){if(chan){sb.removeChannel(chan);chan=null}user=null;mode='l
 async function init(){mode='local';lsLoad();renderViews();
   if(!sb){setSync(CFG.url?'Sync unavailable':'Saved on this device');return}
   setSync('Not signed in');
-  sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT')stopCloud();else if(ses&&ses.user)setTimeout(()=>startCloud(ses.user),0)});
-  const{data}=await sb.auth.getSession();if(data&&data.session)startCloud(data.session.user);else setTimeout(()=>{if(!user)openAc()},600);
+  sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){stopCloud();showLogin(true)}else if(ses&&ses.user)setTimeout(()=>startCloud(ses.user),0)});
+  const{data}=await sb.auth.getSession();if(data&&data.session)startCloud(data.session.user);else showLogin(true);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)pull(false)});
   addEventListener('online',()=>{if(user)pull(false)})}
 
+/* ---------- sign-in screen ---------- */
+const lgTheme=[...document.querySelectorAll('meta[name="theme-color"]')].map(m=>[m,m.content]);let lgMode='in';
+function showLogin(on){const L=$('#login');if(L.hidden===!on)return;L.hidden=!on;lgTheme.forEach(([m,c])=>m.content=on?'#0A0F1C':c);document.documentElement.style.overflow=on?'hidden':'';if(!on)$('#lgMsg').textContent=''}
+$('#lgAlt').onclick=()=>{lgMode=lgMode==='in'?'up':'in';$('#lgGo').textContent=lgMode==='in'?'Sign in':'Create account';$('#lgAlt').textContent=lgMode==='in'?'Create account':'I already have an account';$('#lgPw').setAttribute('autocomplete',lgMode==='in'?'current-password':'new-password');$('#lgMsg').textContent=''};
+$('#lgForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb)return;const em=$('#lgEm').value.trim(),pw=$('#lgPw').value;
+  if(!em||!pw){$('#lgMsg').textContent='Enter your email and password';return}
+  const b=$('#lgGo');b.disabled=true;$('#lgMsg').textContent='';
+  const{data,error}=lgMode==='in'?await sb.auth.signInWithPassword({email:em,password:pw}):await sb.auth.signUp({email:em,password:pw});
+  b.disabled=false;if(error){$('#lgMsg').textContent=error.message;return}
+  if(data&&data.session){$('#lgPw').value='';showLogin(false)}else $('#lgMsg').textContent='Check your email to confirm the account, then sign in'});
+
 /* ---------- account ---------- */
 let acMode='in';
-function openAc(){$('#menu').hidden=true;$('#acIn').hidden=!!user;$('#acOut').hidden=!user;if(user)$('#acWho').textContent=user.email||'';$('#acMsg').textContent=sb?'':'Sync isn’t set up in config.js';$('#acScrim').hidden=false}
+function openAc(){if(!user&&sb){$('#menu').hidden=true;showLogin(true);return}$('#menu').hidden=true;$('#acIn').hidden=!!user;$('#acOut').hidden=!user;if(user)$('#acWho').textContent=user.email||'';$('#acMsg').textContent=sb?'':'Sync isn’t set up in config.js';$('#acScrim').hidden=false}
 $('#acBtn').onclick=openAc;$('#sync').onclick=openAc;
 $('#acUp').onclick=()=>{acMode=acMode==='in'?'up':'in';$('#acGo').textContent=acMode==='in'?'Sign in':'Create account';$('#acUp').textContent=acMode==='in'?'Create an account instead':'I already have an account';$('#acPw').setAttribute('autocomplete',acMode==='in'?'current-password':'new-password')};
 $('#acGo').onclick=async()=>{if(!sb)return;const em=$('#acEm').value.trim(),pw=$('#acPw').value;if(!em||!pw){$('#acMsg').textContent='Enter your email and password';return}
