@@ -208,3 +208,6 @@ alter table public.kaloria_workouts enable row level security;
 create policy kaloria_workouts_own on public.kaloria_workouts for select to authenticated using (user_id = (select auth.uid()));
 grant select on public.kaloria_workouts to authenticated;
 grant select, insert, update, delete on public.kaloria_workouts to service_role;
+
+-- 1.14.0: цель активных калорий
+alter table public.kaloria_settings add column if not exists active_goal int not null default 400;

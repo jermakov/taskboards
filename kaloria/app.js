@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.12.0';
+const VERSION = '1.14.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -77,6 +77,26 @@ async function loadSettings() {
   }
   S.settings = data;
 }
+/* Активность: Apple active_kcal, а если его нет за день — Whoop (расход за цикл минус базовый обмен) */
+async function loadActive(from, to = dayKey()) {
+  const [m, a, hist] = await Promise.all([
+    sb.from('kaloria_metrics').select('day,key,value').in('key', ['total_kcal', 'cycle_kcal', 'cycle_h', 'active_kcal']).gte('day', from).lte('day', to),
+    sb.from('kaloria_activity').select('day,active_kcal').gte('day', from).lte('day', to),
+    sb.from('kaloria_metrics').select('value').eq('key', 'total_kcal').gte('day', addDays(dayKey(), -30)),
+  ]);
+  const tot = (hist.data || []).map((r) => Number(r.value)).filter((v) => v > 1000);
+  const rest = S.restKcal = tot.length >= 3 ? Math.min(2600, Math.max(1400, Math.min(...tot) - 100)) : 1850;
+  const M = {}; for (const r of m.data || []) (M[r.day] ||= {})[r.key] = Number(r.value);
+  const out = {};
+  for (const r of a.data || []) if (Number(r.active_kcal) > 0) out[r.day] = { v: Number(r.active_kcal), src: 'Apple' };
+  for (const [d, x] of Object.entries(M)) {
+    if (out[d]) continue; // Apple главный: Whoop не видит ходьбу и занижает активность
+    if (x.total_kcal > 0) out[d] = { v: Math.max(0, Math.round(x.total_kcal - rest)), src: 'Whoop' };
+    else if (x.cycle_kcal > 0 && x.cycle_h > 0) out[d] = { v: Math.max(0, Math.round(x.cycle_kcal - rest * Math.min(x.cycle_h, 24) / 24)), src: 'Whoop', live: true };
+    else if (!out[d] && x.active_kcal > 0) out[d] = { v: x.active_kcal, src: 'Apple' };
+  }
+  return out;
+}
 async function loadDay() {
   S.bal = undefined; S.habE = undefined; if (FA.ready()) setTimeout(() => autoFastCheck().then((ch) => ch && render()), 50);
   const [e, a] = await Promise.all([
@@ -85,6 +105,7 @@ async function loadDay() {
   ]);
   if (e.error) throw e.error;
   S.entries = e.data; S.activity = a.data || null;
+  try { S.actDay = (await loadActive(S.day, S.day))[S.day] || null; } catch { S.actDay = null; }
   if (S.day === dayKey()) {
     const [f, lm] = await Promise.all([
       sb.from('kaloria_fasts').select('*').is('ended_at', null).maybeSingle(),
@@ -96,7 +117,7 @@ async function loadDay() {
 }
 function budget() {
   const s = S.settings;
-  const raw = Number(S.activity?.active_kcal) || 0;
+  const raw = S.actDay ? S.actDay.v : Number(S.activity?.active_kcal) || 0;
   const act = Math.round(raw * s.activity_pct / 100);
   const sum = (k) => S.entries.reduce((t, e) => t + Number(e[k]), 0);
   const eaten = sum('kcal');
@@ -993,9 +1014,14 @@ function tabbar() {
 function renderSetup() {
   $app.innerHTML = `<div class="login"><h1>Почти готово</h1><p class="muted">Открой <b>config.js</b> и вставь URL и anon key своего проекта Supabase. Подробно — в README.</p></div>`;
 }
+const LOGO = (id) => `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="84"><stop offset="0" stop-color="#46BCFB"/><stop offset="1" stop-color="#4AC9A0"/></linearGradient></defs>
+  <circle cx="50" cy="50" r="30.2" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="14.6"/><path d="M69.4 26.9 A30.2 30.2 0 1 0 69.4 73.1" fill="none" stroke="url(#${id})" stroke-width="14.6" stroke-linecap="round"/>
+  <circle cx="67.6" cy="73.8" r="7.6" fill="#000" fill-opacity=".14"/><circle cx="69.9" cy="73.1" r="7.6" fill="#5EEBC5"/><text x="50" y="61.2" text-anchor="middle" font-family="Inter,-apple-system,Helvetica,sans-serif" font-weight="800" font-size="31" fill="#48C3CA">K</text></svg>`;
 function renderLogin() {
-  $app.innerHTML = `<form class="login" data-form="login">
-    <h1>Kaloria</h1><p class="muted" style="margin:0">Тот же аккаунт, что в Таски-Доски и Editorix.</p>
+  $app.innerHTML = `<div class="lbg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><div class="lmark">${LOGO('lgw')}</div></div>
+  <form class="login glass" data-form="login">
+    <div class="lapp">${LOGO('lga')}</div>
+    <h1>Kaloria</h1><p class="lsub">Еда, сон и нагрузка — в одном месте.<br>Тот же аккаунт, что в Таски-Доски и Editorix.</p>
     <label class="sr" for="em">Email</label><input id="em" class="field" type="email" name="email" placeholder="Email" autocomplete="username" required>
     <label class="sr" for="pw">Пароль</label><input id="pw" class="field" type="password" name="password" placeholder="Пароль" autocomplete="current-password" required>
     <button class="primary" type="submit">Войти</button></form>`;
@@ -1093,12 +1119,14 @@ async function loadBalance() {
   const eaten = {}, act = {}, total = {}, weights = {};
   for (const r of e.data) eaten[r.day] = (eaten[r.day] || 0) + Number(r.kcal);
   for (const r of a.data || []) act[r.day] = Number(r.active_kcal) || 0;
+  const AW = await loadActive('2000-01-01').catch(() => ({}));
   for (const r of w.data || []) weights[r.day] = Number(r.kg);
   for (const r of m.data || []) {
     if (r.key === 'total_kcal') total[r.day] = Number(r.value);
     if (r.key === 'active_kcal' && !act[r.day]) act[r.day] = Number(r.value);
     if (r.key === 'weight_kg' && weights[r.day] == null) weights[r.day] = Number(r.value);
   }
+  for (const [d, x] of Object.entries(AW)) act[d] = x.v;
   S.bal = calcBalance({ eaten, act, total, weights, limit: S.settings.kcal_limit, pct: S.settings.activity_pct, today: dayKey() });
 }
 /* ---------- Whoop-driven: recovery card, bedtime, biomarkers, correlations ---------- */
@@ -1151,6 +1179,14 @@ function recoveryCard() {
   </section>`;
 }
 function strainTarget(r) { return Math.max(6, Math.min(18, Math.round((6 + r * 0.12) * 2) / 2)); }
+function goalRing(cur, goal, color, label, fmtv) {
+  const C = 2 * Math.PI * 30, f = goal > 0 ? Math.min(1, cur / goal) : 0, done = goal > 0 && cur >= goal;
+  return `<div class="ring" style="width:72px;height:72px;flex:none"><svg width="72" height="72" viewBox="0 0 72 72" role="img" aria-label="${label}: ${fmtv(cur)} из ${fmtv(goal)}">
+    <circle cx="36" cy="36" r="30" fill="none" stroke="var(--fill2)" stroke-width="7"/>
+    ${cur > 0 ? `<circle cx="36" cy="36" r="30" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(f * C).toFixed(1)} 1000" transform="rotate(-90 36 36)"/>` : ''}
+    <circle cx="36" cy="6" r="4" fill="var(--card)" stroke="${color}" stroke-width="2"/></svg>
+    <div class="c"><span class="num" style="font-size:${done ? 14 : 13}px;font-weight:700;color:${color}">${done ? '✓' : Math.round(f * 100) + '%'}</span></div></div>`;
+}
 function strainCoach(k) {
   if (k !== dayKey()) return '';
   const r = mv(k, 'recovery_pct'); if (r == null) return '';
@@ -1283,7 +1319,7 @@ function viewToday() {
           <div class="c"><span class="big num">${imp != null ? '≈' : ''}${fmt(Math.abs(b.remaining))}</span><span class="lbl">${over ? 'сверх нормы' : 'осталось'}</span></div></div>
         <div class="eq">
           <div><span>Лимит</span><b class="num">${fmt(b.limit)}</b></div><hr>
-          <div><span>Активность · ${s.activity_pct}%</span><b class="num" style="color:var(--orange)">+ ${fmt(b.act)}</b></div><hr>
+          <div><span>Активность · ${S.actDay ? S.actDay.src + (S.actDay.live ? ' сейчас' : '') + ' · ' : ''}${s.activity_pct}%</span><b class="num" style="color:var(--orange)">+ ${fmt(b.act)}</b></div><hr>
           <div><span>Съедено</span><b class="num">− ${imp != null ? '≈ ' : ''}${fmt(b.eaten)}</b></div>
         </div>
       </div>
@@ -1292,8 +1328,8 @@ function viewToday() {
     ${fastCard()}
     ${recoveryCard()}
     <div class="tiles">
-      <button class="tile" data-act="activity" aria-label="Активность: открыть"><span class="k" style="color:var(--orange)">${I.flame}Активные ккал</span><span class="v num">${fmt(b.raw)}</span><span class="s">${synced}</span></button>
-      <button class="tile" data-act="activity" aria-label="Шаги: открыть"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">Цель ${fmt(s.steps_goal)}</span></button>
+      <button class="tile gtile" data-act="activity" aria-label="Активность: открыть">${goalRing(b.raw, s.active_goal || 400, '#FF9500', 'Активные ккал', fmt)}<span class="gt"><span class="k" style="color:var(--orange)">${I.flame}Активные</span><span class="v num">${fmt(b.raw)}</span><span class="s">из ${fmt(s.active_goal || 400)} · ${S.actDay ? S.actDay.src : synced}</span></span></button>
+      <button class="tile gtile" data-act="activity" aria-label="Шаги: открыть">${goalRing(Number(S.activity?.steps) || 0, s.steps_goal, '#0093E7', 'Шаги', fmt)}<span class="gt"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">из ${fmt(s.steps_goal)} · Apple</span></span></button>
     </div>
     <label class="shotbtn" for="devMain">${I.camera}<span>Данные с устройств<small>Скриншоты Whoop, Apple Health, Фитнес, Zepp Life — можно несколько</small></span></label>
     <input id="devMain" class="sr" type="file" accept="image/*" multiple data-ch="dev">
@@ -1308,6 +1344,66 @@ function viewToday() {
   </main>`;
 }
 
+
+/* ---------- калибровка лимита по весам ---------- */
+const mifflin = (s, kg) => (s.height_cm && s.age && kg ? Math.round(10 * kg + 6.25 * s.height_cm - 5 * s.age + 5) : null);
+async function loadCalib() {
+  const t = dayKey(), from = addDays(t, -28);
+  const [e, w, m, AW] = await Promise.all([
+    sb.from('kaloria_entries').select('day,kcal').gte('day', from).lt('day', t).range(0, 9999),
+    sb.from('kaloria_weights').select('day,kg').gte('day', addDays(from, -3)),
+    sb.from('kaloria_metrics').select('day,value').eq('key', 'weight_kg').gte('day', addDays(from, -3)),
+    loadActive(from, addDays(t, -1)).catch(() => ({})),
+  ]);
+  const eaten = {}; for (const r of e.data || []) eaten[r.day] = (eaten[r.day] || 0) + Number(r.kcal);
+  const W = {}; for (const r of m.data || []) W[r.day] = Number(r.value); for (const r of w.data || []) W[r.day] = Number(r.kg);
+  const s = S.settings, thr = Math.max(1100, s.kcal_limit * 0.7);
+  const full = Object.keys(eaten).filter((k) => eaten[k] >= thr).sort();
+  const E = full.length ? full.reduce((a, k) => a + eaten[k], 0) / full.length : null;
+  const A = full.length ? full.reduce((a, k) => a + (AW[k]?.v || 0) * s.activity_pct / 100, 0) / full.length : 0;
+  const pts = Object.entries(W).filter(([, v]) => v > 20).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [(parseDay(k) - parseDay(from)) / 864e5, v]);
+  let slope = null, span = 0;
+  if (pts.length >= 2) {
+    span = pts.at(-1)[0] - pts[0][0];
+    const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    const den = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0);
+    if (den > 0) slope = pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / den;
+  }
+  const kg = pts.length ? pts.at(-1)[1] : (S.weights?.[0] ? Number(S.weights[0].kg) : null);
+  const ok = full.length >= 14 && pts.length >= 6 && span >= 14, pre = !ok && full.length >= 7 && pts.length >= 3 && span >= 7;
+  const burn = (ok || pre) && E != null && slope != null ? Math.round(E - slope * KCAL_PER_KG) : null;
+  const sug = burn ? Math.max(1400, Math.round((burn - A - (s.deficit_kcal ?? 500)) / 50) * 50) : null;
+  S.calib = { full: full.length, short: Object.keys(eaten).filter((k) => eaten[k] > 0 && eaten[k] < thr).length, weighs: pts.length, span, E, A, slope, kg, burn, sug, ok, pre, bmr: mifflin(s, kg), rest: S.restKcal };
+}
+function calibCard() {
+  if (S.calib === undefined) { if (!S.calibLoading) { S.calibLoading = true; loadCalib().catch(() => { S.calib = null; }).finally(() => { S.calibLoading = false; if (S.tab === 'stats' && !S.stack.length) render(); }); } return ''; }
+  const C = S.calib; if (!C) return '';
+  const s = S.settings, bar = (v, n) => `<div class="cbar"><i style="width:${Math.min(100, v / n * 100)}%;background:${v >= n ? 'var(--green)' : 'var(--blue)'}"></i></div>`;
+  const tdee = C.bmr ? `${fmt(Math.round(C.bmr * 1.35))}–${fmt(Math.round(C.bmr * 1.55))}` : '—';
+  const row = (l, v, sub = '') => `<div class="crow"><span>${l}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${v}</b></div>`;
+  let body;
+  if (C.burn) {
+    const wk = C.slope * 7;
+    body = `${row('Реальный расход', fmt(C.burn) + ' ккал', `ел в среднем ${fmt(C.E)}, вес ${wk > 0 ? '+' : ''}${kg1(wk)} кг/нед`)}
+      ${row('Активность в бюджете', '+ ' + fmt(C.A), `в среднем, ${s.activity_pct}% от активных`)}
+      ${row(`Лимит под дефицит ${fmt(s.deficit_kcal ?? 500)}`, fmt(C.sug) + ' ккал', `сейчас ${fmt(s.kcal_limit)}`)}
+      ${C.sug !== s.kcal_limit ? `<button class="primary" data-act="calibapply" data-v="${C.sug}" style="height:44px;margin-top:6px">Поставить лимит ${fmt(C.sug)}</button>` : '<p class="balv" style="color:var(--green)">Лимит совпадает с расчётом.</p>'}
+      ${C.pre ? '<p class="foot" style="margin:6px 0 0;color:var(--orange)">Предварительно: данных меньше 14 дней, цифра может уплыть на ±300.</p>' : ''}`;
+  } else {
+    body = `<p class="foot" style="margin:0 0 8px">Расход посчитается по факту: сколько ты ел минус сколько ушло с весов. Нужно 14 полных дней еды и 6 взвешиваний за 2+ недели.</p>
+      <div class="cprog"><span>Полные дни еды</span><b class="num">${C.full}/14</b></div>${bar(C.full, 14)}
+      <div class="cprog"><span>Взвешивания</span><b class="num">${C.weighs}/6</b></div>${bar(C.weighs, 6)}
+      ${C.short ? `<p class="balv" style="color:var(--orange)">${C.short} дн. записаны неполностью (меньше ${fmt(Math.max(1100, s.kcal_limit * 0.7))} ккал) — в расчёт не идут.</p>` : ''}`;
+  }
+  return `<section class="card calib"><div class="balhead"><b>Калибровка лимита</b><span class="muted">28 дней</span></div>
+    ${body}
+    <div class="cref">${row('Базовый обмен (Миффлин)', C.bmr ? fmt(C.bmr) : '—', C.bmr ? `${s.height_cm} см, ${s.age} лет, ${kg1(C.kg)} кг` : 'укажи рост и возраст в профиле')}
+      ${C.rest ? row('Покой по Whoop', '≈ ' + fmt(C.rest)) : ''}
+      ${row('Ожидаемый расход', tdee, 'базовый × 1,35–1,55 при твоей активности')}</div>
+    ${C.bmr && s.kcal_limit < C.bmr ? `<p class="balv" style="color:var(--orange)">Лимит ${fmt(s.kcal_limit)} ниже базового обмена ${fmt(C.bmr)}. Без активности это дефицит ~${fmt(Math.round(C.bmr * 1.35 - s.kcal_limit))} ккал — быстро, но с риском потерять мышцы. Белок ${fmt(s.protein_g)} г держи обязательно.</p>` : ''}
+  </section>`;
+}
+
 /* ---------- stats ---------- */
 async function loadStats() {
   const n = S.stats.range, from = addDays(dayKey(), -(n - 1));
@@ -1316,12 +1412,13 @@ async function loadStats() {
     sb.from('kaloria_activity').select('day,active_kcal').gte('day', from),
   ]);
   if (e.error) throw e.error;
+  const AW = await loadActive(from).catch(() => ({}));
   const days = [];
   for (let i = 0; i < n; i++) {
     const k = addDays(from, i);
     const eaten = e.data.filter((x) => x.day === k).reduce((t, x) => t + Number(x.kcal), 0);
     const protein = e.data.filter((x) => x.day === k).reduce((t, x) => t + Number(x.protein), 0);
-    const act = Math.round((Number(a.data?.find((x) => x.day === k)?.active_kcal) || 0) * S.settings.activity_pct / 100);
+    const act = Math.round((AW[k]?.v ?? (Number(a.data?.find((x) => x.day === k)?.active_kcal) || 0)) * S.settings.activity_pct / 100);
     days.push({ k, eaten, protein, act, budget: S.settings.kcal_limit + act });
   }
   S.stats.days = days;
@@ -1332,7 +1429,7 @@ async function loadStats() {
 function viewStats() {
   const days = S.stats.days;
   const seg = `<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-act="range" data-n="7" class="${S.stats.range === 7 ? 'on' : ''}">7 дней</button><button data-act="range" data-n="30" class="${S.stats.range === 30 ? 'on' : ''}">30 дней</button></div>`;
-  if (!days) return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${biomarkers()}${correlations()}${seg}<div class="spin"></div></main>`;
+  if (!days) return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${calibCard()}${biomarkers()}${correlations()}${seg}<div class="spin"></div></main>`;
   const logged = days.filter((d) => d.eaten > 0);
   const avg = (arr, f) => arr.length ? arr.reduce((t, d) => t + f(d), 0) / arr.length : 0;
   const balance = logged.reduce((t, d) => t + (d.budget - d.eaten), 0);
@@ -1344,7 +1441,7 @@ function viewStats() {
     return `<i class="${cls}" style="height:${d.eaten ? Math.max(2, d.eaten / max * 100) : 2}%"></i>`;
   }).join('');
   const lbls = days.map((d, i) => `<small>${showLbl(i) ? (S.stats.range === 7 ? parseDay(d.k).toLocaleDateString('ru-RU', { weekday: 'short' }) : parseDay(d.k).getDate()) : ''}</small>`).join('');
-  return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${biomarkers()}${correlations()}
+  return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${calibCard()}${biomarkers()}${correlations()}
     ${weeklyBlock()}
     ${alcoholBlock()}
     ${reviewBlock()}
@@ -1367,6 +1464,8 @@ async function loadWeights() {
   const { data, error } = await sb.from('kaloria_weights').select('*').order('day', { ascending: false }).limit(90);
   if (error) throw error;
   S.weights = data;
+  const m = await sb.from('kaloria_metrics').select('day,value').eq('key', 'waist_cm').order('day', { ascending: false }).limit(90);
+  S.waist = (m.data || []).map((r) => ({ day: r.day, cm: Number(r.value) }));
 }
 function viewWeight() {
   const w = S.weights;
@@ -1382,14 +1481,23 @@ function viewWeight() {
     chart = `<svg viewBox="0 0 340 140" width="100%" role="img" aria-label="График веса"><polyline points="${xy.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${xy.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--blue)"/>`).join('')}</svg>
       <div style="display:flex;justify-content:space-between;font-size:12px" class="muted num"><span>${r1(mx - 0.5)} кг макс.</span><span>${r1(mn + 0.5)} кг мин.</span></div>`;
   }
+  const wa = S.waist || [], wl = wa[0], wa30 = wa.find((x) => x.day <= addDays(dayKey(), -28));
+  const wdiff = wl && wa30 ? wl.cm - wa30.cm : null;
+  const today = dayKey(), wT = w.find((x) => x.day === today), waT = wa.find((x) => x.day === today);
+  const hist = [...new Set([...w.slice(0, 14).map((x) => x.day), ...wa.slice(0, 14).map((x) => x.day)])].sort().reverse().slice(0, 14);
   return `<main class="view"><header class="head"><h1>Вес</h1></header>
     <section class="card" style="display:flex;justify-content:space-between;align-items:flex-end">
       <div><div class="muted" style="font-size:13px">Последний</div><div class="num" style="font-size:34px;font-weight:700">${last ? r1(last.kg) : '—'} <span class="muted" style="font-size:20px">кг</span></div></div>
       <div style="text-align:right"><div class="muted" style="font-size:13px">За 7 дней</div><div class="num" style="font-size:20px;font-weight:600;color:${diff == null ? 'inherit' : diff <= 0 ? 'var(--green)' : 'var(--red)'}">${diff == null ? '—' : (diff > 0 ? '+' : '') + r1(diff) + ' кг'}</div></div></section>
-    <form class="list form" data-form="weight"><div class="row"><label for="wkg">Вес сегодня, кг</label><input id="wkg" name="kg" type="text" inputmode="decimal" autocomplete="off" placeholder="${last ? r1(last.kg).replace(',', '.') : '80.0'}" required></div>
+    <section class="card" style="display:flex;justify-content:space-between;align-items:flex-end">
+      <div><div class="muted" style="font-size:13px">Талия</div><div class="num" style="font-size:28px;font-weight:700">${wl ? r1(wl.cm) : '—'} <span class="muted" style="font-size:18px">см</span></div>${wl ? `<div class="muted" style="font-size:12px">${parseDay(wl.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>` : ''}</div>
+      <div style="text-align:right"><div class="muted" style="font-size:13px">За 4 недели</div><div class="num" style="font-size:20px;font-weight:600;color:${wdiff == null ? 'inherit' : wdiff <= 0 ? 'var(--green)' : 'var(--red)'}">${wdiff == null ? '—' : (wdiff > 0 ? '+' : '') + r1(wdiff) + ' см'}</div></div></section>
+    <form class="list form" data-form="weight"><div class="row"><label for="wkg">Вес сегодня, кг</label><input id="wkg" name="kg" type="text" inputmode="decimal" autocomplete="off" placeholder="${last ? r1(last.kg).replace(',', '.') : '80.0'}" value="${wT ? String(wT.kg) : ''}"></div>
+      <div class="row"><label for="wcm">Талия, см</label><input id="wcm" name="waist" type="text" inputmode="decimal" autocomplete="off" placeholder="${wl ? r1(wl.cm).replace(',', '.') : '90'}" value="${waT ? String(waT.cm) : ''}"></div>
       <div class="row"><span></span><button class="link b" type="submit">Сохранить</button></div></form>
     <section class="card">${chart}</section>
-    ${w.length ? `<div class="caption">История</div><div class="list">${w.slice(0, 14).map((x) => `<div class="row"><span class="grow"><span class="t">${parseDay(x.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })}</span></span><span class="num">${r1(x.kg)} кг</span></div>`).join('')}</div>` : ''}
+    <p class="foot" style="margin:0 4px">Талию мерь раз в неделю, утром натощак, на уровне пупка, на выдохе. Она показывает уход жира честнее весов: вес скачет от воды, талия — нет.</p>
+    ${hist.length ? `<div class="caption">История</div><div class="list">${hist.map((d) => { const a = w.find((x) => x.day === d), b = wa.find((x) => x.day === d); return `<div class="row"><span class="grow"><span class="t">${parseDay(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })}</span></span><span class="num">${[a ? r1(a.kg) + ' кг' : '', b ? r1(b.cm) + ' см' : ''].filter(Boolean).join(' · ')}</span></div>`; }).join('')}</div>` : ''}
   </main>`;
 }
 
@@ -1408,9 +1516,9 @@ async function whoopBoot() {
   const q = new URLSearchParams(location.search).get('whoop');
   if (q) { history.replaceState(null, '', location.pathname); toast({ ok: 'Whoop подключён — данные подтянуты', denied: 'Подключение Whoop отменено', expired: 'Ссылка устарела — нажми «Подключить» ещё раз', badclient: 'Whoop не принял Client Secret — проверь WHOOP_CLIENT_SECRET в Supabase', error: 'Не получилось подключить Whoop' }[q] || 'Whoop'); }
   try { S.whoop = await whoopCall('status'); } catch (e) { S.whoop = { error: e.message }; if (!S.stack.length) render(); return; }
-  const stale = !S.whoop.synced_at || Date.now() - Date.parse(S.whoop.synced_at) > 30 * 60e3;
+  const stale = !S.whoop.synced_at || Date.now() - Date.parse(S.whoop.synced_at) > 15 * 60e3;
   if (q === 'ok' || (S.whoop.connected && stale)) {
-    try { if (q !== 'ok') { await whoopCall('sync', { days: 7 }); S.whoop.synced_at = new Date().toISOString(); } await loadExtras(); S.bal = undefined; S.habE = undefined; } catch (e) { console.warn('whoop sync', e); }
+    try { if (q !== 'ok') { await whoopCall('sync', { days: 7 }); S.whoop.synced_at = new Date().toISOString(); } await loadExtras(); S.actDay = (await loadActive(S.day, S.day))[S.day] || null; S.bal = undefined; S.habE = undefined; } catch (e) { console.warn('whoop sync', e); }
   }
   if (!S.stack.length) render();
 }
@@ -1430,8 +1538,11 @@ function viewProfile() {
   return `<main class="view"><header class="head"><h1>Профиль</h1></header>
     <div class="caption">Устройства</div>
     <div class="list">${whoopRow()}</div>
+    <div class="caption">Тело</div>
+    <div class="list form">${num('height_cm', 'Рост', s.height_cm ?? '', 'см')}${num('age', 'Возраст', s.age ?? '', 'лет')}${num('deficit_kcal', 'Дефицит', s.deficit_kcal ?? 500, 'ккал/день')}</div>
+    <p class="foot" style="margin:4px 4px 0">Для калибровки лимита в «Анализе». Дефицит 500 ≈ −0,5 кг в неделю.</p>
     <div class="caption">Цели на день</div>
-    <div class="list form">${num('kcal_limit', 'Лимит калорий', s.kcal_limit, 'ккал')}${num('protein_g', 'Белки', s.protein_g, 'г')}${num('fat_g', 'Жиры', s.fat_g, 'г')}${num('carbs_g', 'Углеводы', s.carbs_g, 'г')}${num('steps_goal', 'Шаги', s.steps_goal, '')}</div>
+    <div class="list form">${num('kcal_limit', 'Лимит калорий', s.kcal_limit, 'ккал')}${num('active_goal', 'Активные калории', s.active_goal ?? 400, 'ккал')}${num('protein_g', 'Белки', s.protein_g, 'г')}${num('fat_g', 'Жиры', s.fat_g, 'г')}${num('carbs_g', 'Углеводы', s.carbs_g, 'г')}${num('steps_goal', 'Шаги', s.steps_goal, '')}</div>
     <div class="caption">Учёт активности</div>
     <div class="card" style="display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;justify-content:space-between"><label for="s_pct">Возвращать сожжённое</label><b class="num" id="pctv">${s.activity_pct}%</b></div>
@@ -1470,21 +1581,33 @@ function sheetAdd(sh) {
   const tab = (id, l) => `<button role="tab" aria-selected="${sh.tab === id}" class="${sh.tab === id ? 'on' : ''}" data-act="addtab" data-tab="${id}">${l}</button>`;
   return `<div class="inner">
     <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">${MEALS[sh.meal].name}<small class="num">${fmt(kc)} ккал добавлено</small></div><button class="link b r" data-act="close">Готово</button></div>
-    <div class="search"><label>${I.search}<span class="sr">Поиск продукта</span><input id="q" type="search" placeholder="Продукт или блюдо" value="${esc(sh.q)}" data-in="q" autocomplete="off" enterkeyhint="search"></label>
+    <div class="search"><label>${I.search}<span class="sr">Поиск продукта</span><input id="q" type="search" placeholder="${sh.tab === 'days' ? 'Поиск за 30 дней' : 'Продукт или блюдо'}" value="${esc(sh.q)}" data-in="q" autocomplete="off" enterkeyhint="search"></label>
       <button class="scanbtn" data-act="scan" aria-label="Сканировать штрихкод">${I.barcode}</button></div>
-    <div class="seg ${sh.q ? 'hidden' : ''}" id="addseg" role="tablist" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tab('recent', 'Недавние')}${tab('fav', 'Избранное')}${tab('mine', 'Мои')}</div>
+    <div class="seg ${sh.q && sh.tab !== 'days' ? 'hidden' : ''}" id="addseg" role="tablist" style="grid-template-columns:repeat(4,minmax(0,1fr))">${tab('recent', 'Недавние')}${tab('days', '30 дней')}${tab('fav', 'Избранное')}${tab('mine', 'Мои')}</div>
     <div id="addList"></div></div>`;
 }
 let qTimer;
 async function renderAddList() {
   const sh = top(); if (!sh || sh.type !== 'add') return;
   const box = $('#addList'); if (!box) return;
-  $('#addseg')?.classList.toggle('hidden', !!sh.q);
+  $('#addseg')?.classList.toggle('hidden', !!sh.q && sh.tab !== 'days');
+  const qi = $('#q'); if (qi) qi.placeholder = sh.tab === 'days' ? 'Поиск за 30 дней' : 'Продукт или блюдо';
   box.innerHTML = '<div class="spin"></div>';
   try {
     let foods = [], caption = '', footer = '';
     const q = sh.q.trim();
-    if (q) {
+    if (sh.tab === 'days') {
+      let req = sb.from('kaloria_entries').select('day,meal,food_id,name,grams,kcal,protein,fat,carbs,created_at')
+        .gte('day', addDays(dayKey(), -30)).lt('day', S.day);
+      for (const w of q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4)) req = req.ilike('name', `%${w.replace(/[%_\\]/g, '').replace(/[её]/g, '_')}%`);
+      const { data, error } = await req.order('day', { ascending: false }).order('created_at').limit(1000);
+      if (error) throw error;
+      foods = data.filter((e) => Number(e.grams) > 0).map((e) => { const g = Number(e.grams); return {
+        id: e.food_id, name: e.name, kcal: e.kcal / g * 100, protein: e.protein / g * 100, fat: e.fat / g * 100, carbs: e.carbs / g * 100,
+        _lastGrams: g, _day: e.day, _meta: `${MEALS[e.meal]?.name || ''} · ${fmt(g)} г` }; });
+      if (q && foods.length) caption = `Найдено за 30 дней: ${foods.length}`;
+      if (q) footer = `<button class="secondary" data-act="daysbase" style="margin-top:12px">Искать «${esc(q)}» во всей базе</button>`;
+    } else if (q) {
       let req = sb.from('kaloria_foods').select('*');
       for (const w of q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4)) {
         req = req.ilike('name', `%${w.replace(/[%_\\]/g, '').replace(/[её]/g, '_')}%`);
@@ -1516,9 +1639,15 @@ async function renderAddList() {
     }
     if (top() !== sh) return;
     sh.list = foods;
-    const empty = { recent: 'Здесь появится то, что ты ешь чаще всего. Начни с поиска.', fav: 'Нажми ☆ на карточке продукта.', mine: 'Свои продукты и всё, что ты отсканировал.' };
-    let html = foods.length ? `<div class="caption" style="margin-bottom:8px">${caption}</div><div class="list">${foods.map((f, i) => foodRow(f, i, 'pick')).join('')}</div>`
-      : `<div class="empty">${q ? 'В базе ничего не нашлось.' : empty[sh.tab]}</div>`;
+    const empty = { days: q ? `За 30 дней «${esc(q)}» не ел.` : 'За последние 30 дней записей нет.', recent: 'Здесь появится то, что ты ешь чаще всего. Начни с поиска.', fav: 'Нажми ☆ на карточке продукта.', mine: 'Свои продукты и всё, что ты отсканировал.' };
+    const byDay = () => { const t = dayKey(), out = []; let cur = null;
+      foods.forEach((f, i) => { if (f._day !== cur) { cur = f._day; out.push({ d: cur, rows: [] }); } out.at(-1).rows.push(foodRow(f, i, 'pick')); });
+      return out.map((g) => { const kc = foods.filter((f) => f._day === g.d).reduce((a, f) => a + f.kcal * f._lastGrams / 100, 0);
+        const lbl = g.d === addDays(t, -1) ? 'Вчера' : parseDay(g.d).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
+        return `<div class="caption" style="margin:14px 0 8px;display:flex;justify-content:space-between"><span>${lbl}</span><span class="num">${fmt(kc)} ккал</span></div><div class="list">${g.rows.join('')}</div>`; }).join(''); };
+    let html = foods.length && sh.tab === 'days' ? (caption ? `<div class="caption" style="margin-bottom:-6px">${caption}</div>` : '') + byDay()
+      : foods.length ? `<div class="caption" style="margin-bottom:8px">${caption}</div><div class="list">${foods.map((f, i) => foodRow(f, i, 'pick')).join('')}</div>`
+      : `<div class="empty">${q && sh.tab !== 'days' ? 'В базе ничего не нашлось.' : empty[sh.tab]}</div>`;
     if (sh.off) {
       html += sh.off === 'loading' ? '<div class="spin"></div>'
         : `<div class="caption" style="margin:16px 0 8px">Open Food Facts</div>${sh.off.length ? `<div class="list">${sh.off.map((f, i) => foodRow(f, i, 'pickoff')).join('')}</div>` : '<div class="empty">Тоже пусто.</div>'}`;
@@ -1529,7 +1658,7 @@ async function renderAddList() {
 }
 function foodRow(f, i, act) {
   const g = defaultGrams(f);
-  const meta = [f.brand, f._lastGrams ? `${fmt(g)} г · как в прошлый раз` : f.serving_label ? `${f.serving_label} · ${fmt(g)} г` : `${fmt(g)} г`].filter(Boolean).join(' · ');
+  const meta = f._meta || [f.brand, f._lastGrams ? `${fmt(g)} г · как в прошлый раз` : f.serving_label ? `${f.serving_label} · ${fmt(g)} г` : `${fmt(g)} г`].filter(Boolean).join(' · ');
   return `<div class="row" style="padding-right:4px"><button data-act="${act}" data-i="${i}" style="flex:1;min-width:0;border:0;background:none;text-align:left;padding:4px 0;display:flex;flex-direction:column;gap:2px">
     <span class="t" style="max-width:100%">${esc(f.name)}</span><span class="s" style="max-width:100%">${esc(meta)}</span></button>
     <span class="num muted" style="font-size:15px">${fmt(f.kcal * g / 100)}</span>
@@ -1614,6 +1743,8 @@ function sheetScan() {
     <div class="nav"><button class="link l" data-act="back">Закрыть</button><div class="ttl">Штрихкод</div><span></span></div>
     <div class="cam"><video id="scanVideo" playsinline muted autoplay></video><div class="frame"></div><div class="line"></div></div>
     <p class="muted" id="scanMsg" style="text-align:center;margin:0">Наведи камеру на штрихкод</p>
+    <label class="mphadd" for="bcPhoto" style="justify-content:center">${I.camera}<span>Выбрать фото из галереи</span></label>
+    <input id="bcPhoto" class="sr" type="file" accept="image/*" data-ch="bcphoto">
     <form class="search" data-form="code"><label><span class="sr">Код вручную</span><input name="code" inputmode="numeric" placeholder="Или введи цифры кода" autocomplete="off"></label><button class="scanbtn" type="submit" aria-label="Найти" style="width:auto;padding:0 14px;color:#fff;font-weight:600">Найти</button></form>
   </div>`;
 }
@@ -1653,6 +1784,24 @@ function stopScan() {
   try { scan.controls?.stop(); } catch {}
   scan.stream?.getTracks().forEach((t) => t.stop());
   scan = null;
+}
+async function decodeImage(file) {
+  const img = await createImageBitmap(file);
+  const canvases = [];
+  for (const max of [1600, 1000, 2400]) for (const rot of [0, 90]) {
+    const k = Math.min(1, max / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+    const c = document.createElement('canvas'); c.width = rot ? h : w; c.height = rot ? w : h;
+    const x = c.getContext('2d'); if (rot) { x.translate(h, 0); x.rotate(Math.PI / 2); } x.drawImage(img, 0, 0, w, h);
+    canvases.push(c);
+  }
+  if ('BarcodeDetector' in window) {
+    const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+    for (const c of canvases.slice(0, 1)) { try { const r = await det.detect(c); if (r.length) return r[0].rawValue; } catch {} }
+  }
+  const { BrowserMultiFormatReader } = await import(ZXING);
+  const reader = new BrowserMultiFormatReader();
+  for (const c of canvases) { try { return reader.decodeFromCanvas(c).getText(); } catch {} }
+  return null;
 }
 async function onCode(code) {
   stopScan();
@@ -1881,6 +2030,13 @@ const actions = {
   async whoopoff() { if (!confirm('Отключить Whoop? Уже загруженные данные останутся.')) return; try { await whoopCall('disconnect'); S.whoop = await whoopCall('status'); render(); } catch (e) { toast(e.message); } },
   pdate(el) { const sh = top(); sh.date = el.dataset.v; renderSheet(false); },
   mdate(el) { const sh = top(); sh.date = el.dataset.v; renderSheet(false); },
+  daysbase() { const sh = top(); sh.tab = 'recent'; document.querySelectorAll('#addseg button').forEach((b) => { const on = b.dataset.tab === 'recent'; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); renderAddList(); },
+  async calibapply(el) {
+    const v = Number(el.dataset.v); el.disabled = true;
+    const { error } = await sb.from('kaloria_settings').update({ kcal_limit: v, updated_at: new Date().toISOString() }).eq('user_id', S.user.id);
+    if (error) { el.disabled = false; return fail(error); }
+    S.settings.kcal_limit = v; S.calib = undefined; S.bal = undefined; render(); toast(`Лимит ${fmt(v)} ккал`);
+  },
 };
 Object.assign(actions, gymActions);
 function refreshAddHeader() {
@@ -1913,6 +2069,15 @@ document.addEventListener('input', (ev) => {
 });
 document.addEventListener('change', async (ev) => {
   if (ev.target.dataset?.ch === 'gkg') { await onGymKg(ev.target); return; }
+  if (ev.target.dataset?.ch === 'bcphoto') {
+    const f = ev.target.files?.[0]; if (!f) return;
+    stopScan(); const msg = $('#scanMsg'); if (msg) msg.textContent = 'Ищу штрихкод на фото…';
+    let code = null; try { code = await decodeImage(f); } catch (e) { console.warn(e); }
+    ev.target.value = '';
+    if (code) return onCode(code);
+    if (msg) msg.textContent = 'На фото не нашёл штрихкод. Нужен резкий снимок крупным планом — или введи цифры вручную.';
+    return;
+  }
   if (ev.target.dataset?.ch === 'mphoto') {
     const sh = top(); if (!sh) return; sh.text = $('#mText')?.value ?? sh.text; sh.photos ||= [];
     const files = [...ev.target.files].slice(0, 4 - sh.photos.length);
@@ -1974,7 +2139,7 @@ document.addEventListener('change', async (ev) => {
   if (name !== 'shortcut_name' && !(val >= 0)) return toast('Неверное значение');
   const { error } = await sb.from('kaloria_settings').update({ [name]: val, updated_at: new Date().toISOString() }).eq('user_id', S.user.id);
   if (error) return fail(error);
-  S.settings[name] = val; toast('Сохранено');
+  S.settings[name] = val; S.calib = undefined; toast('Сохранено');
 });
 document.addEventListener('submit', async (ev) => {
   const f = ev.target.dataset?.form; if (!f) return;
@@ -1996,11 +2161,14 @@ document.addEventListener('submit', async (ev) => {
       if (day !== S.day) { S.day = day; S.followToday = day === dayKey(); }
       await loadDay(); closeAll(); toast(w != null && w > 20 ? 'Активность и вес сохранены' : 'Активность сохранена');
     } else if (f === 'weight') {
-      const kg = Number(String(d.kg).trim().replace(',', '.'));
-      if (!(kg >= 20 && kg <= 400)) return toast('Вес от 20 до 400 кг, например 82,4');
-      const { error } = await sb.from('kaloria_weights').upsert({ user_id: S.user.id, day: dayKey(), kg });
-      if (error) throw error;
-      await loadWeights(); render(); toast('Вес сохранён');
+      const pn = (v) => (String(v ?? '').trim() === '' ? null : Number(String(v).trim().replace(',', '.')));
+      const kg = pn(d.kg), cm = pn(d.waist);
+      if (kg == null && cm == null) return toast('Введи вес или талию');
+      if (kg != null && !(kg >= 20 && kg <= 400)) return toast('Вес от 20 до 400 кг, например 82,4');
+      if (cm != null && !(cm >= 40 && cm <= 200)) return toast('Талия от 40 до 200 см, например 92,5');
+      if (kg != null) { const { error } = await sb.from('kaloria_weights').upsert({ user_id: S.user.id, day: dayKey(), kg }); if (error) throw error; }
+      if (cm != null) { const { error } = await sb.from('kaloria_metrics').upsert({ user_id: S.user.id, day: dayKey(), key: 'waist_cm', value: round1(cm), src: 'manual', updated_at: new Date().toISOString() }); if (error) throw error; }
+      S.calib = undefined; S.bal = undefined; await loadWeights(); render(); toast(kg != null && cm != null ? 'Вес и талия сохранены' : kg != null ? 'Вес сохранён' : 'Талия сохранена');
     } else if (f === 'code') {
       if (d.code) onCode(d.code);
     } else if (f === 'custom') {

@@ -113,6 +113,11 @@ async function sync(uid: string, days = 14) {
     put(d, "strain", r1(c.score.strain));
     // total_kcal only for finished cycles, otherwise the day's burn would be partial
     if (c.end && c.score.kilojoule) put(d, "total_kcal", Math.round(c.score.kilojoule / 4.184));
+    // running burn for the open cycle (and finished ones), with hours elapsed, so the app can count activity live
+    if (c.score.kilojoule) {
+      put(d, "cycle_kcal", Math.round(c.score.kilojoule / 4.184));
+      put(d, "cycle_h", r1(((c.end ? Date.parse(c.end) : Date.now()) - Date.parse(c.start)) / 3600e3));
+    }
   }
   const wrows = works.filter((w: any) => w.score_state === "SCORED" && w.score).map((w: any) => ({
     user_id: uid, id: String(w.id), day: localDay(w.start, w.timezone_offset), sport: String(w.sport_name ?? w.sport_id ?? "activity"),

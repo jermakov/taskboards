@@ -322,6 +322,44 @@ input[type=datetime-local] { font-size: 16px; }
 .dpick .chip { padding: 4px 10px; font-size: 14px; }
 .dpick input[type=date] { max-width: 150px; }
 
+.gtile { flex-direction: row; align-items: center; gap: 10px; padding: 12px; }
+.gtile .gt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gtile .v { font-size: 20px; }
+.gtile .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* calibration */
+.calib .crow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 0; border-top: .5px solid var(--sep, rgba(128,128,128,.25)); }
+.calib .crow:first-child { border-top: 0; }
+.calib .crow span { display: flex; flex-direction: column; font-size: 15px; }
+.calib .crow small { font-size: 12px; color: var(--text2); }
+.calib .cref { margin-top: 10px; background: var(--fill2); border-radius: 12px; padding: 4px 12px; }
+.calib .cprog { display: flex; justify-content: space-between; font-size: 14px; margin-top: 8px; }
+.calib .cbar { height: 6px; border-radius: 3px; background: var(--fill2); overflow: hidden; margin-top: 4px; }
+.calib .cbar i { display: block; height: 100%; border-radius: 3px; }
+
+/* login: Apple-style mesh gradient + watermark */
+.lbg { position: fixed; inset: 0; overflow: hidden; z-index: 0; background: #0B1220; }
+.lbg i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .85; animation: lfloat 22s ease-in-out infinite alternate; }
+.lbg .b1 { width: 70vmax; height: 70vmax; left: -25vmax; top: -30vmax; background: radial-gradient(circle, #1CC8FF 0%, rgba(28,200,255,0) 65%); }
+.lbg .b2 { width: 65vmax; height: 65vmax; right: -30vmax; top: 5vmax; background: radial-gradient(circle, #5E5CE6 0%, rgba(94,92,230,0) 65%); animation-duration: 26s; animation-delay: -6s; }
+.lbg .b3 { width: 70vmax; height: 70vmax; left: -20vmax; bottom: -30vmax; background: radial-gradient(circle, #22D3A6 0%, rgba(34,211,166,0) 65%); animation-duration: 30s; animation-delay: -12s; }
+.lbg .b4 { width: 40vmax; height: 40vmax; right: -10vmax; bottom: -12vmax; background: radial-gradient(circle, #0A84FF 0%, rgba(10,132,255,0) 65%); animation-duration: 18s; }
+.lbg::after { content: ""; position: absolute; inset: 0; background:
+  repeating-radial-gradient(circle at 78% 82%, rgba(255,255,255,.045) 0 1px, transparent 1px 22px),
+  linear-gradient(180deg, rgba(11,18,32,0) 40%, rgba(11,18,32,.55)); }
+.lmark { position: absolute; width: 115vmin; height: 115vmin; right: -38vmin; bottom: -34vmin; color: #fff; opacity: .18; transform: rotate(-14deg); mix-blend-mode: screen; }
+.lmark svg { width: 100%; height: 100%; }
+@keyframes lfloat { 0% { transform: translate(0,0) scale(1); } 50% { transform: translate(6vmax,4vmax) scale(1.08); } 100% { transform: translate(-4vmax,7vmax) scale(.95); } }
+@media (prefers-reduced-motion: reduce) { .lbg i { animation: none; } }
+.login.glass { position: relative; z-index: 1; color: #fff; }
+.login.glass h1 { color: #fff; font-size: 40px; letter-spacing: -.8px; }
+.login.glass .lsub { margin: -6px 0 8px; color: rgba(255,255,255,.72); font-size: 15px; line-height: 1.4; }
+.login.glass .lapp { width: 76px; height: 76px; border-radius: 18px; background: #2C3A4E; color: #fff; padding: 2px; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 0 0 .5px rgba(255,255,255,.18); }
+.login.glass .lapp svg { width: 100%; height: 100%; }
+.login.glass .field { background: rgba(255,255,255,.12); color: #fff; -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.22); }
+.login.glass .field::placeholder { color: rgba(255,255,255,.6); }
+.login.glass .primary { background: #fff; color: #0B1220; }
+
 /* ---------- desktop ---------- */
 @media (min-width: 960px) {
   body { padding-left: 232px; }
