@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
 'use strict';
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
 const CFG = window.BOARDS_CFG || {};
@@ -389,8 +389,9 @@ function routine() {
     { id: 'vit_pm', sec: 'e', t: 'Bedtime vitamins', m: 'Evening set', time: '22:45' },
     { id: 'bed', sec: 'e', t: 'Lights out', m: 'Sleep goal — 7 h', time: '23:30' }
   ].map((it) => {
+    // S.checks[id]: 1 = done · 2 = removed for today · 3 = not done (overrides AUTO)
     const manual = S.checks[it.id] || 0;
-    const st = manual || (it.auto ? 1 : 0);
+    const st = manual === 2 ? -1 : manual === 1 ? 1 : manual === 3 ? 0 : (it.auto ? 1 : 0);
     return Object.assign(it, { st, fromAuto: !manual && it.auto });
   });
 }
@@ -398,7 +399,7 @@ function dayScore() {
   const items = routine();
   const D = (mState().log || {})[TODAY];
   const mDone = dayFull(D) ? 1 : 0;
-  return { done: items.filter((i) => i.st === 1).length + mDone, total: items.length + 1, items, mDone };
+  return { done: items.filter((i) => i.st === 1).length + mDone, total: items.filter((i) => i.st !== -1).length + 1, items, mDone };
 }
 function coachText() {
   const { items } = dayScore();
@@ -425,14 +426,18 @@ function viewMyDay() {
   const sc = dayScore(), items = sc.items;
   const c = coachText();
   const sec = (key, label, color, icon) => {
-    const list = items.filter((i) => i.sec === key);
+    const all = items.filter((i) => i.sec === key);
+    const list = all.filter((i) => i.st !== -1), gone = all.filter((i) => i.st === -1);
     const n = list.filter((i) => i.st === 1).length;
     return `<div class="card list">
       <div class="row" style="margin-bottom:2px"><span class="lab" style="color:${color}">${icon}${label}</span><span class="muted" style="font-size:15px;font-weight:600">${n}/${list.length}</span></div>
       ${list.map((i) => `<div class="it ${i.st ? 'd' : ''}">
-        <button class="chk ${i.st === 1 ? 'done' : i.st === 2 ? 'skip' : ''}" data-chk="${i.id}" aria-label="${esc(i.t)}: ${i.st === 1 ? 'done' : i.st === 2 ? 'skipped' : 'not done'}">${i.st === 1 ? ICON.check : i.st === 2 ? ICON.dash : ''}</button>
+        <button class="chk ${i.st === 1 ? 'done' : ''}" data-chk="${i.id}" aria-label="${esc(i.t)}: ${i.st === 1 ? 'done' : 'not done'}">${i.st === 1 ? ICON.check : ''}</button>
         <div class="tx"><div class="t">${esc(i.t)}${i.fromAuto ? '<span class="auto">AUTO</span>' : ''}</div><div class="m">${i.href ? `<a href="${i.href}" style="color:var(--blue)">${esc(i.m)}</a>` : esc(i.m)}</div></div>
-        <span class="tm">${i.time || ''}</span></div>`).join('')}
+        <span class="tm">${i.time || ''}</span>
+        <button class="rm" data-rm="${i.id}" aria-label="Remove ${esc(i.t)} for today"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join('')}
+      ${list.length ? '' : '<div class="empty">Nothing planned for today.</div>'}
+      ${gone.length ? `<div class="gone"><span>Removed today: ${gone.map((i) => esc(i.t)).join(', ')}</span>${gone.map((i) => `<button data-restore="${i.id}" aria-label="Restore ${esc(i.t)}">Restore${gone.length > 1 ? ' ' + esc(i.t.split(' ')[0].toLowerCase()) : ''}</button>`).join('')}</div>` : ''}
     </div>`;
   };
   return `<div class="pad">
@@ -441,7 +446,7 @@ function viewMyDay() {
     ${viewMorningBlock()}
     ${sec('d', 'Daytime', 'var(--green)', ICON.day)}
     ${sec('e', 'Evening', 'var(--indigo)', ICON.moon)}
-    <p class="muted small" style="text-align:center">Tap once — done, again — skipped. AUTO = picked up from Kaloria.</p>
+    <p class="muted small" style="text-align:center">Tap the circle — done. × — not today, it comes back tomorrow. AUTO = picked up from Kaloria.</p>
   </div>`;
 }
 
@@ -959,7 +964,7 @@ function bindAuth() {
 
 /* ---------- events ---------- */
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-chk],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
+  const t = e.target.closest('[data-chk],[data-rm],[data-restore],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
   if (!t) return;
   if (t.id === 'scrim') return closeSheet();
   if (t.dataset.mact) { if (t.disabled) return; return morningAct(t.dataset.mact, Object.assign({}, t.dataset)); }
@@ -969,14 +974,14 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.act === 'rest0') { clearInterval(restTimer); const rb = document.getElementById('restBox'); if (rb) rb.hidden = true; return; }
   if (t.dataset.chk) {
     const id = t.dataset.chk;
-    const it = routine().find((i) => i.id === id);
-    const cur = it ? it.st : 0;
-    const next = (cur + 1) % 3;
-    if (it && it.auto && next === 0) S.checks[id] = 0; else S.checks[id] = next;
-    if (it && it.auto && S.checks[id] === 1) delete S.checks[id];
+    const it = routine().find((i) => i.id === id); if (!it) return;
+    if (it.st === 1) { if (it.auto) S.checks[id] = 3; else delete S.checks[id]; }
+    else { if (it.auto) delete S.checks[id]; else S.checks[id] = 1; }
     if (navigator.vibrate) navigator.vibrate(8);
     saveChecks(); render(); return;
   }
+  if (t.dataset.rm) { S.checks[t.dataset.rm] = 2; saveChecks(); render(); toast('Removed for today'); return; }
+  if (t.dataset.restore) { delete S.checks[t.dataset.restore]; saveChecks(); render(); return; }
   if (t.dataset.tab) {
     const tab = t.dataset.tab;
     if (tab === 'more') return openSheet();
