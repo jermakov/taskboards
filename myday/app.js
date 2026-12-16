@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
 'use strict';
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
 const CFG = window.BOARDS_CFG || {};
@@ -765,11 +765,6 @@ function viewToday() {
   const evs = (ag) => ag.length ? `<div class="rsec"><span>Family</span><b>${ag.length}</b></div>${ag.map((e) => `<div class="rcard ev"><i class="${e.plan ? 'plan' : ''}" style="--c:${e.c}"></i><span class="rcb"><span class="rct">${esc(e.t)}</span><span class="rmeta"><span class="nt">${esc(e.s)}${e.time ? ' · ' + e.time : ''}</span></span></span></div>`).join('')}` : '';
   const col = (k, title, sub, body) => { const g = cfg(k); return `<section class="rboard" style="--c:${tbC(g.color)};--ci:${tbInk(g.color)}"><div class="rbh"><h2>${title}</h2><p>${sub}</p></div>${body}</section>`; };
   const n = new Date(), m = addDays(n, 1);
-  const later = [];
-  for (let i = 2; i < 8; i++) {
-    const d = iso(addDays(n, i));
-    agendaOn(d).forEach((x) => { if (x.kind === 'school' && x.start !== d) return; if (later.some((y) => y.t === x.t && y.kind !== 'hol')) return; later.push(Object.assign({ d }, x, { time: WD3[parse(d).getDay()] + ' ' + parse(d).getDate() })); });
-  }
   return `<div class="pad tbpad">
     ${header('', 'Task Boards', `<a class="rbtn" href="../" aria-label="Open Task Boards">${ICON.ext}</a>`, 'tasks')}
     ${col('today', 'Today', `${WD3[n.getDay()]}, ${MON[n.getMonth()]} ${n.getDate()} · ${td.length} today${over.length ? ` · ${over.length} overdue` : ''}`,
@@ -778,7 +773,6 @@ function viewToday() {
       + (td.length ? td.map(taskCard).join('') : '<div class="rempty">Nothing due today</div>'))}
     ${col('tom', 'Tomorrow', `${WD3[m.getDay()]}, ${MON[m.getMonth()]} ${m.getDate()} · ${tm.length} task${tm.length === 1 ? '' : 's'}`,
       legend(tm) + evs(agendaOn(TOM)) + (tm.length ? tm.map(taskCard).join('') : '<div class="rempty">Nothing for tomorrow yet</div>'))}
-    ${later.length ? `<section class="rboard" style="--c:#7A4EB7;--ci:#7A4EB7"><div class="rbh"><h2>Later this week</h2><p>Family calendar</p></div>${later.slice(0, 6).map((e) => `<div class="rcard ev"><i class="${e.plan ? 'plan' : ''}" style="--c:${e.c}"></i><span class="rcb"><span class="rct">${esc(e.t)}</span><span class="rmeta"><span class="nt">${e.time} · ${esc(e.s)}</span></span></span></div>`).join('')}</section>` : ''}
   </div>`;
 }
 /* ---------- Kaloria (Today dashboard, as in the app) ---------- */

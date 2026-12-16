@@ -518,3 +518,9 @@ h1,h2,p{margin:0}
 .crow.info .cdot{border:0;background:none}
 .crow.info .cdot::after{content:"";width:6px;height:6px;border-radius:50%;background:rgba(60,60,67,.35)}
 .rmeta .sp{background:none!important;padding:0!important;height:auto!important;font-size:15px!important;font-weight:400!important}
+/* 1.6.1 — My Day uses the same canvas as the other pages: grey background, white cards */
+.pg-myday{background:#F2F2F7}
+.pg-myday .card{background:#fff;border-radius:20px}
+.pg-myday .kal-morning{background:none;padding:0}
+.pg-myday .mtop{background:#fff}
+.pg-myday .crow{border-top-color:#E5E5EA}
