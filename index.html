@@ -238,6 +238,27 @@ h4{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--ink2);display:
 <div id="toast"><span id="tmsg"></span><button id="tund">Undo</button></div>
 
 <style>
+
+/* ===== Look: Jermakov Stack aurora (A) + board glow (C) ===== */
+:root{--hz:1;--rg:1;--wm:1;--gl:1;--gs:60%;--gr:1;--warm:1}
+body{background-color:light-dark(color-mix(in srgb,#EEF1F8 min(100%,calc(var(--hz)*100%)),#F2F2F7),color-mix(in srgb,#0A0F1C min(100%,calc(var(--hz)*100%)),#000));
+ background-image:radial-gradient(120% 55% at 18% 6%,light-dark(rgb(79 180 255/calc(.28*var(--hz))),rgb(79 180 255/calc(.55*var(--hz)))),transparent 62%),
+ radial-gradient(90% 45% at 100% 42%,light-dark(rgb(61 107 255/calc(.16*var(--hz))),rgb(61 107 255/calc(.5*var(--hz)))),transparent 70%),
+ radial-gradient(90% 45% at 0% 100%,light-dark(rgb(106 92 255/calc(.14*var(--hz))),rgb(106 92 255/calc(.32*var(--hz)))),transparent 70%);background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:repeating-radial-gradient(circle at 82% 88%,light-dark(rgb(30 60 140/calc(.05*var(--rg))),rgb(255 255 255/calc(.035*var(--rg)))) 0 1px,transparent 1px 30px)}
+#bgwm{position:fixed;right:-86px;bottom:-70px;width:330px;height:330px;pointer-events:none;z-index:0;color:light-dark(#3D6BFF,#fff);opacity:calc(.06*var(--wm))}
+@media (prefers-color-scheme:dark){#bgwm{opacity:calc(.08*var(--wm))}}
+#boards{position:relative;z-index:1}
+.board{position:relative;isolation:isolate;--k:1;--gla:22%}
+@media (prefers-color-scheme:dark){.board{--gla:30%}}
+.board[style*="--yellow"],.board[style*="--orange"]{--k:var(--warm)}
+.board::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+ background:radial-gradient(130% var(--gs) at 0% 0%,color-mix(in srgb,var(--c) min(100%,calc(var(--gla)*var(--gl)*var(--k))),transparent),transparent 100%),
+ repeating-radial-gradient(circle at 100% 100%,light-dark(color-mix(in srgb,var(--c) min(100%,calc(7%*var(--gr))),transparent),rgb(255 255 255/calc(.04*var(--gr)))) 0 1px,transparent 1px 26px)}
+.lkrow{display:flex;flex-direction:column;gap:2px;padding:10px 16px}.lkrow+.lkrow{border-top:.5px solid var(--sep)}
+.lkrow .lt{display:flex;justify-content:space-between;font-size:16px}.lkrow .lt b{font-weight:500;color:var(--ink2);font-variant-numeric:tabular-nums}
+.lkrow input{width:100%;accent-color:var(--blue);margin:6px 0 2px}
+.lkh{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);margin:18px 16px 6px}
 /* ===== Reminders skin ===== */
 #login{position:fixed;inset:0;z-index:95;overflow-y:auto;background:#0A0F1C;-webkit-overflow-scrolling:touch}
 #login[hidden]{display:none}
@@ -694,7 +715,30 @@ function doneBoard(b){if(b.type=='editorix')return '';
   <div class="list">${done.length?done.map(t=>card(t,b)).join(''):`<div class="empty">${ui.q?'Nothing found':'Nothing completed yet'}</div>`}</div></div></section>`}
 try{ui.doneMode=localStorage.getItem('boards-donemode')=='1'}catch(e){}
 function setDoneMode(on){ui.doneMode=on;try{localStorage.setItem('boards-donemode',on?'1':'0')}catch(e){}document.body.classList.toggle('donemode',on);$('#dmode').hidden=!on;render();scrollTo({top:0})}
-function render(){
+/* ---------- appearance ---------- */
+const LOOK_DEF={hz:100,rg:100,wm:100,gl:100,gs:60,gr:100,warm:100};
+const LOOK_PRE=[['Classic',{hz:0,rg:0,wm:0,gl:0,gs:60,gr:0,warm:100}],['Soft',{hz:50,rg:50,wm:50,gl:50,gs:60,gr:50,warm:100}],['Standard',LOOK_DEF],['Vivid',{hz:160,rg:150,wm:150,gl:160,gs:80,gr:150,warm:100}]];
+const LOOK_F=[['a','hz','Glow',0,200],['a','rg','Rings',0,200],['a','wm','Watermark',0,200],['c','gl','Board glow',0,200],['c','gs','Glow size',30,120],['c','gr','Board rings',0,200],['c','warm','Yellow boards',0,150]];
+const look=()=>({...LOOK_DEF,...(S.look||{})});
+function applyLook(){const L=look(),r=document.documentElement.style;
+ r.setProperty('--hz',L.hz/100);r.setProperty('--rg',L.rg/100);r.setProperty('--wm',L.wm/100);r.setProperty('--gl',L.gl/100);r.setProperty('--gs',L.gs+'%');r.setProperty('--gr',L.gr/100);r.setProperty('--warm',L.warm/100);
+ if(!document.getElementById('bgwm'))document.body.insertAdjacentHTML('afterbegin','<svg id="bgwm" aria-hidden="true" viewBox="0 0 100 100"><g transform="translate(0 6.6)" fill="currentColor"><rect x="14.5" y="18.5" width="22" height="48.8" rx="6" fill-opacity=".24"/><rect x="17" y="21" width="17" height="9" rx="3.2"/><rect x="17" y="32.6" width="17" height="9" rx="3.2" fill-opacity=".38"/><rect x="17" y="44.2" width="17" height="9" rx="3.2" fill-opacity=".38"/><rect x="17" y="55.8" width="17" height="9" rx="3.2" fill-opacity=".38"/><rect x="39" y="18.5" width="22" height="48.8" rx="6" fill-opacity=".24"/><rect x="41.5" y="21" width="17" height="9" rx="3.2"/><rect x="41.5" y="32.6" width="17" height="9" rx="3.2" fill-opacity=".38"/><rect x="63.5" y="18.5" width="22" height="48.8" rx="6" fill-opacity=".24"/><rect x="66" y="21" width="17" height="9" rx="3.2"/><rect x="66" y="32.6" width="17" height="9" rx="3.2" fill-opacity=".38"/><rect x="66" y="44.2" width="17" height="9" rx="3.2" fill-opacity=".38"/><rect x="41.5" y="44.2" width="17" height="9" rx="3.2"/></g></svg>')}
+function lookSheet(){
+ const same=(a,b)=>Object.keys(LOOK_DEF).every(k=>a[k]==b[k]);
+ const draw=()=>{const L=look(),row=([,k,l,mn,mx])=>`<label class="lkrow"><span class="lt">${l}<b id="lk-${k}">${L[k]}%</b></span><input type="range" min="${mn}" max="${mx}" step="5" value="${L[k]}" data-k="${k}"></label>`;
+  sh.innerHTML=`<div class="sh-h"><span></span><b>Appearance</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b">
+  <div class="segc" style="margin:4px 0 6px">${LOOK_PRE.map(([n,v],i)=>`<button type="button" data-x="pre" data-k="${i}" class="${same(L,v)?'on':''}">${n}</button>`).join('')}</div>
+  <p class="lkh">Background</p><div class="g">${LOOK_F.filter(f=>f[0]=='a').map(row).join('')}</div>
+  <p class="lkh">Boards</p><div class="g">${LOOK_F.filter(f=>f[0]=='c').map(row).join('')}</div>
+  <p class="hint">${cloud.user?'Saved to your account and synced to all devices.':'Saved on this device. Sign in to sync it everywhere.'}</p></div>`};
+ openSheet('');draw();
+ sh.onsubmit=e=>e.preventDefault();
+ sh.oninput=e=>{const i=e.target.closest('input[data-k]');if(!i)return;S.look={...look(),[i.dataset.k]:+i.value};$('#lk-'+i.dataset.k).textContent=i.value+'%';applyLook();
+  sh.querySelectorAll('[data-x=pre]').forEach((b,j)=>b.classList.toggle('on',same(look(),LOOK_PRE[j][1])))};
+ sh.onchange=e=>{if(e.target.closest('input[data-k]'))save()};
+ sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;if(a.dataset.x=='close')return closeSheet();
+  if(a.dataset.x=='pre'){S.look={...LOOK_PRE[+a.dataset.k][1]};applyLook();save();draw()}}}
+function render(){applyLook();
  const el=$('#boards'),sl=el.scrollLeft,sc={};
  el.querySelectorAll('.board').forEach(x=>{const bb=x.querySelector('.bbody');if(bb)sc[x.dataset.id]=bb.scrollTop});
  const q=ui.q.trim().toLowerCase();
@@ -1221,7 +1265,7 @@ function acct(mode='in',msg='',ok=false){
 const menu=$('#menu');
 function openMenu(){const u=cloud.user;const I=p=>sv(p,20,2);
  const rows=[['layout',ui.layout=='row'?'Stack short boards':'Boards in one row',ui.layout=='row'?'Short boards go one under another':'Side by side, like Trello',I(ui.layout=='row'?'<rect x="4" y="3.5" width="7" height="7" rx="1.8"/><rect x="4" y="13.5" width="7" height="7" rx="1.8"/><rect x="14" y="3.5" width="6" height="17" rx="1.8"/>':'<rect x="3" y="4" width="5" height="16" rx="1.6"/><rect x="9.5" y="4" width="5" height="11" rx="1.6"/><rect x="16" y="4" width="5" height="7" rx="1.6"/>')],['dmode',ui.doneMode?'Show active tasks':'Show completed',ui.doneMode?'Back to your boards':'All boards switch to done tasks',I(ui.doneMode?'<path d="M4 6h16M4 12h16M4 18h10"/>':'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5.2"/>')],['newb','New board','',I('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/>')],
-  ['trello','Import from Trello','',I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')]];
+  ['trello','Import from Trello','',I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')],['look','Edit appearance','Background and board glow',I('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/>')]];
  const acc=sb?(u?[['sync','Sync now',(ST[cloud.state]||'')+(cloud.state=='ok'?' · '+fmtT(cloud.last):''),I('<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 13a8 8 0 0 0 14.5 4.5L20 16M4 4v4h4M20 20v-4h-4"/>')],
    ['siri','Siri shortcut','Add tasks by voice',I('<path d="M12 3a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')],
    ['acct',(u.user_metadata&&u.user_metadata.name)||'Account',u.email||'',I('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>')]]
@@ -1233,7 +1277,7 @@ $('#cbtn').onclick=e=>{e.stopPropagation();const tp=$('#stip');if(tp)tp.hidden=t
 document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('#menu,#cbtn'))closeMenu()});
 addEventListener('keydown',e=>{if(e.key=='Escape')closeMenu()});
 menu.onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;closeMenu();
- if(k=='layout'){ui.layout=ui.layout=='row'?'stack':'row';try{localStorage.setItem('boards-layout',ui.layout)}catch(e){}render();toast(ui.layout=='row'?'Boards in one row':'Short boards stacked')}else if(k=='dmode')setDoneMode(!ui.doneMode);else if(k=='siri')siriSheet();else if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='acct')acct();
+ if(k=='layout'){ui.layout=ui.layout=='row'?'stack':'row';try{localStorage.setItem('boards-layout',ui.layout)}catch(e){}render();toast(ui.layout=='row'?'Boards in one row':'Short boards stacked')}else if(k=='dmode')setDoneMode(!ui.doneMode);else if(k=='siri')siriSheet();else if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='look')lookSheet();else if(k=='acct')acct();
  else if(k=='sync'){await cloud.pull();if(cloud.dirty)await cloud.flush();render();toast(cloud.state=='ok'?'Up to date':(ST[cloud.state]||'Sync error'))}};
 if(sb){const cb=$('#cbtn'),tip=$('#stip');tip.onclick=()=>{tip.hidden=true;acct()};
  setTimeout(()=>{if(!cloud.user)tip.hidden=false},1500);
