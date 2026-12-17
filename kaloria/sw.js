@@ -1,7 +1,7 @@
 // Офлайн-оболочка: файлы приложения и библиотеки с CDN кэшируются,
 // данные Supabase и Open Food Facts всегда идут из сети.
-const CACHE = 'kaloria-v1.14.0';
-const SHELL = ['./', './index.html', './styles.css', './app.js', './config.js', './manifest.webmanifest', './icons/kaloria-180-v3.png', './icons/kaloria-192-v3.png'];
+const CACHE = 'kaloria-v1.15.0';
+const SHELL = ['./', './index.html', './styles.css', './app.js', './config.js', './manifest.webmanifest', './icons/kaloria-180-v4.png', './icons/kaloria-192-v4.png', './icons/kaloria-512-v4.png', './icons/kaloria-maskable-512-v4.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

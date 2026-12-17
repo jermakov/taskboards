@@ -649,8 +649,18 @@ function kEnsure(M,k){if(M.log[k])return false;const prevKey=Object.keys(M.log).
  const cut=kAdd(k,-120);for(const d of Object.keys(M.log))if(d<cut)delete M.log[d];return true}
 async function fetchKal(){if(!sb||!cloud.user)return;const{data,error}=await sb.from('kaloria_morning').select('state').maybeSingle();if(error)return;
  const M=data&&data.state&&Object.keys(data.state).length?data.state:null;if(!M){ui.km=null;return render()}
- M.levels||={};M.variants||={};M.log||={};if(kEnsure(M,ymd(new Date())))saveKal(M);ui.km=M;render()}
-async function saveKal(M){if(!sb||!cloud.user)return;await sb.from('kaloria_morning').upsert({user_id:cloud.user.id,state:M,updated_at:new Date().toISOString()})}
+ M.levels||={};M.variants||={};M.log||={};kEnsure(M,ymd(new Date()));ui.km=M;render()}
+/* kaloria_morning is shared with Kaloria and My Day: never write a stale copy. Re-read, merge per day by edit time (ts), then write.
+   A day created here just for display has no ts, so it never overwrites marks made on another device. */
+function kMerge(srv,loc){if(!srv||!Object.keys(srv).length)return loc;
+ const out=(loc.ts||0)>(srv.ts||0)?{...srv,...loc}:{...loc,...srv};out.log={...(srv.log||{})};
+ for(const[k,D]of Object.entries(loc.log||{})){const o=out.log[k];if(!o||((D&&D.ts)||0)>((o&&o.ts)||0))out.log[k]=D}
+ out.levels||={};out.variants||={};return out}
+let kQ=Promise.resolve();
+function saveKal(M){if(!sb||!cloud.user)return;const t=Date.now(),D=M.log[ymd(new Date())];if(D)D.ts=t;M.ts=t;
+ kQ=kQ.then(async()=>{const{data,error}=await sb.from('kaloria_morning').select('state').eq('user_id',cloud.user.id).maybeSingle();if(error)return;
+  const out=kMerge(data&&data.state,M);const{error:e2}=await sb.from('kaloria_morning').upsert({user_id:cloud.user.id,state:out,updated_at:new Date().toISOString()});
+  if(e2)return toast('Morning not saved: '+e2.message);if(ui.km===M){ui.km=out;render()}});return kQ}
 function kItems(){const M=ui.km;if(!M)return[];const D=M.log[ymd(new Date())];if(!D)return[];const out=[];
  KCHK.forEach(([k,l,ic])=>{if(!D.checks?.[k]&&!D.skip?.[k])out.push({k,kind:'chk',title:l,ic})});
  KEX.filter(ex=>D.plan[ex.id]&&!D.res?.[ex.id]).forEach(ex=>{const pl=D.plan[ex.id],u=ex.perLeg?' на ногу':'';out.push({k:ex.id,kind:'ex',title:ex.names[pl.variant]||ex.names[0],sub:(pl.sets>1?`${pl.sets} × ${pl.reps}`:`${pl.reps} повт.`)+u+` · уровень ${pl.level}`,ic:KDUMB})});

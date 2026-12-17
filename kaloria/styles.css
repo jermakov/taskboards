@@ -1,5 +1,5 @@
 :root {
-  --bg: #F2F2F7; --card: #FFFFFF; --card2: #F7F7FA; --fill: #E3E3E8; --fill2: #EFEFF4;
+  --bg: #E8EAEE; --card: #FFFFFF; --card2: #F7F7FA; --fill: #E3E3E8; --fill2: #EFEFF4;
   --text: #000; --text2: #6C6C70; --sep: #E5E5EA; --bar: rgba(249,249,249,0.94);
   --blue: #007AFF; --green: #34C759; --green-soft: #E9F8EE; --orange: #C2410C;
   --red: #FF3B30; --p: #007AFF; --f: #FF9500; --c: #34C759;
@@ -94,7 +94,7 @@ a { color: var(--blue); text-decoration: none; }
 .link.b { font-weight: 600; }
 .link.red { color: var(--red); }
 .search { display: flex; gap: 8px; }
-.search label { flex: 1; height: 40px; border-radius: 12px; background: var(--fill); display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+.search label { flex: 1; height: 40px; border-radius: 12px; background: var(--fill); display: flex; align-items: center; gap: 6px; padding: 0 10px; min-width: 0; }
 .search input { flex: 1; border: 0; background: none; outline: none; min-width: 0; }
 .scanbtn { width: 44px; height: 40px; border-radius: 12px; border: 0; background: var(--blue); display: flex; align-items: center; justify-content: center; }
 .seg { height: 32px; border-radius: 9px; background: var(--fill); padding: 2px; display: grid; gap: 2px; }
@@ -337,28 +337,30 @@ input[type=datetime-local] { font-size: 16px; }
 .calib .cbar { height: 6px; border-radius: 3px; background: var(--fill2); overflow: hidden; margin-top: 4px; }
 .calib .cbar i { display: block; height: 100%; border-radius: 3px; }
 
-/* login: Apple-style mesh gradient + watermark */
-.lbg { position: fixed; inset: 0; overflow: hidden; z-index: 0; background: #0B1220; }
-.lbg i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .85; animation: lfloat 22s ease-in-out infinite alternate; }
-.lbg .b1 { width: 70vmax; height: 70vmax; left: -25vmax; top: -30vmax; background: radial-gradient(circle, #1CC8FF 0%, rgba(28,200,255,0) 65%); }
-.lbg .b2 { width: 65vmax; height: 65vmax; right: -30vmax; top: 5vmax; background: radial-gradient(circle, #5E5CE6 0%, rgba(94,92,230,0) 65%); animation-duration: 26s; animation-delay: -6s; }
-.lbg .b3 { width: 70vmax; height: 70vmax; left: -20vmax; bottom: -30vmax; background: radial-gradient(circle, #22D3A6 0%, rgba(34,211,166,0) 65%); animation-duration: 30s; animation-delay: -12s; }
-.lbg .b4 { width: 40vmax; height: 40vmax; right: -10vmax; bottom: -12vmax; background: radial-gradient(circle, #0A84FF 0%, rgba(10,132,255,0) 65%); animation-duration: 18s; }
-.lbg::after { content: ""; position: absolute; inset: 0; background:
-  repeating-radial-gradient(circle at 78% 82%, rgba(255,255,255,.045) 0 1px, transparent 1px 22px),
-  linear-gradient(180deg, rgba(11,18,32,0) 40%, rgba(11,18,32,.55)); }
-.lmark { position: absolute; width: 115vmin; height: 115vmin; right: -38vmin; bottom: -34vmin; color: #fff; opacity: .18; transform: rotate(-14deg); mix-blend-mode: screen; }
-.lmark svg { width: 100%; height: 100%; }
-@keyframes lfloat { 0% { transform: translate(0,0) scale(1); } 50% { transform: translate(6vmax,4vmax) scale(1.08); } 100% { transform: translate(-4vmax,7vmax) scale(.95); } }
-@media (prefers-reduced-motion: reduce) { .lbg i { animation: none; } }
-.login.glass { position: relative; z-index: 1; color: #fff; }
-.login.glass h1 { color: #fff; font-size: 40px; letter-spacing: -.8px; }
-.login.glass .lsub { margin: -6px 0 8px; color: rgba(255,255,255,.72); font-size: 15px; line-height: 1.4; }
-.login.glass .lapp { width: 76px; height: 76px; border-radius: 18px; background: #2C3A4E; color: #fff; padding: 2px; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 0 0 .5px rgba(255,255,255,.18); }
-.login.glass .lapp svg { width: 100%; height: 100%; }
-.login.glass .field { background: rgba(255,255,255,.12); color: #fff; -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.22); }
-.login.glass .field::placeholder { color: rgba(255,255,255,.6); }
-.login.glass .primary { background: #fff; color: #0B1220; }
+/* login — Jermakov Stack template (login-reference.html). Меняются только 3 цвета свечения, иконка и водяной знак. */
+.jlogin { --glow1: #1CC8FF; --glow2: #5B3FFF; --glow3: #22D3A6;
+  position: fixed; inset: 0; z-index: 50; overflow-x: hidden; overflow-y: auto; color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
+  background: radial-gradient(120% 55% at 18% 6%, rgba(28,200,255,0.55), transparent 62%), radial-gradient(90% 45% at 100% 42%, rgba(91,63,255,0.5), transparent 70%), radial-gradient(90% 45% at 0% 100%, rgba(34,211,166,0.32), transparent 70%), #0A0F1C;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+.jlogin::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-radial-gradient(circle at 82% 88%, rgba(255,255,255,.035) 0 1px, transparent 1px 30px); }
+.jlogin .jwm { position: absolute; right: -86px; bottom: -70px; width: 330px; height: 330px; color: #fff; opacity: .08; pointer-events: none; }
+.jform { position: relative; margin-top: 27.5vh; display: flex; flex-direction: column; max-width: 420px; width: 100%; }
+.jform .jicon { width: 84px; height: 84px; border-radius: 22.37%; box-shadow: 0 5px 15px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.12); }
+.jform h1 { margin: 22px 0 32px; font-size: 40px; line-height: 1.05; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+.jform input { height: 54px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07);
+  padding: 0 16px; font: inherit; font-size: 17px; color: #fff; outline: none; width: 100%; -webkit-appearance: none; appearance: none; }
+.jform input + label + input { margin-top: 16px; }
+.jform input::placeholder { color: rgba(235,235,245,.55); }
+.jform input:focus { border-color: rgba(255,255,255,.38); background: rgba(255,255,255,.10); }
+.jform button { height: 56px; margin-top: 18px; border: 0; border-radius: 16px; background: #fff; color: #0B0F1A; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.jform button:active { transform: scale(.98); }
+.jform button:disabled { opacity: .6; }
+
+.search label.scanbtn { flex: none; width: 44px; height: 40px; padding: 0; gap: 0; background: var(--blue); color: #fff; cursor: pointer; justify-content: center; }
+label.scanbtn svg { width: 22px; height: 22px; }
 
 /* ---------- desktop ---------- */
 @media (min-width: 960px) {

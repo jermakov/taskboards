@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.14.0';
+const VERSION = '1.15.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -77,24 +77,18 @@ async function loadSettings() {
   }
   S.settings = data;
 }
-/* Активность: Apple active_kcal, а если его нет за день — Whoop (расход за цикл минус базовый обмен) */
+/* Активность — только Apple Watch (решение Сергея: калории и тренировки он ведёт в Apple).
+   Whoop остаётся источником восстановления, сна, HRV и нагрузки, в бюджет калорий не идёт. */
 async function loadActive(from, to = dayKey()) {
-  const [m, a, hist] = await Promise.all([
-    sb.from('kaloria_metrics').select('day,key,value').in('key', ['total_kcal', 'cycle_kcal', 'cycle_h', 'active_kcal']).gte('day', from).lte('day', to),
+  const [a, m] = await Promise.all([
     sb.from('kaloria_activity').select('day,active_kcal').gte('day', from).lte('day', to),
-    sb.from('kaloria_metrics').select('value').eq('key', 'total_kcal').gte('day', addDays(dayKey(), -30)),
+    sb.from('kaloria_metrics').select('day,value,src').eq('key', 'active_kcal').neq('src', 'whoop').gte('day', from).lte('day', to),
   ]);
-  const tot = (hist.data || []).map((r) => Number(r.value)).filter((v) => v > 1000);
-  const rest = S.restKcal = tot.length >= 3 ? Math.min(2600, Math.max(1400, Math.min(...tot) - 100)) : 1850;
-  const M = {}; for (const r of m.data || []) (M[r.day] ||= {})[r.key] = Number(r.value);
+  const pw = S.P?.weights ? Object.entries(S.P.weights).sort(([x], [y]) => (x < y ? 1 : -1))[0]?.[1] : null;
+  S.restKcal = mifflin(S.settings, Number(S.weights?.[0]?.kg) || Number(pw) || null);
   const out = {};
-  for (const r of a.data || []) if (Number(r.active_kcal) > 0) out[r.day] = { v: Number(r.active_kcal), src: 'Apple' };
-  for (const [d, x] of Object.entries(M)) {
-    if (out[d]) continue; // Apple главный: Whoop не видит ходьбу и занижает активность
-    if (x.total_kcal > 0) out[d] = { v: Math.max(0, Math.round(x.total_kcal - rest)), src: 'Whoop' };
-    else if (x.cycle_kcal > 0 && x.cycle_h > 0) out[d] = { v: Math.max(0, Math.round(x.cycle_kcal - rest * Math.min(x.cycle_h, 24) / 24)), src: 'Whoop', live: true };
-    else if (!out[d] && x.active_kcal > 0) out[d] = { v: x.active_kcal, src: 'Apple' };
-  }
+  for (const r of m.data || []) if (Number(r.value) > 0) out[r.day] = { v: Number(r.value), src: 'Apple Watch' };
+  for (const r of a.data || []) if (Number(r.active_kcal) > 0) out[r.day] = { v: Number(r.active_kcal), src: 'Apple Watch' };
   return out;
 }
 async function loadDay() {
@@ -367,9 +361,37 @@ async function loadExtras() {
   P.morning.levels ||= {}; P.morning.variants ||= {}; P.morning.log ||= {};
   S.P = P;
 }
-async function saveMorning() {
-  const { error } = await sb.from('kaloria_morning').upsert({ user_id: S.user.id, state: S.P.morning, updated_at: new Date().toISOString() });
-  if (error) fail(error);
+/* Утро и зал хранятся одним JSON в kaloria_morning, его же правит My Day.
+   Чтобы устройство со старой копией не затирало чужие отметки: перед записью берём свежую версию с сервера
+   и сливаем по дням — побеждает день с более поздней правкой (ts). Новые пустые дни ts не получают. */
+function mergeMorning(srv, loc) {
+  if (!srv || !Object.keys(srv).length) return loc;
+  const out = (loc.ts || 0) > (srv.ts || 0) ? { ...srv, ...loc } : { ...loc, ...srv };
+  out.log = { ...(srv.log || {}) };
+  for (const [k, D] of Object.entries(loc.log || {})) { const o = out.log[k]; if (!o || (D?.ts || 0) > (o.ts || 0)) out.log[k] = D; }
+  out.levels ||= {}; out.variants ||= {};
+  return out;
+}
+let mQueue = Promise.resolve();
+function saveMorning(touch = true) {
+  if (touch && S.P?.morning) { const now = Date.now(), D = S.P.morning.log?.[curMorningKey()]; if (D) D.ts = now; S.P.morning.ts = now; }
+  mQueue = mQueue.then(async () => {
+    const r = await sb.from('kaloria_morning').select('state').eq('user_id', S.user.id).maybeSingle();
+    if (r.error) return fail(r.error);
+    const merged = mergeMorning(r.data?.state, S.P.morning);
+    const { error } = await sb.from('kaloria_morning').upsert({ user_id: S.user.id, state: merged, updated_at: new Date().toISOString() });
+    if (error) return fail(error);
+    if (JSON.stringify(merged) !== JSON.stringify(S.P.morning)) { S.P.morning = merged; if (!S.stack.length) render(); }
+  });
+  return mQueue;
+}
+async function loadMorning() {
+  await mQueue;
+  const { data, error } = await sb.from('kaloria_morning').select('state').eq('user_id', S.user.id).maybeSingle();
+  if (error || !data?.state || !S.P) return;
+  const M = mergeMorning(data.state, S.P.morning);
+  M.levels ||= {}; M.variants ||= {}; M.log ||= {};
+  S.P.morning = M;
 }
 
 /* ---------- morning routine ---------- */
@@ -871,7 +893,7 @@ async function shrinkImage(file, max = 1600) {
 function sheetMissed(sh) {
   if (sh.stage === 'result') return sheetMissedResult(sh);
   return `<div class="inner">
-    <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">Пропущенные калории<small>${dayTitle()}</small></div><span></span></div>
+    <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">${sh.meal ? 'По фото · ' + MEALS[sh.meal].name : 'Пропущенные калории'}<small>${dayTitle()}</small></div><span></span></div>
     <p class="foot" style="margin:0">Опиши, что ел. Количество — как помнишь: штуки, тарелки, ложки. Граммы и калории Kaloria оценит по средним значениям.</p>
     <div class="card" style="padding:12px">
       <label class="sr" for="mText">Что ты ел</label>
@@ -915,7 +937,7 @@ function weekStats() {
   const win = (a, b) => { const out = []; for (let i = a; i <= b; i++) out.push(addDays(t, -i)); return out; };
   const cur = win(0, 6), prev = win(7, 13);
   const avg = (keys, f) => { const v = keys.map(f).filter((x) => x != null && Number.isFinite(x)); return v.length ? { a: v.reduce((x, y) => x + y, 0) / v.length, n: v.length } : null; };
-  const rows = METRICS.map(([key]) => ({ key, c: avg(cur, (k) => metricVal(k, key)), p: avg(prev, (k) => metricVal(k, key)) })).filter((r) => r.c || r.p);
+  const rows = METRICS.filter(([key]) => key !== 'total_kcal').map(([key]) => ({ key, c: avg(cur, (k) => metricVal(k, key)), p: avg(prev, (k) => metricVal(k, key)) })).filter((r) => r.c || r.p);
   const eaten = (k) => { const e = ent(k); return e && e.length ? e.reduce((t2, x) => t2 + Number(x.kcal), 0) : null; };
   const alc = (keys) => keys.map((k) => alcoholOf(k, ent(k)).v).filter((v) => v != null);
   return { rows, eatC: avg(cur, eaten), eatP: avg(prev, eaten), alcC: alc(cur), alcP: alc(prev) };
@@ -1004,6 +1026,7 @@ async function makeReview() {
 function render() {
   if (!configured) return renderSetup();
   if (!S.user) return renderLogin();
+  loginTheme(false);
   const views = { today: viewToday, morning: () => (S.sport === 'gym' ? viewGym() : viewMorning()), stats: viewStats, weight: viewWeight, profile: viewProfile };
   $app.innerHTML = views[S.tab]() + tabbar();
 }
@@ -1014,17 +1037,24 @@ function tabbar() {
 function renderSetup() {
   $app.innerHTML = `<div class="login"><h1>Почти готово</h1><p class="muted">Открой <b>config.js</b> и вставь URL и anon key своего проекта Supabase. Подробно — в README.</p></div>`;
 }
-const LOGO = (id) => `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="84"><stop offset="0" stop-color="#46BCFB"/><stop offset="1" stop-color="#4AC9A0"/></linearGradient></defs>
-  <circle cx="50" cy="50" r="30.2" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="14.6"/><path d="M69.4 26.9 A30.2 30.2 0 1 0 69.4 73.1" fill="none" stroke="url(#${id})" stroke-width="14.6" stroke-linecap="round"/>
-  <circle cx="67.6" cy="73.8" r="7.6" fill="#000" fill-opacity=".14"/><circle cx="69.9" cy="73.1" r="7.6" fill="#5EEBC5"/><text x="50" y="61.2" text-anchor="middle" font-family="Inter,-apple-system,Helvetica,sans-serif" font-weight="800" font-size="31" fill="#48C3CA">K</text></svg>`;
+// Jermakov Stack: иконка и глиф — из пакета (icons/icon.svg, glyph.svg), не перерисовывать
+const ICON_SVG = '<svg class="jicon" viewBox="0 0 100 100" role="img" aria-label="Kaloria"><rect width="100" height="100" fill="#2F4459"/><defs><linearGradient id="jk-kal" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="84"><stop offset="0" stop-color="#1CC8FF"/><stop offset="1" stop-color="#22D3A6"/></linearGradient></defs><circle cx="50" cy="50" r="30" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="14"/><path d="M69.28 27.02 A30 30 0 1 0 69.28 72.98" fill="none" stroke="url(#jk-kal)" stroke-width="14" stroke-linecap="round"/><circle cx="67.68" cy="73.58" r="7.4" fill="rgba(0,0,0,0.14)"/><circle cx="69.88" cy="72.98" r="7.4" fill="#3BF1CB"/><text x="50" y="61" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, \'SF Pro Display\', Inter, system-ui, sans-serif" font-weight="800" font-size="30" fill="url(#jk-kal)">K</text></svg>';
+const GLYPH_SVG = '<svg class="jwm" aria-hidden="true" viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="none" stroke="currentColor" stroke-opacity="0.24" stroke-width="14"/><path d="M69.28 27.02 A30 30 0 1 0 69.28 72.98" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/><circle cx="69.88" cy="72.98" r="7.4" fill="currentColor"/><text x="50" y="61" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, \'SF Pro Display\', Inter, system-ui, sans-serif" font-weight="800" font-size="30" fill="currentColor">K</text></svg>';
+let themeSaved = null;
+function loginTheme(on) {
+  const ms = [...document.querySelectorAll('meta[name="theme-color"]')];
+  if (on && !themeSaved) { themeSaved = ms.map((m) => m.content); ms.forEach((m) => { m.content = '#0A0F1C'; }); }
+  if (!on && themeSaved) { ms.forEach((m, i) => { m.content = themeSaved[i]; }); themeSaved = null; }
+}
 function renderLogin() {
-  $app.innerHTML = `<div class="lbg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><div class="lmark">${LOGO('lgw')}</div></div>
-  <form class="login glass" data-form="login">
-    <div class="lapp">${LOGO('lga')}</div>
-    <h1>Kaloria</h1><p class="lsub">Еда, сон и нагрузка — в одном месте.<br>Тот же аккаунт, что в Таски-Доски и Editorix.</p>
-    <label class="sr" for="em">Email</label><input id="em" class="field" type="email" name="email" placeholder="Email" autocomplete="username" required>
-    <label class="sr" for="pw">Пароль</label><input id="pw" class="field" type="password" name="password" placeholder="Пароль" autocomplete="current-password" required>
-    <button class="primary" type="submit">Войти</button></form>`;
+  loginTheme(true);
+  $app.innerHTML = `<main class="jlogin">${GLYPH_SVG}
+  <form class="jform" data-form="login">
+    ${ICON_SVG}
+    <h1>Kaloria</h1>
+    <label class="sr" for="em">Email</label><input id="em" type="email" name="email" placeholder="Email" autocomplete="username" required>
+    <label class="sr" for="pw">Пароль</label><input id="pw" type="password" name="password" placeholder="Пароль" autocomplete="current-password" required>
+    <button type="submit">Войти</button></form></main>`;
 }
 
 function dayTitle() {
@@ -1049,7 +1079,7 @@ function alcoholCard() {
 const KCAL_PER_KG = 7700;
 const sgn = (n, f) => (n > 0 ? '+' : n < 0 ? '−' : '') + f(Math.abs(n));
 const kg1 = (x) => x.toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-function calcBalance({ eaten, act, total, weights, limit, pct, today }) {
+function calcBalance({ eaten, act, total, weights, limit, pct, today, restKcal = null }) {
   const logged = Object.keys(eaten).filter((k) => eaten[k] > 0 && k < today).sort();
   if (!logged.length) return null;
   const start = logged[0], days = [];
@@ -1058,7 +1088,7 @@ function calcBalance({ eaten, act, total, weights, limit, pct, today }) {
   const avg = full.length ? full.reduce((t, k) => t + eaten[k], 0) / full.length : null;
   const imputed = [];
   const rest = Object.keys(total).filter((k) => k < today && act[k] > 0 && total[k] > act[k]).map((k) => total[k] - act[k]).sort((a, b) => a - b);
-  const restEst = rest.length ? rest[Math.floor(rest.length / 2)] : null;
+  const restEst = restKcal ?? (rest.length ? rest[Math.floor(rest.length / 2)] : null);
   let norm = 0, energy = 0, measured = 0, estimated = 0, fallback = 0;
   for (const k of days) {
     let e = eaten[k] || 0; const a = act[k] || 0;
@@ -1095,7 +1125,7 @@ function balanceCard() {
         ? `Весы на ${kg1(gap)} кг выше расчёта: вода и соль после застолий или недоучтённая еда.`
         : `Весы на ${kg1(-gap)} кг ниже расчёта: ушла вода или расход выше, чем считают часы.`;
   }
-  const src = [B.measured ? `${B.measured} дн. — Apple/Whoop` : '', B.estimated ? `${B.estimated} дн. — оценка (покой ~${fmt(B.restEst)} + активность)` : '', B.fallback ? `${B.fallback} дн. — по норме` : ''].filter(Boolean).join(', ');
+  const src = [B.measured ? `${B.measured} дн. — Apple Watch` : '', B.estimated ? `${B.estimated} дн. — покой ${fmt(B.restEst)} (Миффлин) + активные Apple Watch` : '', B.fallback ? `${B.fallback} дн. — по норме` : ''].filter(Boolean).join(', ');
   return `<section class="card bal">
     <div class="balhead"><b>Баланс с ${esc(since)}</b><span class="muted">${B.n} дн., без сегодня</span></div>
     <div class="balgrid">
@@ -1122,12 +1152,12 @@ async function loadBalance() {
   const AW = await loadActive('2000-01-01').catch(() => ({}));
   for (const r of w.data || []) weights[r.day] = Number(r.kg);
   for (const r of m.data || []) {
-    if (r.key === 'total_kcal') total[r.day] = Number(r.value);
     if (r.key === 'active_kcal' && !act[r.day]) act[r.day] = Number(r.value);
     if (r.key === 'weight_kg' && weights[r.day] == null) weights[r.day] = Number(r.value);
   }
   for (const [d, x] of Object.entries(AW)) act[d] = x.v;
-  S.bal = calcBalance({ eaten, act, total, weights, limit: S.settings.kcal_limit, pct: S.settings.activity_pct, today: dayKey() });
+  // расход = покой по Миффлину + активные Apple Watch; суточный расход Whoop в баланс не берём
+  S.bal = calcBalance({ eaten, act, total, weights, limit: S.settings.kcal_limit, pct: S.settings.activity_pct, today: dayKey(), restKcal: S.restKcal });
 }
 /* ---------- Whoop-driven: recovery card, bedtime, biomarkers, correlations ---------- */
 const mv = (k, key) => { const m = S.P?.metrics?.[k]?.[key]; return m && m.v != null ? Number(m.v) : null; };
@@ -1207,7 +1237,7 @@ function strainCoach(k) {
       <circle cx="44" cy="44" r="36" fill="none" stroke="${blue}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(frac(cur) * C).toFixed(1)} 1000" transform="rotate(-90 44 44)"/>
       <circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="5" fill="var(--card)" stroke="${blue}" stroke-width="2.5"/></svg>
       <div class="c"><span class="num" style="font-size:22px;font-weight:700;color:${blue}">${f1(cur)}</span><small class="muted" style="font-size:10px">нагрузка</small></div></div>
-    <div class="sinfo"><div class="sh"><b>Цель ${f1(tgt)}</b><span class="muted num">${gap > 0.3 ? 'осталось ' + f1(gap) : 'выполнено'}</span></div>
+    <div class="sinfo"><div class="sh"><b>Цель ${f1(tgt)} <small class="muted" style="font-weight:500">· Whoop</small></b><span class="muted num">${gap > 0.3 ? 'осталось ' + f1(gap) : 'выполнено'}</span></div>
     <ul class="stips">${tips.map((x) => `<li>${x}</li>`).join('')}</ul></div></div>
     <p class="foot" style="margin:6px 0 0">Шкала как в Whoop: 0–21, кружок — цель. Цель — оценка Kaloria по восстановлению: красное → до 10, жёлтое → 10–14, зелёное → 14–18.${hard}</p></div>`;
 }
@@ -1319,7 +1349,7 @@ function viewToday() {
           <div class="c"><span class="big num">${imp != null ? '≈' : ''}${fmt(Math.abs(b.remaining))}</span><span class="lbl">${over ? 'сверх нормы' : 'осталось'}</span></div></div>
         <div class="eq">
           <div><span>Лимит</span><b class="num">${fmt(b.limit)}</b></div><hr>
-          <div><span>Активность · ${S.actDay ? S.actDay.src + (S.actDay.live ? ' сейчас' : '') + ' · ' : ''}${s.activity_pct}%</span><b class="num" style="color:var(--orange)">+ ${fmt(b.act)}</b></div><hr>
+          <div><span>Активность · Apple Watch · ${s.activity_pct}%</span><b class="num" style="color:var(--orange)">+ ${fmt(b.act)}</b></div><hr>
           <div><span>Съедено</span><b class="num">− ${imp != null ? '≈ ' : ''}${fmt(b.eaten)}</b></div>
         </div>
       </div>
@@ -1328,8 +1358,8 @@ function viewToday() {
     ${fastCard()}
     ${recoveryCard()}
     <div class="tiles">
-      <button class="tile gtile" data-act="activity" aria-label="Активность: открыть">${goalRing(b.raw, s.active_goal || 400, '#FF9500', 'Активные ккал', fmt)}<span class="gt"><span class="k" style="color:var(--orange)">${I.flame}Активные</span><span class="v num">${fmt(b.raw)}</span><span class="s">из ${fmt(s.active_goal || 400)} · ${S.actDay ? S.actDay.src : synced}</span></span></button>
-      <button class="tile gtile" data-act="activity" aria-label="Шаги: открыть">${goalRing(Number(S.activity?.steps) || 0, s.steps_goal, '#0093E7', 'Шаги', fmt)}<span class="gt"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">из ${fmt(s.steps_goal)} · Apple</span></span></button>
+      <button class="tile gtile" data-act="activity" aria-label="Активность: открыть">${goalRing(b.raw, s.active_goal || 400, '#FF9500', 'Активные ккал', fmt)}<span class="gt"><span class="k" style="color:var(--orange)">${I.flame}Активные</span><span class="v num">${fmt(b.raw)}</span><span class="s">из ${fmt(s.active_goal || 400)} · Apple Watch</span></span></button>
+      <button class="tile gtile" data-act="activity" aria-label="Шаги: открыть">${goalRing(Number(S.activity?.steps) || 0, s.steps_goal, '#0093E7', 'Шаги', fmt)}<span class="gt"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">из ${fmt(s.steps_goal)} · Apple Watch</span></span></button>
     </div>
     <label class="shotbtn" for="devMain">${I.camera}<span>Данные с устройств<small>Скриншоты Whoop, Apple Health, Фитнес, Zepp Life — можно несколько</small></span></label>
     <input id="devMain" class="sr" type="file" accept="image/*" multiple data-ch="dev">
@@ -1398,7 +1428,6 @@ function calibCard() {
   return `<section class="card calib"><div class="balhead"><b>Калибровка лимита</b><span class="muted">28 дней</span></div>
     ${body}
     <div class="cref">${row('Базовый обмен (Миффлин)', C.bmr ? fmt(C.bmr) : '—', C.bmr ? `${s.height_cm} см, ${s.age} лет, ${kg1(C.kg)} кг` : 'укажи рост и возраст в профиле')}
-      ${C.rest ? row('Покой по Whoop', '≈ ' + fmt(C.rest)) : ''}
       ${row('Ожидаемый расход', tdee, 'базовый × 1,35–1,55 при твоей активности')}</div>
     ${C.bmr && s.kcal_limit < C.bmr ? `<p class="balv" style="color:var(--orange)">Лимит ${fmt(s.kcal_limit)} ниже базового обмена ${fmt(C.bmr)}. Без активности это дефицит ~${fmt(Math.round(C.bmr * 1.35 - s.kcal_limit))} ккал — быстро, но с риском потерять мышцы. Белок ${fmt(s.protein_g)} г держи обязательно.</p>` : ''}
   </section>`;
@@ -1582,6 +1611,7 @@ function sheetAdd(sh) {
   return `<div class="inner">
     <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">${MEALS[sh.meal].name}<small class="num">${fmt(kc)} ккал добавлено</small></div><button class="link b r" data-act="close">Готово</button></div>
     <div class="search"><label>${I.search}<span class="sr">Поиск продукта</span><input id="q" type="search" placeholder="${sh.tab === 'days' ? 'Поиск за 30 дней' : 'Продукт или блюдо'}" value="${esc(sh.q)}" data-in="q" autocomplete="off" enterkeyhint="search"></label>
+      <label class="scanbtn" for="addPhoto" role="button" aria-label="Оценить еду по фото">${I.camera}</label><input id="addPhoto" class="sr" type="file" accept="image/*" multiple data-ch="addphoto">
       <button class="scanbtn" data-act="scan" aria-label="Сканировать штрихкод">${I.barcode}</button></div>
     <div class="seg ${sh.q && sh.tab !== 'days' ? 'hidden' : ''}" id="addseg" role="tablist" style="grid-template-columns:repeat(4,minmax(0,1fr))">${tab('recent', 'Недавние')}${tab('days', '30 дней')}${tab('fav', 'Избранное')}${tab('mine', 'Мои')}</div>
     <div id="addList"></div></div>`;
@@ -1822,7 +1852,7 @@ async function onCode(code) {
 const actions = {
   async tab(el) {
     S.tab = el.dataset.tab; if (S.tab === 'stats') S.stats.days = null;
-    if (S.tab === 'morning' && S.P) { const had = !!S.P.morning.log[dayKey()]; ensureMorning(); if (!had) saveMorning(); }
+    if (S.tab === 'morning' && S.P) { await loadMorning().catch(() => {}); const had = !!S.P.morning.log[dayKey()]; ensureMorning(); if (!had) saveMorning(false); }
     render(); window.scrollTo(0, 0); await loadTab();
   },
   async prev() { S.day = addDays(S.day, -1); S.followToday = false; await refreshDay(); },
@@ -1993,6 +2023,7 @@ const actions = {
     if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= 'Не получилось посчитать. Попробуй ещё раз.'; }
     else if (!data?.items?.length) msg = data?.unclear || 'Не получилось разобрать описание. Назови блюда и количество.';
     if (msg) { el.disabled = false; el.textContent = 'Посчитать'; if (err) err.innerHTML = `<p class="foot" style="color:var(--orange)">${esc(msg)}</p>`; return; }
+    if (sh.meal) data.items.forEach((x) => { x.meal = sh.meal; });
     Object.assign(sh, { items: data.items, unclear: data.unclear || '', stage: 'result' }); renderSheet(false);
   },
   mback() { top().stage = 'input'; renderSheet(false); },
@@ -2076,6 +2107,14 @@ document.addEventListener('change', async (ev) => {
     ev.target.value = '';
     if (code) return onCode(code);
     if (msg) msg.textContent = 'На фото не нашёл штрихкод. Нужен резкий снимок крупным планом — или введи цифры вручную.';
+    return;
+  }
+  if (ev.target.dataset?.ch === 'addphoto') {
+    const add = top(); const files = [...(ev.target.files || [])].slice(0, 4); ev.target.value = '';
+    if (!files.length || add?.type !== 'add') return;
+    const photos = []; try { for (const f of files) photos.push(await shrinkImage(f, 1280)); } catch { return toast('Не получилось прочитать фото'); }
+    push({ type: 'missed', text: '', photos, meal: add.meal, date: S.day });
+    $('[data-act="estimate"]')?.click();
     return;
   }
   if (ev.target.dataset?.ch === 'mphoto') {
@@ -2191,6 +2230,7 @@ document.addEventListener('visibilitychange', () => {
 /* ================= boot ================= */
 async function refreshDay() { await loadDay(); render(); }
 async function loadTab() {
+  if ((S.tab === 'today' || S.tab === 'morning') && S.P) await loadMorning().catch(() => {});
   if (S.tab === 'today') await loadDay();
   if (S.tab === 'stats') { await loadExtras(); await loadStats(); }
   if (S.tab === 'weight') await loadWeights();

@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
 'use strict';
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
 const CFG = window.BOARDS_CFG || {};
@@ -302,6 +302,8 @@ function morningAct(act, el) {
   const fn = MACT[act]; if (!fn) return;
   const before = JSON.stringify((S.d.morning.log || {})[k] || {});
   fn(mState(), k, el);
+  const stamp = (M) => { const t = Date.now(); if (M.log && M.log[k]) M.log[k].ts = t; M.ts = t; }; // Kaloria merges per day by ts
+  stamp(S.d.morning);
   const D = S.d.morning.log[k];
   if (act === 'mset' && D && D.res[el.ex] === 'ok' && navigator.vibrate) navigator.vibrate(30);
   if (act === 'mset' && D && D.res[el.ex] !== 'ok' && (D.sets[el.ex] || 0) > ((JSON.parse(before).sets || {})[el.ex] || 0) && k === TODAY) startRest(45);
@@ -315,7 +317,7 @@ function morningAct(act, el) {
       // someone saved meanwhile (Kaloria on another device): replay this tap on their copy
       M.levels ||= {}; M.variants ||= {}; M.log ||= {};
       if (k >= TODAY) ensureMorning(M, TODAY);
-      fn(M, k, el);
+      fn(M, k, el); stamp(M);
       S.d.morning = M; render();
     }
     const { error: e2 } = await sb.from('kaloria_morning').upsert({ user_id: S.user.id, state: S.d.morning, updated_at: new Date().toISOString() });
