@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'links' ? S.tab === 'links' : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
@@ -129,7 +129,7 @@ async function fetchAll() {
     morning: (morning && morning.state) || {},
     myday: myday || null,
     people: people || [], events: events || [], priv: pv,
-    bm: bmS ? bmS.map((s) => ({ id: s.id, name: s.name, icon: BM_ICON[s.icon] ? s.icon : 'work', pos: s.pos, links: (bmL || []).filter((l) => l.section_id === s.id).map((l) => ({ id: l.id, t: l.title, u: l.url, pos: l.pos })) })) : null
+    bm: bmS ? bmS.map((s) => ({ id: s.id, name: s.name, icon: BM_ICON[s.icon] || bmSite(s.icon) ? s.icon : 'work', pos: s.pos, links: (bmL || []).filter((l) => l.section_id === s.id).map((l) => ({ id: l.id, t: l.title, u: l.url, pos: l.pos })) })) : null
   };
 }
 
@@ -1109,12 +1109,20 @@ const BM_ICON = {
   news: '<path d="M4.5 5.5h11v12a2 2 0 0 0 2 2h-11a2 2 0 0 1-2-2zM15.5 9.5h4v8a2 2 0 0 1-4 0M8 9h4.5M8 12.5h4.5M8 16h4.5"/>',
   code: '<path d="M8.5 8 4.5 12l4 4M15.5 8l4 4-4 4M13.3 5.5l-2.6 13"/>',
   pen: '<path d="M4.5 19.5l1-4 10.3-10.3a2 2 0 0 1 2.9 2.9L8.5 18.5zM14 7l3 3"/>',
-  car: '<path d="M4.5 16.5v-4l1.8-4.6A2 2 0 0 1 8.2 6.5h7.6a2 2 0 0 1 1.9 1.4l1.8 4.6v4zM4.5 12.5h15M6.5 16.5v2M17.5 16.5v2"/><circle cx="8" cy="14.5" r=".5"/><circle cx="16" cy="14.5" r=".5"/>',
+  car: '<path d="M3.5 16.2V13a1.6 1.6 0 0 1 1-1.5l2.2-.9 2-3.1a1.8 1.8 0 0 1 1.5-.8h4.2a1.8 1.8 0 0 1 1.4.7l2.5 3.1 1.8.4a1.6 1.6 0 0 1 1.4 1.6v2.7a1 1 0 0 1-1 1h-.6M5.1 17.2H4.5a1 1 0 0 1-1-1M9.4 17.2h5.2M6.7 10.6h11.1M12 6.7v3.9"/><circle cx="7.2" cy="17" r="1.9"/><circle cx="16.8" cy="17" r="1.9"/>',
+  robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V5.2M3.5 12v3.5M20.5 12v3.5M10 16h4"/><circle cx="12" cy="4.3" r="1"/><circle cx="9.5" cy="12.5" r="1.2"/><circle cx="14.5" cy="12.5" r="1.2"/>',
+  skull: '<path d="M12 3c-3.7 0-6.3 2.6-6.3 6 0 2 .9 3.4 2.1 4.2V15.5h8.4v-2.3c1.2-.8 2.1-2.2 2.1-4.2 0-3.4-2.6-6-6.3-6zM10.4 15.5v-1.4M13.6 15.5v-1.4M12 11.6l-.8 1.3h1.6z"/><circle cx="9.5" cy="9.3" r="1.4"/><circle cx="14.5" cy="9.3" r="1.4"/><path d="M5 17.6l14 3.6M19 17.6 5 21.2"/><circle cx="4.4" cy="17.4" r=".9"/><circle cx="19.6" cy="17.4" r=".9"/><circle cx="4.4" cy="21.4" r=".9"/><circle cx="19.6" cy="21.4" r=".9"/>',
+  film: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 3.5v17M16 3.5v17M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4"/>',
+  moto: '<circle cx="5.5" cy="16.2" r="3.2"/><circle cx="18.5" cy="16.2" r="3.2"/><path d="M5.5 16.2 8.3 12h3l1.6-2.2h2.6l3 6.4M15.6 9.8l.9-2.3h2.2M6.8 12h5M9.6 16.2h3.9l1.3-2.6H10.6z"/>',
+  home: '<path d="M3.5 11 12 4l8.5 7M5.5 9.4V20h13V9.4M15.5 6.2V4.5h2v3.4"/><path d="M10 20v-5h4v5"/>',
+  dog: '<path d="M8.3 6.2C9.3 5.1 10.6 4.5 12 4.5s2.7.6 3.7 1.7M8.3 6.2C6 6.4 4.3 8.4 4.3 11c0 1.9.8 3.6 2.2 4.2.8.3 1.5-.3 1.5-1.2V8.8M15.7 6.2c2.3.2 4 2.2 4 4.8 0 1.9-.8 3.6-2.2 4.2-.8.3-1.5-.3-1.5-1.2V8.8M8 8.8V14c0 3.2 1.8 5.5 4 5.5s4-2.3 4-5.5V8.8"/><circle cx="10.3" cy="10.6" r=".6" fill="currentColor"/><circle cx="13.7" cy="10.6" r=".6" fill="currentColor"/><path d="M11 13.6h2l-1 1.1z" fill="currentColor"/><path d="M12 14.7v1.1M10.8 16.6c.4.3.8.4 1.2.4s.8-.1 1.2-.4"/>',
   play: '<circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.8 15.2 12l-5 3.2z"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5z"/>',
   tool: '<path d="M14.7 6.3a4 4 0 0 0 4.9 5.2l-8.3 8.3a2.1 2.1 0 0 1-3-3l8.3-8.4a4 4 0 0 1-1.9-2.1z"/>'
 };
 const BM_INK = '#3A3A3C';
-const bmIc = (k, _c, s = 24) => `<span class="bmic"><svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${BM_INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BM_ICON[k]}</svg></span>`;
+const bmSite = (k) => /^site:/.test(k || '') ? k.slice(5) : '';
+const bmIc = (k, _c, s = 24) => bmSite(k) ? `<span class="bmic site"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(bmSite(k))}&sz=64" width="${s}" height="${s}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{innerHTML:bmIc('globe','',${s})}))"></span>` : `<span class="bmic"><svg viewBox="0 0 24 24" width="${s}" height="${s}" style="color:${BM_INK}" fill="none" stroke="${BM_INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BM_ICON[k]}</svg></span>`;
 const BM_DEMO = [
   ['Work', 'work', '#007AFF', 'CLARITY|clarity.cx, SAP for Me|me.sap.com, SAP Community|community.sap.com, Outlook|outlook.office.com, Teams|teams.microsoft.com, LinkedIn|linkedin.com, SharePoint|sharepoint.com, Jira|atlassian.net, SAP BTP Cockpit|account.hana.ondemand.com, Calendly|calendly.com'],
   ['Graip.AI', 'spark', '#AF52DE', 'Website|graip.ai, Demo|graip.ai, Docs|graip.ai, Pitch deck|graip.ai'],
@@ -1197,11 +1205,14 @@ function secSheet(id) {
     <form class="bmform" id="secform" data-id="${s ? s.id : ''}" novalidate>
       <input id="secn" type="text" placeholder="Section name" maxlength="60" autocomplete="off" value="${esc(S.bmDraftN != null ? S.bmDraftN : s ? s.name : '')}">
       <p class="sbg">Icon</p>
-      <div class="icpick">${Object.keys(BM_ICON).map((k) => `<button type="button" data-bmicon="${k}" class="${k === S.bmIcon ? 'on' : ''}" aria-label="${k}">${bmIc(k, '', 24)}</button>`).join('')}</div>
+      <div class="icpick">${BM_PICK.map((k) => `<button type="button" data-bmicon="${k}" class="${k === S.bmIcon ? 'on' : ''}" aria-label="${k}">${bmIc(k, '', 24)}</button>`).join('')}</div>
+      <p class="sbg">Or the site’s own icon</p>
+      <label class="bmsite ${bmSite(S.bmIcon) ? 'on' : ''}">${bmSite(S.bmIcon) ? bmIc(S.bmIcon, '', 24) : bmIc('globe', '', 24)}<input id="secsite" type="text" inputmode="url" placeholder="Domain, e.g. clarity.cx" autocomplete="off" value="${esc(bmSite(S.bmIcon))}"><button type="button" data-bmsiteok="1">Use</button></label>
       <button class="bmsave" type="submit">${s ? 'Save' : 'Create section'}</button>
     </form>`;
 }
-const BM_STARTER = [['Work', 'work'], ['AI', 'chat'], ['Clients', 'people'], ['Finance', 'card'], ['Travel', 'plane'], ['Health', 'heart'], ['Family', 'house'], ['Content', 'pen'], ['Dev', 'code'], ['News', 'news'], ['Shopping', 'cart'], ['Tools', 'tool']];
+const BM_PICK = ['work', 'robot', 'spark', 'chat', 'people', 'card', 'home', 'house', 'dog', 'heart', 'plane', 'car', 'moto', 'film', 'play', 'pen', 'code', 'news', 'cart', 'skull', 'tool', 'globe'];
+const BM_STARTER = [['Work', 'work'], ['AI', 'robot'], ['Clients', 'people'], ['Finance', 'card'], ['Travel', 'plane'], ['Health', 'heart'], ['Family', 'house'], ['Content', 'pen'], ['Dev', 'code'], ['News', 'news'], ['Shopping', 'cart'], ['Tools', 'tool']];
 const bmTmp = () => 'tmp' + Math.random().toString(36).slice(2);
 async function bmDb(p, undo) {
   if (DEMO || !sb) return { data: null };
@@ -1292,7 +1303,7 @@ document.addEventListener('click', async (e) => {
     location.href = u.href;
     return;
   }
-  const t = e.target.closest('[data-bmadd],[data-bmsec],[data-bmnew],[data-bmedit],[data-bmdelsec],[data-bmicon],[data-bmstarter],[data-bmopen],[data-bmback],[data-bmdel],[data-sec],[data-chk],[data-rm],[data-restore],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
+  const t = e.target.closest('[data-bmsiteok],[data-bmadd],[data-bmsec],[data-bmnew],[data-bmedit],[data-bmdelsec],[data-bmicon],[data-bmstarter],[data-bmopen],[data-bmback],[data-bmdel],[data-sec],[data-chk],[data-rm],[data-restore],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
   if (!t) return;
   if (t.id === 'scrim') return closeSheet();
   if (t.dataset.mact) { if (t.disabled) return; return morningAct(t.dataset.mact, Object.assign({}, t.dataset)); }
@@ -1316,6 +1327,9 @@ document.addEventListener('click', async (e) => {
     if (S.bmArm !== k) { S.bmArm = k; bmRedraw(); return; }
     const s = bmData().find((x) => x.id === S.bmSec); S.bmArm = null; const p = bmDelLink(s, Number(t.dataset.bmdel)); bmRedraw(); const gone = await p; toast('Deleted ' + gone.t); return; }
   if (t.dataset.bmnew || t.dataset.bmedit) { S.bmIcon = null; S.bmDraftN = null; $('#sheet').innerHTML = secSheet(t.dataset.bmedit); $('#sheet').classList.add('bmx'); $('#scrim').classList.add('bmx'); openSheet(); setTimeout(() => { const i = $('#secn'); if (i && !t.dataset.bmedit) i.focus(); }, 350); return; }
+  if (t.dataset.bmsiteok) { const v = $('#secsite').value.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v)) { $('#secsite').focus(); return toast('Type a domain, e.g. clarity.cx'); }
+    S.bmIcon = 'site:' + v; S.bmDraftN = $('#secn').value; $('#sheet').innerHTML = secSheet($('#secform').dataset.id); return; }
   if (t.dataset.bmicon) { S.bmIcon = t.dataset.bmicon; S.bmDraftN = $('#secn').value; $('#sheet').innerHTML = secSheet($('#secform').dataset.id); return; }
   if (t.dataset.bmstarter) { await bmAddSections(BM_STARTER); bmRedraw(); toast('12 sections added'); return; }
   if (t.dataset.bmdelsec) { const k = 'sec:' + t.dataset.bmdelsec;

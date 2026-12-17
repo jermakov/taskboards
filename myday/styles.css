@@ -677,3 +677,9 @@ html.look-bright .tabs.glass,html.look-bright .qa.glass{border-color:rgb(255 255
 .icpick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .icpick button{height:48px;border-radius:12px;background:#fff;border:1px solid transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .icpick button.on{border-color:#007AFF;background:rgb(0 122 255/.08)}
+.bmic.site img{display:block;border-radius:5px;filter:grayscale(1) contrast(1.05);opacity:.9}
+.icpick{grid-template-columns:repeat(6,minmax(0,1fr))}
+.bmsite{display:flex;align-items:center;gap:10px;height:50px;padding:0 6px 0 12px;border-radius:12px;background:#fff;border:1px solid transparent}
+.bmsite.on{border-color:#007AFF;background:rgb(0 122 255/.08)}
+.bmsite input{flex:1;min-width:0;height:auto!important;background:none!important;padding:0!important;border:0;font:inherit;font-size:17px;outline:none}
+.bmsite button{height:36px;padding:0 14px;border-radius:10px;border:0;background:rgb(118 118 128/.12);color:#007AFF;font:inherit;font-size:15px;font-weight:600}
