@@ -211,3 +211,10 @@ grant select, insert, update, delete on public.kaloria_workouts to service_role;
 
 -- 1.14.0: цель активных калорий
 alter table public.kaloria_settings add column if not exists active_goal int not null default 400;
+
+-- 1.16.0 (2026-12-17): Утро и зал — строки по дням вместо одного JSON.
+-- Миграция kaloria_morning_rows: таблицы kaloria_morning_days (user_id, day, morning, morning_ts, gym, gym_ts)
+-- и kaloria_morning_profile (user_id, data, ts); RPC kaloria_morning_get() / kaloria_morning_put(p_state jsonb)
+-- принимают правку дня, только если её ts новее сохранённой. Триггер kaloria_morning_split разбирает записи
+-- старых версий приложений в те же строки; kaloria_morning держится в актуальном виде для них.
+-- Резервная копия до миграции: kaloria_morning_backup_20261217.

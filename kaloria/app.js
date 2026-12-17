@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -29,6 +29,7 @@ const MEALS = {
 const guessMeal = () => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 21 ? 'dinner' : 'snack'; };
 
 const I = {
+  sync: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>',
   left: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
   right: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
   plusW: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -350,7 +351,7 @@ async function loadExtras() {
     sb.from('kaloria_weights').select('day,kg').gte('day', from),
     sb.from('kaloria_activity').select('day,active_kcal,steps').gte('day', from),
     sb.from('kaloria_alcohol').select('day,had').gte('day', from),
-    sb.from('kaloria_morning').select('state').maybeSingle(),
+    morningGet(),
   ]);
   const P = { metrics: {}, weights: {}, activity: {}, alcohol: {}, morning: null };
   for (const r of m.data || []) (P.metrics[r.day] ||= {})[r.key] = { v: Number(r.value), src: r.src };
@@ -361,6 +362,9 @@ async function loadExtras() {
   P.morning.levels ||= {}; P.morning.variants ||= {}; P.morning.log ||= {};
   S.P = P;
 }
+/* Утро и зал: строки по дням в kaloria_morning_days/_profile; приложения работают через RPC в прежнем формате состояния */
+const morningGet = () => sb.rpc('kaloria_morning_get').then((r) => ({ error: r.error, data: r.data && r.data.levels ? { state: r.data } : null }));
+const morningPut = (state) => sb.rpc('kaloria_morning_put', { p_state: state });
 /* Утро и зал хранятся одним JSON в kaloria_morning, его же правит My Day.
    Чтобы устройство со старой копией не затирало чужие отметки: перед записью берём свежую версию с сервера
    и сливаем по дням — побеждает день с более поздней правкой (ts). Новые пустые дни ts не получают. */
@@ -376,18 +380,17 @@ let mQueue = Promise.resolve();
 function saveMorning(touch = true) {
   if (touch && S.P?.morning) { const now = Date.now(), D = S.P.morning.log?.[curMorningKey()]; if (D) D.ts = now; S.P.morning.ts = now; }
   mQueue = mQueue.then(async () => {
-    const r = await sb.from('kaloria_morning').select('state').eq('user_id', S.user.id).maybeSingle();
-    if (r.error) return fail(r.error);
-    const merged = mergeMorning(r.data?.state, S.P.morning);
-    const { error } = await sb.from('kaloria_morning').upsert({ user_id: S.user.id, state: merged, updated_at: new Date().toISOString() });
+    // сервер сам принимает только более свежие правки по каждому дню и возвращает итог
+    const { data: srv, error } = await morningPut(S.P.morning);
     if (error) return fail(error);
+    const merged = mergeMorning(srv, S.P.morning);
     if (JSON.stringify(merged) !== JSON.stringify(S.P.morning)) { S.P.morning = merged; if (!S.stack.length) render(); }
   });
   return mQueue;
 }
 async function loadMorning() {
   await mQueue;
-  const { data, error } = await sb.from('kaloria_morning').select('state').eq('user_id', S.user.id).maybeSingle();
+  const { data, error } = await morningGet();
   if (error || !data?.state || !S.P) return;
   const M = mergeMorning(data.state, S.P.morning);
   M.levels ||= {}; M.variants ||= {}; M.log ||= {};
@@ -473,7 +476,11 @@ function ensureMorning(k = dayKey()) {
   const prev = prevKey && M.log[prevKey];
   for (const ex of EX) {
     M.levels[ex.id] ??= START_LEVEL; M.variants[ex.id] ??= 0;
-    if (prev && !prev.deload && prev.res?.[ex.id] === 'ok' && !prev.applied?.[ex.id]) {
+    // уровень нового дня выводится из плана предыдущего дня (+1, если сделал), а не из общего счётчика:
+    // так Kaloria, My Day и Таски-Доски получают один и тот же план и не повышают уровень дважды
+    const pp = prev?.plan?.[ex.id];
+    if (pp?.level != null) { M.levels[ex.id] = pp.level; M.variants[ex.id] = pp.variant ?? M.variants[ex.id]; }
+    if (prev && !prev.deload && prev.res?.[ex.id] === 'ok') {
       M.levels[ex.id] += 1;
       if (M.levels[ex.id] > 35 && M.variants[ex.id] < ex.names.length - 1) { M.variants[ex.id] += 1; M.levels[ex.id] = 10; }
       M.levels[ex.id] = Math.min(M.levels[ex.id], 35);
@@ -593,7 +600,7 @@ async function onGymKg(el) {
   a.kg = el.value.trim() === '' ? null : Number.isFinite(v) && v >= 0 && v <= 500 ? v : a.kg;
   render(); await saveSport();
 }
-const saveSport = () => saveMorning();
+const saveSport = () => { const G = gymState(); (G.ts ||= {})[curGymKey()] = Date.now(); return saveMorning(false); }; // правка зала помечает только свой день
 /* ---------- habits: morning, gym, alcohol — 7-day card on Today and 13-week calendars in Analytics ---------- */
 function abvOf(name) {
   const n = String(name).toLowerCase();
@@ -866,11 +873,13 @@ function sheetActivity(sh) {
     <input id="shotIn" class="sr" type="file" accept="image/*" data-ch="shot">
     ${info}
     <div class="list form">
-      <div class="row"><label for="a_k">Активные ккал</label><input id="a_k" name="kcal" type="text" inputmode="numeric" placeholder="0" value="${v('active_kcal', a.active_kcal != null ? Math.round(a.active_kcal) : '')}"></div>
-      <div class="row"><label for="a_s">Шаги</label><input id="a_s" name="steps" type="text" inputmode="numeric" placeholder="0" value="${v('steps', a.steps)}"></div>
+      <div class="row"><label for="a_k">Активные ккал${a.manual_kcal ? '<small class="mtag">вручную</small>' : ''}</label><input id="a_k" name="kcal" type="text" inputmode="numeric" placeholder="0" value="${v('active_kcal', a.active_kcal != null ? Math.round(a.active_kcal) : '')}"></div>
+      ${a.manual_kcal ? '<button type="button" class="link mreset" data-act="actreset" data-f="kcal">Вернуть данные Apple Watch для калорий</button>' : ''}
+      <div class="row"><label for="a_s">Шаги${a.manual_steps ? '<small class="mtag">вручную</small>' : ''}</label><input id="a_s" name="steps" type="text" inputmode="numeric" placeholder="0" value="${v('steps', a.steps)}"></div>
+      ${a.manual_steps ? '<button type="button" class="link mreset" data-act="actreset" data-f="steps">Вернуть данные Apple Watch для шагов</button>' : ''}
       <div class="row"><label for="a_w">Вес, кг</label><input id="a_w" name="weight" type="text" inputmode="decimal" placeholder="—" value="${r.weight_kg != null ? r1(r.weight_kg) : (sh.curW != null ? r1(sh.curW) : '')}"></div></div>
     <button type="button" class="secondary" data-act="sync">Синхронизировать с Apple Health</button>
-    <p class="foot">В бюджет пойдёт ${S.settings.activity_pct}% от активных калорий. Синхронизация запускает команду «${esc(S.settings.shortcut_name)}».</p>
+    <p class="foot">Исправленное вручную число Apple Watch больше не перезапишет: рядом появится пометка «вручную» и кнопка, чтобы вернуть синхронизацию. В бюджет пойдёт ${S.settings.activity_pct}% от активных калорий.</p>
   </form>`;
 }
 async function openActivity(day = S.day) {
@@ -1358,9 +1367,10 @@ function viewToday() {
     ${fastCard()}
     ${recoveryCard()}
     <div class="tiles">
-      <button class="tile gtile" data-act="activity" aria-label="Активность: открыть">${goalRing(b.raw, s.active_goal || 400, '#FF9500', 'Активные ккал', fmt)}<span class="gt"><span class="k" style="color:var(--orange)">${I.flame}Активные</span><span class="v num">${fmt(b.raw)}</span><span class="s">из ${fmt(s.active_goal || 400)} · Apple Watch</span></span></button>
-      <button class="tile gtile" data-act="activity" aria-label="Шаги: открыть">${goalRing(Number(S.activity?.steps) || 0, s.steps_goal, '#0093E7', 'Шаги', fmt)}<span class="gt"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">из ${fmt(s.steps_goal)} · Apple Watch</span></span></button>
+      <button class="tile gtile" data-act="activity" aria-label="Активность: открыть">${goalRing(b.raw, s.active_goal || 700, '#FF9500', 'Активные ккал', fmt)}<span class="gt"><span class="k" style="color:var(--orange)">${I.flame}Активные</span><span class="v num">${fmt(b.raw)}</span><span class="s">из ${fmt(s.active_goal || 700)}<br><span class="nw">${S.activity?.manual_kcal ? 'вручную' : 'Apple Watch'}</span></span></span></button>
+      <button class="tile gtile" data-act="activity" aria-label="Шаги: открыть">${goalRing(Number(S.activity?.steps) || 0, s.steps_goal, '#0093E7', 'Шаги', fmt)}<span class="gt"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">из ${fmt(s.steps_goal)}<br><span class="nw">${S.activity?.manual_steps ? 'вручную' : 'Apple Watch'}</span></span></span></button>
     </div>
+    <button class="syncbtn" data-act="sync"><span class="ic">${I.sync || '⟳'}</span><span class="grow">Синхронизировать Apple Watch<small>${S.activity?.updated_at ? 'обновлено ' + new Date(S.activity.updated_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + (S.day !== dayKey() ? ' · ' + parseDay(S.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '') : 'за этот день данных ещё нет'}</small></span></button>
     <label class="shotbtn" for="devMain">${I.camera}<span>Данные с устройств<small>Скриншоты Whoop, Apple Health, Фитнес, Zepp Life — можно несколько</small></span></label>
     <input id="devMain" class="sr" type="file" accept="image/*" multiple data-ch="dev">
     ${(imp != null) ? `<p class="balv" style="color:var(--orange);margin:-4px 4px 0">День записан не полностью — кольцо и баланс считают его по среднему, ${fmt(S.bal.avg)} ккал. Записано: ${fmt(ate)}.</p>` : ''}
@@ -1924,7 +1934,11 @@ const actions = {
   async mdeload() { S.P.morning.deload = !S.P.morning.deload; render(); await saveMorning(); },
   async mlvl(el) { const M = S.P.morning, id = el.dataset.ex; M.levels[id] = Math.max(1, Math.min(35, (M.levels[id] ?? START_LEVEL) + Number(el.dataset.d))); render(); await saveMorning(); },
 
-  sync() { location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.shortcut_name)}`; },
+  sync() {
+    if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return toast('Синхронизация с Apple Watch запускается на iPhone');
+    S.syncAt = Date.now(); // после возврата из Shortcuts приложение само перечитает день
+    location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.shortcut_name || 'Kaloria Sync signed')}`;
+  },
   add(el) { push({ type: 'add', meal: el.dataset.meal, tab: 'recent', q: '', focus: false }); },
   edit(el) {
     const e = S.entries.find((x) => String(x.id) === el.dataset.id); if (!e) return;
@@ -2068,6 +2082,14 @@ const actions = {
     if (error) { el.disabled = false; return fail(error); }
     S.settings.kcal_limit = v; S.calib = undefined; S.bal = undefined; render(); toast(`Лимит ${fmt(v)} ккал`);
   },
+  async actreset(el) {
+    const sh = top(), f = el.dataset.f; if (!sh?.cur) return;
+    const patch = f === 'kcal' ? { manual_kcal: false } : { manual_steps: false };
+    const { error } = await sb.from('kaloria_activity').update({ ...patch, source: 'manual', updated_at: new Date().toISOString() }).eq('user_id', S.user.id).eq('day', sh.day);
+    if (error) return fail(error);
+    Object.assign(sh.cur, patch); renderSheet(false);
+    toast('Следующая синхронизация с Apple Watch обновит ' + (f === 'kcal' ? 'калории' : 'шаги'));
+  },
 };
 Object.assign(actions, gymActions);
 function refreshAddHeader() {
@@ -2192,8 +2214,15 @@ document.addEventListener('submit', async (ev) => {
       const sh = top(), day = sh.day;
       const num = (x) => { const n = Number(String(x ?? '').replace(',', '.').replace(/\s/g, '')); return x === '' || !Number.isFinite(n) ? null : n; };
       const kcal = num(d.kcal), steps = num(d.steps), w = num(d.weight);
-      if (kcal != null || steps != null) {
-        const { error } = await sb.from('kaloria_activity').upsert({ user_id: S.user.id, day, active_kcal: Math.max(0, Math.round(kcal || 0)), steps: steps == null ? null : Math.max(0, Math.round(steps)), source: sh.res ? 'screenshot' : 'manual', updated_at: new Date().toISOString() });
+      const cur = sh.cur || {};
+      // only the fields the user actually changed become manual; an empty field keeps what is stored
+      const chK = kcal != null && Math.round(kcal) !== Math.round(Number(cur.active_kcal ?? -1));
+      const chS = steps != null && Math.round(steps) !== Math.round(Number(cur.steps ?? -1));
+      if (chK || chS) {
+        const row = { user_id: S.user.id, day, source: 'manual', updated_at: new Date().toISOString(),
+          active_kcal: chK ? Math.max(0, Math.round(kcal)) : Number(cur.active_kcal) || 0, steps: chS ? Math.max(0, Math.round(steps)) : cur.steps ?? null,
+          manual_kcal: chK || !!cur.manual_kcal, manual_steps: chS || !!cur.manual_steps };
+        const { error } = await sb.from('kaloria_activity').upsert(row);
         if (error) throw error;
       }
       if (w != null && w > 20 && w < 400) { const { error } = await sb.from('kaloria_weights').upsert({ user_id: S.user.id, day, kg: round1(w) }); if (error) throw error; }

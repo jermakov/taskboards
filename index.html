@@ -424,6 +424,7 @@ body::before{display:none}
 .bh .bi svg *{stroke-width:1.9}
 </style>
 <script src="config.js"></script>
+<script src="tbmerge.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {
@@ -500,21 +501,50 @@ const sb=(CFG.url&&CFG.anon&&window.supabase)?window.supabase.createClient(CFG.u
 const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:false,
  set(st){this.state=st;if(st=='ok')this.last=new Date();const b=document.getElementById('cbtn');if(b)b.dataset.s=this.user?st:'off'},
  push(){if(!sb||!this.user)return;this.dirty=true;clearTimeout(this.t);this.set('sync');this.t=setTimeout(()=>this.flush(),700)},
+ /* Sync with merge. base = the copy last agreed with the cloud. Before every write we read the cloud row:
+    if someone else wrote since our base, tbMerge(base, mine, theirs) merges by board/task/item id.
+    The write is conditional on updated_at, so two devices writing at once re-merge instead of overwriting. */
+ base:null,baseAt:null,
+ setBase(d,at){this.base=JSON.parse(JSON.stringify(d));this.baseAt=at;try{localStorage.setItem('boards-base-'+this.user.id,JSON.stringify({d:this.base,at}))}catch(e){}},
+ loadBase(){try{const x=JSON.parse(localStorage.getItem('boards-base-'+this.user.id)||'null');if(x){this.base=x.d;this.baseAt=x.at}}catch(e){}},
+ changed(){const strip=o=>{const c={...o};delete c.v;return JSON.stringify(c)};return !this.base||strip(S)!==strip(this.base)},
  async flush(){if(!this.user||!this.dirty)return;this.dirty=false;this.set('sync');
-  const{error}=await sb.from('task_boards').upsert({user_id:this.user.id,data:S,device:DEV,updated_at:new Date(S.v||Date.now()).toISOString()});
-  if(error){this.dirty=true;this.set(navigator.onLine?'err':'offline');this.err=error.message}else this.set('ok')},
+  for(let i=0;i<4;i++){
+   const{data:row,error}=await sb.from('task_boards').select('data,updated_at').eq('user_id',this.user.id).maybeSingle();
+   if(error){this.dirty=true;this.set(navigator.onLine?'err':'offline');this.err=error.message;return}
+   const mine=JSON.stringify(S);
+   let out=row&&row.updated_at!==this.baseAt?tbMerge(this.base,JSON.parse(mine),row.data):JSON.parse(mine);
+   out.v=Math.max(Date.now(),row?Date.parse(row.updated_at)+1:0);const now=new Date(out.v).toISOString(); // strictly newer than the row we read
+   const res=row?await sb.from('task_boards').update({data:out,device:DEV,updated_at:now}).eq('user_id',this.user.id).eq('updated_at',row.updated_at).select('updated_at')
+                :await sb.from('task_boards').insert({user_id:this.user.id,data:out,device:DEV,updated_at:now}).select('updated_at');
+   if(res.error){this.dirty=true;this.set(navigator.onLine?'err':'offline');this.err=res.error.message;return}
+   if(!res.data||!res.data.length)continue; // another device wrote in between: read again and re-merge
+   // taps made while we were writing stay: merge them on top of what was written
+   const next=JSON.stringify(S)===mine?out:tbMerge(JSON.parse(mine),S,out);
+   const merged=JSON.stringify(next.boards)!==JSON.stringify(S.boards)||JSON.stringify(next.look)!==JSON.stringify(S.look);
+   S=next;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+   this.setBase(out,res.data[0].updated_at);
+   if(merged){if(document.getElementById('ov').hidden)render();else this.pend=true}
+   if(this.changed())this.push();else this.set('ok');
+   return}
+  this.dirty=true;this.set('err');this.err='Busy, retrying';setTimeout(()=>this.flush(),1500)},
  async pull(){if(!this.user)return;this.set('sync');
   const{data,error}=await sb.from('task_boards').select('data,updated_at').eq('user_id',this.user.id).maybeSingle();
   if(error){this.set(navigator.onLine?'err':'offline');this.err=error.message;return}
   if(!data){if(!S.v){S=starter();render()}S.v=S.v||Date.now();try{localStorage.setItem('boards-synced-'+this.user.id,'1')}catch(e){}this.dirty=true;return this.flush()}
   const rv=Date.parse(data.updated_at),fk='boards-synced-'+this.user.id;let first=false;try{first=!localStorage.getItem(fk);localStorage.setItem(fk,'1')}catch(e){}
-  if(first){const before=JSON.stringify(S);apply(data.data,rv);this.set('ok');toastSnap('Boards loaded from the cloud',before);return}
-  if((S.v||0)>rv){this.dirty=true;return this.flush()}
-  if(rv>(S.v||0))apply(data.data,rv);this.set('ok')},
+  if(first){const before=JSON.stringify(S);apply(data.data,rv);this.setBase(data.data,data.updated_at);this.set('ok');toastSnap('Boards loaded from the cloud',before);return}
+  if(!this.base)this.loadBase();
+  if(data.updated_at===this.baseAt){if(this.changed()){this.dirty=true;return this.flush()}return this.set('ok')}
+  // the cloud moved on since our base
+  if(this.base&&!this.changed()){apply(data.data,rv);this.setBase(data.data,data.updated_at);return this.set('ok')}
+  if(!this.base&&rv>(S.v||0)){apply(data.data,rv);this.setBase(data.data,data.updated_at);return this.set('ok')}
+  this.dirty=true;return this.flush()},
  listen(){if(this.ch)sb.removeChannel(this.ch);
   this.ch=sb.channel('tb-'+this.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'task_inbox',filter:'user_id=eq.'+this.user.id},()=>pullInbox()).on('postgres_changes',{event:'*',schema:'public',table:'task_boards',filter:'user_id=eq.'+this.user.id},p=>{
-   const r=p.new;if(!r||!r.data||r.device===DEV)return;const rv=Date.parse(r.updated_at);if(rv>(S.v||0)){apply(r.data,rv);this.set('ok')}}).subscribe()},
- async start(u){this.user=u;const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen();pullInbox();fetchEx();fetchKal()},
+   const r=p.new;if(!r||!r.data||r.device===DEV||r.updated_at===this.baseAt)return;
+   if(!this.changed()&&!this.dirty){apply(r.data,Date.parse(r.updated_at));this.setBase(r.data,r.updated_at);this.set('ok')}else this.pull()}).subscribe()},
+ async start(u){this.user=u;this.base=null;this.baseAt=null;this.loadBase();const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen();pullInbox();fetchEx();fetchKal()},
  stop(){this.user=null;ui.ex=null;if(this.ch)sb.removeChannel(this.ch);this.ch=null;this.set('off')}};
 function apply(d,rv){if(!d||!Array.isArray(d.boards))return;S=d;S.v=rv;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  if(document.getElementById('ov').hidden)render();else cloud.pend=true}
@@ -643,11 +673,15 @@ const kFull=d=>!!d&&Object.keys(d.plan||{}).length>0&&Object.keys(d.plan).every(
 const kClosed=d=>!!d&&Object.keys(d.plan||{}).length>0&&Object.keys(d.plan).every(id=>d.res?.[id]);
 function kEnsure(M,k){if(M.log[k])return false;const prevKey=Object.keys(M.log).filter(d=>d<k).sort().pop(),prev=prevKey&&M.log[prevKey];
  for(const ex of KEX){M.levels[ex.id]??=5;M.variants[ex.id]??=0;
-  if(prev&&!prev.deload&&prev.res?.[ex.id]==='ok'&&!prev.applied?.[ex.id]){M.levels[ex.id]+=1;if(M.levels[ex.id]>35&&M.variants[ex.id]<ex.names.length-1){M.variants[ex.id]+=1;M.levels[ex.id]=10}M.levels[ex.id]=Math.min(M.levels[ex.id],35);(prev.applied||={})[ex.id]=true}}
+  const pp=prev&&prev.plan&&prev.plan[ex.id];if(pp&&pp.level!=null){M.levels[ex.id]=pp.level;if(pp.variant!=null)M.variants[ex.id]=pp.variant} // derive from yesterday's plan: no double bumps across apps
+  if(prev&&!prev.deload&&prev.res?.[ex.id]==='ok'){M.levels[ex.id]+=1;if(M.levels[ex.id]>35&&M.variants[ex.id]<ex.names.length-1){M.variants[ex.id]+=1;M.levels[ex.id]=10}M.levels[ex.id]=Math.min(M.levels[ex.id],35);(prev.applied||={})[ex.id]=true}}
  const done=Object.values(M.log).filter(kFull).length,deload=!!M.deload&&done>0&&done%7===6,act=KEX.filter(ex=>(M.active||['tyson']).includes(ex.id));
  M.log[k]={deload,checks:{},sets:{},res:{},plan:Object.fromEntries(act.map(ex=>[ex.id,{level:M.levels[ex.id],variant:M.variants[ex.id],...kPlanFor(ex,M.levels[ex.id],deload)}]))};
  const cut=kAdd(k,-120);for(const d of Object.keys(M.log))if(d<cut)delete M.log[d];return true}
-async function fetchKal(){if(!sb||!cloud.user)return;const{data,error}=await sb.from('kaloria_morning').select('state').maybeSingle();if(error)return;
+// morning + gym are per-day rows on the server; these RPCs keep the old state shape
+const morningGet=()=>sb.rpc('kaloria_morning_get').then(r=>({error:r.error,data:r.data&&r.data.levels?{state:r.data}:null}));
+const morningPut=state=>sb.rpc('kaloria_morning_put',{p_state:state});
+async function fetchKal(){if(!sb||!cloud.user)return;const{data,error}=await morningGet();if(error)return;
  const M=data&&data.state&&Object.keys(data.state).length?data.state:null;if(!M){ui.km=null;return render()}
  M.levels||={};M.variants||={};M.log||={};kEnsure(M,ymd(new Date()));ui.km=M;render()}
 /* kaloria_morning is shared with Kaloria and My Day: never write a stale copy. Re-read, merge per day by edit time (ts), then write.
@@ -658,9 +692,8 @@ function kMerge(srv,loc){if(!srv||!Object.keys(srv).length)return loc;
  out.levels||={};out.variants||={};return out}
 let kQ=Promise.resolve();
 function saveKal(M){if(!sb||!cloud.user)return;const t=Date.now(),D=M.log[ymd(new Date())];if(D)D.ts=t;M.ts=t;
- kQ=kQ.then(async()=>{const{data,error}=await sb.from('kaloria_morning').select('state').eq('user_id',cloud.user.id).maybeSingle();if(error)return;
-  const out=kMerge(data&&data.state,M);const{error:e2}=await sb.from('kaloria_morning').upsert({user_id:cloud.user.id,state:out,updated_at:new Date().toISOString()});
-  if(e2)return toast('Morning not saved: '+e2.message);if(ui.km===M){ui.km=out;render()}});return kQ}
+ kQ=kQ.then(async()=>{const{data:srv,error:e2}=await morningPut(M);
+  if(e2)return toast('Morning not saved: '+e2.message);const out=kMerge(srv,M);if(ui.km===M){ui.km=out;render()}});return kQ}
 function kItems(){const M=ui.km;if(!M)return[];const D=M.log[ymd(new Date())];if(!D)return[];const out=[];
  KCHK.forEach(([k,l,ic])=>{if(!D.checks?.[k]&&!D.skip?.[k])out.push({k,kind:'chk',title:l,ic})});
  KEX.filter(ex=>D.plan[ex.id]&&!D.res?.[ex.id]).forEach(ex=>{const pl=D.plan[ex.id],u=ex.perLeg?' на ногу':'';out.push({k:ex.id,kind:'ex',title:ex.names[pl.variant]||ex.names[0],sub:(pl.sets>1?`${pl.sets} × ${pl.reps}`:`${pl.reps} повт.`)+u+` · уровень ${pl.level}`,ic:KDUMB})});

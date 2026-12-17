@@ -362,6 +362,21 @@ input[type=datetime-local] { font-size: 16px; }
 .search label.scanbtn { flex: none; width: 44px; height: 40px; padding: 0; gap: 0; background: var(--blue); color: #fff; cursor: pointer; justify-content: center; }
 label.scanbtn svg { width: 22px; height: 22px; }
 
+.syncbtn { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; border-radius: 14px; background: var(--card); padding: 12px 14px; text-align: left; color: var(--blue); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.syncbtn .ic { width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--blue) 12%, transparent); display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
+.syncbtn .grow { display: flex; flex-direction: column; }
+.syncbtn small { color: var(--text2); font-size: 13px; font-weight: 400; }
+.gtile .s { white-space: normal; line-height: 1.25; }
+
+.gtile .s .nw { white-space: nowrap; }
+.gtile { gap: 8px; }
+.gtile .ring { width: 60px !important; height: 60px !important; }
+.gtile .ring svg { width: 100%; height: 100%; }
+.gtile .s { font-size: 12px; }
+
+.mtag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--orange) 15%, transparent); color: var(--orange); font-size: 11px; font-weight: 600; vertical-align: middle; }
+.mreset { display: block; margin: -2px 16px 8px; font-size: 13px; }
+
 /* ---------- desktop ---------- */
 @media (min-width: 960px) {
   body { padding-left: 232px; }

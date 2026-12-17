@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.9.1';
+const VERSION = '1.9.2';
 const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'links' ? S.tab === 'links' : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
@@ -110,7 +110,7 @@ async function fetchAll() {
     q(sb.from('kaloria_metrics').select('day,key,value').gte('day', iso(addDays(now, -60)))),
     q(sb.from('kaloria_weights').select('day,kg').gte('day', iso(addDays(now, -90))).order('day')),
     q(sb.from('kaloria_alcohol').select('day,had').gte('day', iso(addDays(now, -160)))),
-    q(sb.from('kaloria_morning').select('state').maybeSingle()),
+    q(morningGet()),
     q(sb.from('myday_days').select('checks').eq('day', TODAY).maybeSingle()),
     q(sb.from('people').select('id,name').order('created_at')),
     q(sb.from('events').select('*').gte('to_date', iso(addDays(now, -70)))),
@@ -187,6 +187,9 @@ function gymToday() {
   return any;
 }
 
+/* Morning + gym live as per-day rows (kaloria_morning_days/_profile); apps use these RPCs with the old state shape */
+const morningGet = () => sb.rpc('kaloria_morning_get').then((r) => ({ error: r.error, data: r.data && r.data.levels ? { state: r.data } : null }));
+const morningPut = (state) => sb.rpc('kaloria_morning_put', { p_state: state });
 /* ---------- Kaloria › Sport › Morning — same data and rules as Kaloria (kaloria_morning) ---------- */
 const EX = [
   { id: 'tyson', perLeg: false, mult: 1, names: ['Tyson push-ups', 'Tyson with a pause at the bottom', 'Tyson with a clap'],
@@ -241,7 +244,10 @@ function ensureMorning(M, k = TODAY) {
   for (const ex of EX) {
     if (M.levels[ex.id] == null) M.levels[ex.id] = START_LEVEL;
     if (M.variants[ex.id] == null) M.variants[ex.id] = 0;
-    if (prev && !prev.deload && prev.res && prev.res[ex.id] === 'ok' && !(prev.applied && prev.applied[ex.id])) {
+    // next day's level = previous day's planned level (+1 if done): same result in every app, no double bumps
+    const pp = prev && prev.plan && prev.plan[ex.id];
+    if (pp && pp.level != null) { M.levels[ex.id] = pp.level; if (pp.variant != null) M.variants[ex.id] = pp.variant; }
+    if (prev && !prev.deload && prev.res && prev.res[ex.id] === 'ok') {
       M.levels[ex.id] += 1;
       if (M.levels[ex.id] > 35 && M.variants[ex.id] < ex.names.length - 1) { M.variants[ex.id] += 1; M.levels[ex.id] = 10; }
       M.levels[ex.id] = Math.min(M.levels[ex.id], 35);
@@ -316,7 +322,7 @@ function morningAct(act, el) {
   render();
   if (DEMO || !sb) return;
   mSaving = mSaving.then(async () => {
-    const { data, error } = await sb.from('kaloria_morning').select('state').eq('user_id', S.user.id).maybeSingle();
+    const { data, error } = await morningGet();
     if (error) { toast('Not saved: ' + error.message); return; }
     let M = data && data.state && Object.keys(data.state).length ? data.state : null;
     if (M && JSON.stringify(M) !== JSON.stringify(S.d.morning)) {
@@ -326,8 +332,9 @@ function morningAct(act, el) {
       fn(M, k, el); stamp(M);
       S.d.morning = M; render();
     }
-    const { error: e2 } = await sb.from('kaloria_morning').upsert({ user_id: S.user.id, state: S.d.morning, updated_at: new Date().toISOString() });
-    if (e2) toast('Not saved: ' + e2.message);
+    const { data: srv, error: e2 } = await morningPut(S.d.morning);
+    if (e2) return toast('Not saved: ' + e2.message);
+    if (srv && JSON.stringify(srv) !== JSON.stringify(S.d.morning)) { S.d.morning = srv; render(); }
   });
 }
 let restTimer = null;
