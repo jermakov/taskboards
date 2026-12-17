@@ -1,9 +1,10 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
-   Reads the shared "Family Cal" Supabase project. Writes only to myday_days and task_inbox. */
+   Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.8.2';
+const VERSION = '1.9.0';
+const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
-const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
+const tabOn = (id) => id === 'links' ? S.tab === 'links' : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
 const CFG = window.BOARDS_CFG || {};
 const DEMO = new URLSearchParams(location.search).has('demo');
 const sb = !DEMO && CFG.url && window.supabase
@@ -52,17 +53,18 @@ const ICON = {
 const GSVG = {"home": "<circle cx=\"50\" cy=\"50\" r=\"29\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.24\" stroke-width=\"13\"/><path d=\"M50.00 21.00 A29 29 0 1 1 24.89 35.50\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"13\" stroke-linecap=\"round\"/>", "health": "<circle cx=\"50\" cy=\"50\" r=\"30\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.24\" stroke-width=\"14\"/><path d=\"M69.28 27.02 A30 30 0 1 0 69.28 72.98\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"14\" stroke-linecap=\"round\"/><circle cx=\"69.88\" cy=\"72.98\" r=\"7.4\" fill=\"currentColor\"/><text x=\"50\" y=\"61\" text-anchor=\"middle\" font-family=\"-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, system-ui, sans-serif\" font-weight=\"800\" font-size=\"30\" fill=\"currentColor\">K</text>", "tasks": "<g transform=\"translate(0 6.6)\"><rect x=\"14.5\" y=\"18.5\" width=\"22\" height=\"48.8\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"17\" y=\"21\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\"/><rect x=\"17\" y=\"32.6\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"17\" y=\"44.2\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"17\" y=\"55.8\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"39\" y=\"18.5\" width=\"22\" height=\"48.8\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"41.5\" y=\"21\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\"/><rect x=\"41.5\" y=\"32.6\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"63.5\" y=\"18.5\" width=\"22\" height=\"48.8\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"66\" y=\"21\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\"/><rect x=\"66\" y=\"32.6\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"66\" y=\"44.2\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.38\"/><rect x=\"41.5\" y=\"44.2\" width=\"17\" height=\"9\" rx=\"3.2\" fill=\"currentColor\"/></g>", "cal": "<rect x=\"15\" y=\"20.5\" width=\"48\" height=\"11\" rx=\"5.5\" fill=\"currentColor\"/><rect x=\"68\" y=\"20.5\" width=\"17\" height=\"11\" rx=\"5.5\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"15\" y=\"37\" width=\"18\" height=\"11\" rx=\"5.5\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"38\" y=\"37\" width=\"47\" height=\"11\" rx=\"5.5\" fill=\"currentColor\"/><rect x=\"15\" y=\"53.5\" width=\"37\" height=\"11\" rx=\"5.5\" fill=\"currentColor\"/><circle cx=\"66\" cy=\"59\" r=\"6\" fill=\"currentColor\"/><rect x=\"15\" y=\"70\" width=\"22\" height=\"11\" rx=\"5.5\" fill=\"currentColor\"/><rect x=\"42\" y=\"70\" width=\"43\" height=\"11\" rx=\"5.5\" fill=\"currentColor\" fill-opacity=\"0.24\"/>", "editorix": "<rect x=\"27\" y=\"24\" width=\"47\" height=\"13\" rx=\"6.5\" fill=\"currentColor\"/><rect x=\"27\" y=\"63\" width=\"47\" height=\"13\" rx=\"6.5\" fill=\"currentColor\"/><rect x=\"27\" y=\"24\" width=\"13\" height=\"52\" rx=\"6.5\" fill=\"currentColor\"/><path d=\"M50 42.5 L50 57.5 L63 50 Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"4\" stroke-linejoin=\"round\"/>", "prompter": "<rect x=\"36\" y=\"16\" width=\"28\" height=\"10\" rx=\"5\" fill=\"currentColor\" fill-opacity=\"0.24\"/><rect x=\"26\" y=\"30\" width=\"48\" height=\"10\" rx=\"5\" fill=\"currentColor\"/><rect x=\"23\" y=\"44\" width=\"54\" height=\"12\" rx=\"6\" fill=\"currentColor\"/><rect x=\"28\" y=\"60\" width=\"44\" height=\"10\" rx=\"5\" fill=\"currentColor\"/><rect x=\"38\" y=\"74\" width=\"24\" height=\"10\" rx=\"5\" fill=\"currentColor\" fill-opacity=\"0.24\"/><path d=\"M13 45 L19 50 L13 55 Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M87 45 L81 50 L87 55 Z\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/>", "lines": "<g fill=\"currentColor\" fill-opacity=\"0.24\"><circle cx=\"22\" cy=\"22\" r=\"4.2\"/><circle cx=\"36\" cy=\"22\" r=\"4.2\"/><circle cx=\"50\" cy=\"22\" r=\"4.2\"/><circle cx=\"64\" cy=\"22\" r=\"4.2\"/><circle cx=\"22\" cy=\"36\" r=\"4.2\"/><circle cx=\"36\" cy=\"36\" r=\"4.2\"/><circle cx=\"50\" cy=\"36\" r=\"4.2\"/><circle cx=\"78\" cy=\"36\" r=\"4.2\"/><circle cx=\"22\" cy=\"50\" r=\"4.2\"/><circle cx=\"36\" cy=\"50\" r=\"4.2\"/><circle cx=\"64\" cy=\"50\" r=\"4.2\"/><circle cx=\"78\" cy=\"50\" r=\"4.2\"/><circle cx=\"22\" cy=\"64\" r=\"4.2\"/><circle cx=\"50\" cy=\"64\" r=\"4.2\"/><circle cx=\"64\" cy=\"64\" r=\"4.2\"/><circle cx=\"78\" cy=\"64\" r=\"4.2\"/><circle cx=\"36\" cy=\"78\" r=\"4.2\"/><circle cx=\"50\" cy=\"78\" r=\"4.2\"/><circle cx=\"64\" cy=\"78\" r=\"4.2\"/><circle cx=\"78\" cy=\"78\" r=\"4.2\"/></g><circle cx=\"22\" cy=\"78\" r=\"8.6\" fill=\"currentColor\"/><circle cx=\"36\" cy=\"64\" r=\"8.6\" fill=\"currentColor\"/><circle cx=\"50\" cy=\"50\" r=\"8.6\" fill=\"currentColor\"/><circle cx=\"64\" cy=\"36\" r=\"8.6\" fill=\"currentColor\"/><circle cx=\"78\" cy=\"22\" r=\"8.6\" fill=\"currentColor\"/>"};
 const gsvg = (k) => (s = 26) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true">${GSVG[k]}</svg>`;
 const GLYPH = {
+  bookmarks: (s) => BM_GLYPH(s),
   home: gsvg('home'), health: gsvg('health'), tasks: gsvg('tasks'), cal: gsvg('cal'), editorix: gsvg('editorix'), prompter: gsvg('prompter'), lines: gsvg('lines'),
   more: (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><rect x="12" y="12" width="32" height="32" rx="10"/><rect x="56" y="12" width="32" height="32" rx="10" opacity=".32"/><rect x="12" y="56" width="32" height="32" rx="10" opacity=".32"/><rect x="56" y="56" width="32" height="32" rx="10" opacity=".32"/></svg>`,
 };
 /* app colours — active tab, page header, sidebar (light theme) */
-const APP_COLOR = { home: '#1C1C1E', health: '#0E96AA', tasks: '#3D6BFF', cal: '#D93A6C', editorix: '#D46A00', prompter: '#7C4DFF', lines: '#2FC46A' };
+const APP_COLOR = { links: '#5856D6', bookmarks: '#5856D6', home: '#1C1C1E', health: '#0E96AA', tasks: '#3D6BFF', cal: '#D93A6C', editorix: '#D46A00', prompter: '#7C4DFF', lines: '#2FC46A' };
 /* bright variants for glyphs on the graphite tile (#2F4459) */
 const APP_BRIGHT = { tasks: '#5C9BFF', editorix: '#FFB02E', prompter: '#B57BFF', cal: '#FF6F8A', lines: '#8EE35F' };
 const MYDAY_ICON = (s = 84, cls = '') => `<svg class="${cls}" width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#2F4459"/><circle cx="50" cy="50" r="29" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="13"/><circle cx="50.00" cy="21.00" r="6.5" fill="#22D3A6"/><g fill="none" stroke-width="13"><path d="M50.00 21.00 A29 29 0 0 1 52.43 21.10" stroke="#23D2A8"/><path d="M52.02 21.07 A29 29 0 0 1 54.44 21.34" stroke="#25CFAB"/><path d="M54.04 21.28 A29 29 0 0 1 56.42 21.72" stroke="#26CCAF"/><path d="M56.03 21.63 A29 29 0 0 1 58.38 22.24" stroke="#28C9B2"/><path d="M57.99 22.12 A29 29 0 0 1 60.30 22.89" stroke="#2AC6B6"/><path d="M59.92 22.75 A29 29 0 0 1 62.16 23.67" stroke="#2CC3BA"/><path d="M61.80 23.51 A29 29 0 0 1 63.97 24.59" stroke="#2EC0BD"/><path d="M63.61 24.39 A29 29 0 0 1 65.71 25.62" stroke="#30BDC1"/><path d="M65.37 25.41 A29 29 0 0 1 67.37 26.78" stroke="#31BBC4"/><path d="M67.05 26.54 A29 29 0 0 1 68.95 28.05" stroke="#33B8C8"/><path d="M68.64 27.78 A29 29 0 0 1 70.43 29.42" stroke="#35B5CB"/><path d="M70.15 29.14 A29 29 0 0 1 71.82 30.90" stroke="#37B2CF"/><path d="M71.55 30.60 A29 29 0 0 1 73.10 32.47" stroke="#38AFD2"/><path d="M72.85 32.15 A29 29 0 0 1 74.27 34.12" stroke="#3AACD6"/><path d="M74.04 33.78 A29 29 0 0 1 75.31 35.85" stroke="#3CA9DA"/><path d="M75.11 35.50 A29 29 0 0 1 76.24 37.65" stroke="#3EA6DD"/><path d="M76.07 37.29 A29 29 0 0 1 77.04 39.51" stroke="#40A3E1"/><path d="M76.89 39.14 A29 29 0 0 1 77.70 41.42" stroke="#42A1E4"/><path d="M77.58 41.04 A29 29 0 0 1 78.23 43.38" stroke="#439EE8"/><path d="M78.14 42.98 A29 29 0 0 1 78.63 45.36" stroke="#459BEB"/><path d="M78.56 44.96 A29 29 0 0 1 78.88 47.37" stroke="#4798EF"/><path d="M78.84 46.97 A29 29 0 0 1 78.99 49.39" stroke="#4995F3"/><path d="M78.98 48.99 A29 29 0 0 1 78.97 51.42" stroke="#4A92F6"/><path d="M78.98 51.01 A29 29 0 0 1 78.80 53.43" stroke="#4C8FFA"/><path d="M78.84 53.03 A29 29 0 0 1 78.49 55.43" stroke="#4E8CFD"/><path d="M78.56 55.04 A29 29 0 0 1 78.04 57.41" stroke="#538AFC"/><path d="M78.14 57.02 A29 29 0 0 1 77.45 59.35" stroke="#5A89F7"/><path d="M77.58 58.96 A29 29 0 0 1 76.73 61.24" stroke="#6188F2"/><path d="M76.89 60.86 A29 29 0 0 1 75.88 63.08" stroke="#6887ED"/><path d="M76.07 62.71 A29 29 0 0 1 74.91 64.85" stroke="#6F86E8"/><path d="M75.11 64.50 A29 29 0 0 1 73.81 66.55" stroke="#7685E2"/><path d="M74.04 66.22 A29 29 0 0 1 72.60 68.17" stroke="#7D84DD"/><path d="M72.85 67.85 A29 29 0 0 1 71.28 69.70" stroke="#8483D8"/><path d="M71.55 69.40 A29 29 0 0 1 69.85 71.14" stroke="#8B81D3"/><path d="M70.15 70.86 A29 29 0 0 1 68.33 72.47" stroke="#9280CE"/><path d="M68.64 72.22 A29 29 0 0 1 66.72 73.70" stroke="#997FC8"/><path d="M67.05 73.46 A29 29 0 0 1 65.02 74.81" stroke="#A07EC3"/><path d="M65.37 74.59 A29 29 0 0 1 63.26 75.79" stroke="#A77DBE"/><path d="M63.61 75.61 A29 29 0 0 1 61.42 76.65" stroke="#AE7CB9"/><path d="M61.80 76.49 A29 29 0 0 1 59.54 77.39" stroke="#B57BB4"/><path d="M59.92 77.25 A29 29 0 0 1 57.60 77.99" stroke="#BC7AAE"/><path d="M57.99 77.88 A29 29 0 0 1 55.63 78.45" stroke="#C379A9"/><path d="M56.03 78.37 A29 29 0 0 1 53.63 78.77" stroke="#CA77A4"/><path d="M54.04 78.72 A29 29 0 0 1 51.62 78.95" stroke="#D1769F"/><path d="M52.02 78.93 A29 29 0 0 1 49.60 79.00" stroke="#D8759A"/><path d="M50.00 79.00 A29 29 0 0 1 47.57 78.90" stroke="#DF7494"/><path d="M47.98 78.93 A29 29 0 0 1 45.56 78.66" stroke="#E6738F"/><path d="M45.96 78.72 A29 29 0 0 1 43.58 78.28" stroke="#ED728A"/><path d="M43.97 78.37 A29 29 0 0 1 41.62 77.76" stroke="#F47185"/><path d="M42.01 77.88 A29 29 0 0 1 39.70 77.11" stroke="#FB7080"/><path d="M40.08 77.25 A29 29 0 0 1 37.84 76.33" stroke="#FF707B"/><path d="M38.20 76.49 A29 29 0 0 1 36.03 75.41" stroke="#FF7378"/><path d="M36.39 75.61 A29 29 0 0 1 34.29 74.38" stroke="#FF7575"/><path d="M34.63 74.59 A29 29 0 0 1 32.63 73.22" stroke="#FF7872"/><path d="M32.95 73.46 A29 29 0 0 1 31.05 71.95" stroke="#FF7B6F"/><path d="M31.36 72.22 A29 29 0 0 1 29.57 70.58" stroke="#FF7D6C"/><path d="M29.85 70.86 A29 29 0 0 1 28.18 69.10" stroke="#FF8068"/><path d="M28.45 69.40 A29 29 0 0 1 26.90 67.53" stroke="#FF8365"/><path d="M27.15 67.85 A29 29 0 0 1 25.73 65.88" stroke="#FF8562"/><path d="M25.96 66.22 A29 29 0 0 1 24.69 64.15" stroke="#FF885F"/><path d="M24.89 64.50 A29 29 0 0 1 23.76 62.35" stroke="#FF8A5C"/><path d="M23.93 62.71 A29 29 0 0 1 22.96 60.49" stroke="#FF8D59"/><path d="M23.11 60.86 A29 29 0 0 1 22.30 58.58" stroke="#FF9056"/><path d="M22.42 58.96 A29 29 0 0 1 21.77 56.62" stroke="#FF9252"/><path d="M21.86 57.02 A29 29 0 0 1 21.37 54.64" stroke="#FF954F"/><path d="M21.44 55.04 A29 29 0 0 1 21.12 52.63" stroke="#FF974C"/><path d="M21.16 53.03 A29 29 0 0 1 21.01 50.61" stroke="#FF9A49"/><path d="M21.02 51.01 A29 29 0 0 1 21.03 48.58" stroke="#FF9C46"/><path d="M21.02 48.99 A29 29 0 0 1 21.20 46.57" stroke="#FF9F43"/><path d="M21.16 46.97 A29 29 0 0 1 21.51 44.57" stroke="#FFA23F"/><path d="M21.44 44.96 A29 29 0 0 1 21.96 42.59" stroke="#FFA43C"/><path d="M21.86 42.98 A29 29 0 0 1 22.55 40.65" stroke="#FFA739"/><path d="M22.42 41.04 A29 29 0 0 1 23.27 38.76" stroke="#FFAA36"/><path d="M23.11 39.14 A29 29 0 0 1 24.12 36.92" stroke="#FFAC33"/><path d="M23.93 37.29 A29 29 0 0 1 24.89 35.50" stroke="#FFAF30"/></g><circle cx="23.79" cy="38.01" r="6.9" fill="rgba(0,0,0,0.14)"/><circle cx="24.89" cy="35.50" r="6.9" fill="#FFD9A3"/></svg>`;
 const APP_ICON = { health: '../kaloria/icons/icon.svg', tasks: '../apple-touch-icon.png', editorix: '../editorix/apple-touch-icon.png', prompter: '../suflyor/icon.svg', lines: '../lines/icon.svg' };
 const appTile = (k, s = 52) => `<img src="${APP_ICON[k]}" width="${s}" height="${s}" alt="" onerror="this.outerHTML='<span class=&quot;gtile&quot; style=&quot;width:${s}px;height:${s}px;color:${APP_BRIGHT[k] || '#22D3E0'}&quot;>'+GLYPH['${k}'](${Math.round(s * .86)})+'</span>'">`;
-const APP_LOGO = { home: () => GLYPH.home(26), health: () => GLYPH.health(26), tasks: () => GLYPH.tasks(26), cal: () => GLYPH.cal(26), more: () => GLYPH.more(24) };
+const APP_LOGO = { links: () => BM_GLYPH(26), home: () => GLYPH.home(26), health: () => GLYPH.health(26), tasks: () => GLYPH.tasks(26), cal: () => GLYPH.cal(26), more: () => GLYPH.more(24) };
 const TAB_ICON = {
   home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.5 10.2 12 3.3l8.5 6.9V20a1.2 1.2 0 0 1-1.2 1.2H15v-6.4H9v6.4H4.7A1.2 1.2 0 0 1 3.5 20z"/></svg>',
   health: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="8.3"/><path d="M10 8v8M10 12l4-4M11.4 10.8 14.5 16" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -84,6 +86,7 @@ async function load() {
   try {
     S.d = DEMO ? demoData() : await fetchAll();
     S.checks = (S.d.myday && S.d.myday.checks) || {};
+    if (!DEMO && S.d.bm) S.bm = S.d.bm;
     S.loadedAt = Date.now();
   } catch (e) {
     console.error(e);
@@ -97,7 +100,7 @@ async function load() {
 async function fetchAll() {
   const now = new Date();
   const q = (p) => p.then((r) => (r.error ? (console.warn(r.error), null) : r.data), (e) => (console.warn(e), null));
-  const [boards, edItems, edMeta, kset, entries, activity, metrics, weights, alcohol, morning, myday, people, events, priv] = await Promise.all([
+  const [boards, edItems, edMeta, kset, entries, activity, metrics, weights, alcohol, morning, myday, people, events, priv, bmS, bmL] = await Promise.all([
     q(sb.from('task_boards').select('data').maybeSingle()),
     q(sb.from('editorix_items').select('id,data')),
     q(sb.from('editorix_meta').select('series').maybeSingle()),
@@ -111,7 +114,9 @@ async function fetchAll() {
     q(sb.from('myday_days').select('checks').eq('day', TODAY).maybeSingle()),
     q(sb.from('people').select('id,name').order('created_at')),
     q(sb.from('events').select('*').gte('to_date', iso(addDays(now, -70)))),
-    q(sb.from('private_data').select('key,value'))
+    q(sb.from('private_data').select('key,value')),
+    q(sb.from('bm_sections').select('id,name,icon,pos').order('pos').order('created_at')),
+    q(sb.from('bm_links').select('id,section_id,title,url,pos').order('pos').order('created_at'))
   ]);
   const pv = {};
   (priv || []).forEach((r) => { pv[r.key] = r.value; });
@@ -123,7 +128,8 @@ async function fetchAll() {
     entries: entries || [], activity: activity || [], metrics: metrics || [], weights: weights || [], alcohol: alcohol || [],
     morning: (morning && morning.state) || {},
     myday: myday || null,
-    people: people || [], events: events || [], priv: pv
+    people: people || [], events: events || [], priv: pv,
+    bm: bmS ? bmS.map((s) => ({ id: s.id, name: s.name, icon: BM_ICON[s.icon] ? s.icon : 'work', pos: s.pos, links: (bmL || []).filter((l) => l.section_id === s.id).map((l) => ({ id: l.id, t: l.title, u: l.url, pos: l.pos })) })) : null
   };
 }
 
@@ -455,7 +461,79 @@ function edTitle(it) {
 const QA_FORM = () => `<form class="qa glass"><svg class="plus" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#007AFF"/><path d="M13 7.5v11M7.5 13h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg><input class="qai" placeholder="New task" aria-label="New task for Task Boards" autocomplete="off" enterkeyhint="send"><button class="go" aria-label="Add">${ICON.send}</button></form>`;
 const DESK_Q = '(min-width:700px)';
 const isDesk = () => window.matchMedia(DESK_Q).matches;
+
+/* ---------- appearance: one tonal ground + soft glows + grain + ring pattern ---------- */
+const LOOK_PRESETS = {
+  slate: { top: '#3A5068', bot: '#243548', ang: 170, g1: '#22D3A6', g1a: 32, g2: '#4F8BFF', g2a: 22, dark: 1, grain: 35, po: 5, ps: 64, pr: 0, ro: 5, bo: 94, bb: 20 },
+  midnight: { top: '#121A2C', bot: '#0A0F1C', ang: 175, g1: '#22D3A6', g1a: 22, g2: '#4F8BFF', g2a: 16, dark: 1, grain: 35, po: 4, ps: 64, pr: 0, ro: 4, bo: 94, bb: 20 },
+  mist: { top: '#EEF2F5', bot: '#E3E9EE', ang: 180, g1: '#22D3A6', g1a: 16, g2: '#4F8BFF', g2a: 12, dark: 0, grain: 35, po: 2, ps: 64, pr: 0, ro: 0, bo: 82, bb: 20 },
+  stone: { top: '#F1ECE5', bot: '#E6DFD5', ang: 180, g1: '#FFD6AA', g1a: 35, g2: '#C4B4A0', g2a: 25, dark: 0, grain: 35, po: 2, ps: 64, pr: 0, ro: 0, bo: 80, bb: 20 }
+};
+const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16 & 255} ${n >> 8 & 255} ${n & 255}/${(a / 100).toFixed(2)})`; };
+const ringGlyph = (c) => `<g fill="none" stroke="${c}" stroke-width="13"><circle cx="50" cy="50" r="29" stroke-opacity=".45"/><path d="M50 21A29 29 0 1 1 24.89 35.5" stroke-linecap="round" stroke-opacity=".9"/></g>`;
+let lookKey = '';
+function applyLook(L) {
+  const key = JSON.stringify(L); if (key === lookKey) return; lookKey = key;
+  let st = document.getElementById('lookcss'); if (!st) { st = document.createElement('style'); st.id = 'lookcss'; document.head.append(st); }
+  const R = document.documentElement;
+  if (!L) { st.textContent = ''; R.classList.remove('look', 'look-bright'); return; }
+  const pc = L.dark ? '#fff' : '#2F4459';
+  const pat = L.po ? `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200"><g opacity="${L.po / 100}"><g transform="rotate(${L.pr} 50 50)">${ringGlyph(pc)}</g><g transform="translate(100 100) rotate(${L.pr} 50 50)">${ringGlyph(pc)}</g></g></svg>`)}") 0 0/${L.ps * 2}px ${L.ps * 2}px repeat,` : '';
+  const ring = L.ro ? `repeating-radial-gradient(circle at 82% 88%,${L.dark ? 'rgb(255 255 255/' : 'rgb(47 68 89/'}${L.ro / 100}) 0 1px,transparent 1px 30px),` : '';
+  const grain = L.grain ? `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0"/></filter><rect width="160" height="160" filter="url(#n)" opacity="${L.grain / 100}"/></svg>`)}") 0 0/160px 160px repeat,` : '';
+  const glow = `radial-gradient(90% 55% at 12% 0%,${hexA(L.g1, L.g1a)},transparent 70%),radial-gradient(80% 50% at 100% 100%,${hexA(L.g2, L.g2a)},transparent 70%),`;
+  R.classList.add('look'); R.classList.toggle('look-bright', !!L.dark);
+  st.textContent = `html.look{--lk-card:rgb(255 255 255/${L.bo / 100});--lk-blur:blur(${L.bb}px) saturate(160%)}
+html.look,html.look body{background:${grain}${pat}${ring}${glow}linear-gradient(${L.ang}deg,${L.top} 0%,${L.bot} 100%);background-attachment:fixed}`;
+  const m = document.querySelector('meta[name=theme-color]'); if (m && S.user !== null) m.content = L.top;
+}
+/* sandbox: a live panel to tune the ground (only in the lab build) */
+const SANDBOX = window.MYDAY_SANDBOX === true;
+let SBL = null;
+function sbLoad() { try { SBL = JSON.parse(localStorage.getItem('myday.sandbox')); } catch (e) {} if (!SBL || !SBL.top) SBL = { preset: 'slate', ...LOOK_PRESETS.slate }; }
+function sbSave() { try { localStorage.setItem('myday.sandbox', JSON.stringify(SBL)); } catch (e) {} }
+const SB_F = [['Ground', [['top', 'Top', 'c'], ['bot', 'Bottom', 'c'], ['ang', 'Angle', 0, 360, 5, '°']]],
+  ['Glow', [['g1', 'Glow 1 colour', 'c'], ['g1a', 'Glow 1 strength', 0, 80, 1, '%'], ['g2', 'Glow 2 colour', 'c'], ['g2a', 'Glow 2 strength', 0, 80, 1, '%']]],
+  ['Texture', [['grain', 'Grain', 0, 100, 5, '%'], ['po', 'Pattern', 0, 30, 1, '%'], ['ps', 'Pattern size', 24, 160, 4, 'px'], ['pr', 'Pattern tilt', -45, 45, 5, '°'], ['ro', 'Rings', 0, 30, 1, '%']]],
+  ['Cards', [['bo', 'Card opacity', 30, 100, 2, '%'], ['bb', 'Background blur', 0, 40, 2, 'px']]]];
+function sbPanel() {
+  const L = SBL, row = ([k, l, mn, mx, st, u]) => mn === 'c'
+    ? `<label class="sbrow"><span>${l}</span><input type="color" value="${L[k]}" data-k="${k}"><code>${L[k].toUpperCase()}</code></label>`
+    : `<label class="sbrow r"><span>${l}<b id="sb-${k}">${L[k]}${u}</b></span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${L[k]}" data-k="${k}" data-u="${u}"></label>`;
+  return `<div class="sbh"><b>Appearance sandbox</b><button data-sb="min" aria-label="Collapse">${ICON.close || '×'}</button></div>
+    <div class="sbpre">${Object.keys(LOOK_PRESETS).map((k) => `<button data-sb="pre" data-k="${k}" class="${L.preset === k ? 'on' : ''}"><i style="background:linear-gradient(160deg,${LOOK_PRESETS[k].top},${LOOK_PRESETS[k].bot})"></i>${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+    ${SB_F.map(([g, fs]) => `<p class="sbg">${g}</p><div class="sbbox">${fs.map(row).join('')}${g === 'Ground' ? `<label class="sbrow"><span>Light text on background</span><input type="checkbox" data-k="dark" ${L.dark ? 'checked' : ''}></label>` : ''}</div>`).join('')}
+    <div class="sbact"><button data-sb="copy">Copy settings</button><button data-sb="reset">Reset</button></div>
+    <p class="sbnote" id="sbnote">Send me the copied settings and I’ll ship exactly this.</p>`;
+}
+function sbMount() {
+  if (!SANDBOX) return; sbLoad();
+  const fab = document.createElement('button'); fab.id = 'sbfab'; fab.setAttribute('aria-label', 'Appearance sandbox');
+  fab.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
+  const pn = document.createElement('aside'); pn.id = 'sbpanel'; pn.className = 'open';
+  document.body.append(fab, pn);
+  const draw = () => { pn.innerHTML = sbPanel(); };
+  const set = (o) => { Object.assign(SBL, o); applyLook(SBL); sbSave(); };
+  draw(); applyLook(SBL);
+  fab.onclick = () => pn.classList.toggle('open');
+  pn.addEventListener('input', (e) => { const i = e.target.closest('[data-k]'); if (!i) return; const k = i.dataset.k;
+    const v = i.type === 'checkbox' ? (i.checked ? 1 : 0) : i.type === 'color' ? i.value : +i.value;
+    SBL.preset = 'custom'; set({ [k]: v });
+    if (i.type === 'range') pn.querySelector('#sb-' + k).textContent = v + i.dataset.u;
+    if (i.type === 'color') i.nextElementSibling.textContent = v.toUpperCase();
+    pn.querySelectorAll('.sbpre .on').forEach((b) => b.classList.remove('on')); });
+  pn.addEventListener('click', async (e) => { const b = e.target.closest('[data-sb]'); if (!b) return; const x = b.dataset.sb;
+    if (x === 'min') pn.classList.remove('open');
+    if (x === 'pre') { SBL = { preset: b.dataset.k, ...LOOK_PRESETS[b.dataset.k] }; applyLook(SBL); sbSave(); draw(); }
+    if (x === 'reset') { SBL = { preset: 'slate', ...LOOK_PRESETS.slate }; applyLook(SBL); sbSave(); draw(); }
+    if (x === 'copy') { const { preset, ...v } = SBL; const t = JSON.stringify(v); let ok = false;
+      try { await navigator.clipboard.writeText(t); ok = true; } catch (err) {}
+      const n = pn.querySelector('#sbnote'); n.innerHTML = ok ? 'Copied. Paste it into the chat.' : `Copy this into the chat:<textarea readonly>${t}</textarea>`;
+      const ta = n.querySelector('textarea'); if (ta) { ta.focus(); ta.select(); } } });
+  document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a && /^\.\.\//.test(a.getAttribute('href'))) { e.preventDefault(); e.stopImmediatePropagation(); toast('Links to other apps are off in the sandbox'); } }, true);
+}
 function render() {
+  if (SANDBOX) applyLook(SBL); else if (PREVIEW_LOOK && LOOK_PRESETS[PREVIEW_LOOK]) applyLook(LOOK_PRESETS[PREVIEW_LOOK]);
   const app = $('#app');
   setTheme(!S.user && !DEMO ? '#0A0F1C' : '#FFFFFF');
   if (!S.user && !DEMO) { app.innerHTML = authView(); bindAuth(); return; }
@@ -474,6 +552,7 @@ function render() {
         ${sideBtn('tasks', 'Task Boards', tasksFor(TODAY).length + ' today')}
         ${sideBtn('health', 'Kaloria', num(k.left) + ' kcal')}
         ${sideBtn('cal', 'Calendar', '')}
+        ${sideBtn('links', 'Bookmarks', bmData().reduce((t, s) => t + s.links.length, 0) + ' links')}
       </nav>
       <div class="slab">Open apps</div>
       <nav class="snav ext">
@@ -498,6 +577,7 @@ function render() {
         </div>
       </section>
       <section id="scr-health" class="screen wide pg-kal ${S.tab === 'health' ? 'on' : ''}">${viewHealth()}</section>
+      <section id="scr-links" class="screen wide pg-bm ${S.tab === 'links' ? 'on' : ''}">${viewBookmarks()}</section>
     </main>
   </div>
   <div class="bottom ${S.tab === 'home' ? 'home' : ''}">
@@ -509,6 +589,7 @@ function render() {
   </div>
   <div class="scrim" id="scrim"></div>
   <div class="sheet" id="sheet" role="dialog" aria-label="More apps">${viewMore()}</div>`;
+  requestAnimationFrame(fitBookmarks);
   Object.entries(keepScroll).forEach(([id, y]) => { const el = document.getElementById(id); if (el) el.scrollTop = y; });
   const pager = $('#pager');
   if (pager) {
@@ -1003,6 +1084,7 @@ function viewMore() {
       <a class="app" href="../kaloria/" data-sso><span class="ic">${appTile('health')}</span><b>Kaloria</b><small>${num(kcalToday().left)} kcal left</small></a>
       <a class="app" href="../" data-sso><span class="ic">${appTile('tasks')}</span><b>Task Boards</b><small>${tasksLeft} due today</small></a>
       <a class="app" href="../editorix/" data-sso><span class="ic">${appTile('editorix')}</span><b>Editorix</b><small>${ed} in progress</small></a>
+      <button class="app" data-tab="links"><span class="ic"><span class="gtile" style="width:52px;height:52px;color:#A5A3FF">${BM_GLYPH(40)}</span></span><b>Bookmarks</b><small>${bmData().length} sections</small></button>
       <a class="app" href="../suflyor/"><span class="ic">${appTile('prompter')}</span><b>Prompter</b><small>Teleprompter</small></a>
       <a class="app" href="../lines/"><span class="ic">${appTile('lines')}</span><b>Lines</b><small>${linesBest() ? 'Best ' + num(linesBest()) : 'Game'}</small></a>
     </div>
@@ -1013,6 +1095,161 @@ function viewMore() {
     <p class="muted small" style="text-align:center;margin-top:14px">My Day ${VERSION}</p>`;
 }
 
+/* ---------- Bookmarks: sections in a grid, links inline, comma-separated ---------- */
+const BM_ICON = {
+  work: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17"/>',
+  spark: '<path d="M12 3.5l1.9 5.1a2 2 0 0 0 1.2 1.2l5.1 1.9-5.1 1.9a2 2 0 0 0-1.2 1.2L12 20l-1.9-5.2a2 2 0 0 0-1.2-1.2L3.8 11.7l5.1-1.9a2 2 0 0 0 1.2-1.2z"/>',
+  chat: '<path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4.5 3.5V16.5h0a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/>',
+  people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.4-3 2.8-5 5.5-5s5.1 2 5.5 5M15.5 5.5a3.2 3.2 0 0 1 0 6.2M17.5 14.8c1.7.6 2.8 2.3 3 4.7"/>',
+  card: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 14.5h4"/>',
+  plane: '<path d="M10.2 13.8 4 12.2l-.9-.9 1.3-.8 6.3.7L15 7a2.1 2.1 0 0 1 3 3l-4.2 4.3.7 6.3-.8 1.3-.9-.9-1.6-6.2-3.4 3 .3 2.3-1 .9-1.2-2.8L3 17.9l.9-1z"/>',
+  heart: '<path d="M12 19.5s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10z"/>',
+  house: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>',
+  cart: '<path d="M3 4.5h2.2l2.1 10.3a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6"/><circle cx="9.5" cy="19.5" r="1"/><circle cx="17" cy="19.5" r="1"/>',
+  news: '<path d="M4.5 5.5h11v12a2 2 0 0 0 2 2h-11a2 2 0 0 1-2-2zM15.5 9.5h4v8a2 2 0 0 1-4 0M8 9h4.5M8 12.5h4.5M8 16h4.5"/>',
+  code: '<path d="M8.5 8 4.5 12l4 4M15.5 8l4 4-4 4M13.3 5.5l-2.6 13"/>',
+  pen: '<path d="M4.5 19.5l1-4 10.3-10.3a2 2 0 0 1 2.9 2.9L8.5 18.5zM14 7l3 3"/>',
+  car: '<path d="M4.5 16.5v-4l1.8-4.6A2 2 0 0 1 8.2 6.5h7.6a2 2 0 0 1 1.9 1.4l1.8 4.6v4zM4.5 12.5h15M6.5 16.5v2M17.5 16.5v2"/><circle cx="8" cy="14.5" r=".5"/><circle cx="16" cy="14.5" r=".5"/>',
+  play: '<circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.8 15.2 12l-5 3.2z"/>',
+  tool: '<path d="M14.7 6.3a4 4 0 0 0 4.9 5.2l-8.3 8.3a2.1 2.1 0 0 1-3-3l8.3-8.4a4 4 0 0 1-1.9-2.1z"/>'
+};
+const BM_INK = '#3A3A3C';
+const bmIc = (k, _c, s = 24) => `<span class="bmic"><svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${BM_INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BM_ICON[k]}</svg></span>`;
+const BM_DEMO = [
+  ['Work', 'work', '#007AFF', 'CLARITY|clarity.cx, SAP for Me|me.sap.com, SAP Community|community.sap.com, Outlook|outlook.office.com, Teams|teams.microsoft.com, LinkedIn|linkedin.com, SharePoint|sharepoint.com, Jira|atlassian.net, SAP BTP Cockpit|account.hana.ondemand.com, Calendly|calendly.com'],
+  ['Graip.AI', 'spark', '#AF52DE', 'Website|graip.ai, Demo|graip.ai, Docs|graip.ai, Pitch deck|graip.ai'],
+  ['AI', 'chat', '#5856D6', 'Claude|claude.ai, ChatGPT|chatgpt.com, Perplexity|perplexity.ai, Gemini|gemini.google.com'],
+  ['Clients', 'people', '#30B0C7', 'CRM|example.com, Proposals|example.com, Contracts|example.com, Shared drive|drive.google.com'],
+  ['Finance', 'card', '#34C759', 'Swedbank|swedbank.lv, Revolut|revolut.com, VID EDS|eds.vid.gov.lv, Invoices|example.com'],
+  ['Travel', 'plane', '#FF9500', 'airBaltic|airbaltic.com, Marriott Bonvoy|marriott.com, Booking|booking.com, Google Flights|google.com/travel/flights, Riga Airport|riga-airport.com, Skyscanner|skyscanner.net, Airbnb|airbnb.com, Dolomiti Superski|dolomitisuperski.com, Visit Crete|incrediblecrete.gr'],
+  ['Health', 'heart', '#FF2D55', 'Whoop|app.whoop.com, Kaloria|jermakov.github.io/taskboards/kaloria, Strava|strava.com, E-veselība|eveseliba.gov.lv'],
+  ['Family', 'house', '#FFCC00', 'Family calendar|example.com, E-klase|e-klase.lv, Photos|photos.google.com, Shared notes|example.com'],
+  ['Content', 'pen', '#FF6B4A', 'Editorix|jermakov.github.io/taskboards/editorix, Canva|canva.com, Figma|figma.com, LinkedIn posts|linkedin.com'],
+  ['Dev', 'code', '#8E8E93', 'GitHub|github.com, Supabase|supabase.com, GitHub Pages|pages.github.com, Claude Code|claude.ai'],
+  ['News', 'news', '#FF3B30', 'FT|ft.com, Bloomberg|bloomberg.com, Delfi|delfi.lv, LSM|lsm.lv'],
+  ['Shopping', 'cart', '#30B0C7', 'Amazon|amazon.de, IKEA|ikea.lv, Rimi|rimi.lv, Pigu|pigu.lt'],
+  ['Car', 'car', '#5E5CE6', 'CSDD|csdd.lv, Leasing|example.com, Insurance|example.com, Service|example.com'],
+  ['Watch & listen', 'play', '#BF5AF2', 'Netflix|netflix.com, Spotify|spotify.com, YouTube|youtube.com, Apple TV|tv.apple.com'],
+  ['Tools', 'tool', '#A2845E', 'Google Drive|drive.google.com, Notion|notion.so, 1Password|1password.com, Translate|translate.google.com']
+].map(([name, icon, color, l], i) => ({ id: 's' + i, name, icon, color, links: l.split(', ').map((x) => { const [t, u] = x.split('|'); return { t, u: 'https://' + u }; }) }));
+const BM_GLYPH = (s = 30) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><path d="M26 10h48a8 8 0 0 1 8 8v74L50 74 18 92V18a8 8 0 0 1 8-8z" opacity=".32"/><path d="M26 10h48a8 8 0 0 1 8 8v20H18V18a8 8 0 0 1 8-8z"/></svg>`;
+const bmData = () => S.bm || (S.bm = DEMO ? BM_DEMO.map((s) => ({ ...s, links: s.links.map((l) => ({ ...l })) })) : []);
+const bmHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
+const BM_BACK = '<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>';
+const BM_PLUS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+function viewBookmarks() {
+  const B = bmData();
+  if (S.bmSec) { const s = B.find((x) => x.id === S.bmSec); if (s) return viewBmSection(s); S.bmSec = null; }
+  const q = (S.bmq || '').toLowerCase();
+  const tiles = B.map((s) => {
+    const ls = q ? s.links.filter((l) => l.t.toLowerCase().includes(q) || l.u.includes(q)) : s.links;
+    if (q && !ls.length && !s.name.toLowerCase().includes(q)) return '';
+    return `<section class="bmt" data-bmopen="${s.id}">
+      <div class="bmh">${bmIc(s.icon)}<b>${esc(s.name)}</b></div>
+      <p class="bml" data-bsec="${s.id}">${ls.map((l, i) => `<span class="bmi"><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a><i>${i < ls.length - 1 ? ',' : ''}</i></span>`).join(' ') || '<span class="bme">No links yet</span>'}</p>
+    </section>`;
+  }).join('');
+  return `<div class="pad bmpad">
+    ${header('', 'Bookmarks', `<button class="rbtn" data-bmadd="" aria-label="Add link">${BM_PLUS}</button>`, 'bookmarks')}
+    <label class="bmsearch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="bmq" type="search" placeholder="Search links" value="${esc(S.bmq || '')}"></label>
+    ${!B.length ? `<div class="bmstart"><b>No sections yet</b><p>Create your own, or start with a suggested set you can rename later.</p><button data-bmstarter="1">Add suggested sections</button></div>` : ''}
+    <div class="bmgrid">${tiles}${q ? '' : `<button class="bmt bmnew" data-bmnew="1"><span class="bmic plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><b>New section</b></button>`}</div>
+    ${DEMO ? '<p class="muted small bmnote">Sample sections and links.</p>' : ''}
+  </div>`;
+}
+function viewBmSection(s) {
+  return `<div class="pad bmpad">
+    <button class="bmback" data-bmback="1">${BM_BACK}Bookmarks</button>
+    <div class="hd"><h1 class="ttl"><span class="tglyph">${bmIc(s.icon, '', 30)}</span>${esc(s.name)}</h1><button class="rbtn" data-bmadd="${s.id}" aria-label="Add link to ${esc(s.name)}">${BM_PLUS}</button></div>
+    <p class="bmcount">${s.links.length} link${s.links.length === 1 ? '' : 's'}</p>
+    <div class="bmlist">${s.links.map((l, i) => `<div class="bmrow">
+      <a href="${esc(l.u)}" target="_blank" rel="noopener"><b>${esc(l.t)}</b><span>${esc(bmHost(l.u))}</span></a>
+      <button class="bmdel ${S.bmArm === s.id + ':' + i ? 'arm' : ''}" data-bmdel="${i}" aria-label="Delete ${esc(l.t)}">${S.bmArm === s.id + ':' + i ? 'Delete' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6.5 7l.8 11.2a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L17.5 7"/></svg>'}</button>
+    </div>`).join('') || '<p class="bmempty">No links yet. Add one with +.</p>'}</div>
+    <div class="bmlist bmacts">
+      <button data-bmedit="${s.id}">Edit section</button>
+      <button class="danger ${S.bmArm === 'sec:' + s.id ? 'arm' : ''}" data-bmdelsec="${s.id}">${S.bmArm === 'sec:' + s.id ? `Tap again to delete “${esc(s.name)}”${s.links.length ? ' and its ' + s.links.length + ' link' + (s.links.length === 1 ? '' : 's') : ''}` : 'Delete section'}</button>
+    </div>
+  </div>`;
+}
+/* fit each tile to three lines; when links overflow, end with an ellipsis that opens the section */
+function fitBookmarks() {
+  document.querySelectorAll('#scr-links .bml').forEach((p) => {
+    if (!p.clientWidth || p.dataset.fit === String(p.clientWidth)) return;
+    p.dataset.fit = String(p.clientWidth);
+    const items = [...p.querySelectorAll('.bmi')];
+    items.forEach((x) => { x.hidden = false; });
+    p.querySelectorAll('.bmmore').forEach((x) => x.remove());
+    const lh = parseFloat(getComputedStyle(p).lineHeight) || 21, max = lh * 3 + 2;
+    if (p.scrollHeight <= max) { items.forEach((x, i) => { x.querySelector('i').textContent = i < items.length - 1 ? ',' : ''; }); return; }
+    const more = document.createElement('button'); more.className = 'bmmore'; more.dataset.bmopen = p.dataset.bsec; more.setAttribute('aria-label', 'Show all links'); more.textContent = '…';
+    p.append(more);
+    let n = items.length;
+    while (n > 1 && p.scrollHeight > max) { n--; items[n].hidden = true; }
+    items.forEach((x, i) => { x.querySelector('i').textContent = i < n - 1 ? ',' : ''; });
+  });
+}
+function secSheet(id) {
+  const s = id ? bmData().find((x) => x.id === id) : null;
+  S.bmIcon = S.bmIcon || (s ? s.icon : 'work');
+  return `<div class="grab"></div>
+    <div class="row" style="margin-top:14px"><h2 style="font-size:22px">${s ? 'Edit section' : 'New section'}</h2><button class="rbtn sm" data-act="close" aria-label="Close" style="width:36px;height:36px">×</button></div>
+    <form class="bmform" id="secform" data-id="${s ? s.id : ''}" novalidate>
+      <input id="secn" type="text" placeholder="Section name" maxlength="60" autocomplete="off" value="${esc(S.bmDraftN != null ? S.bmDraftN : s ? s.name : '')}">
+      <p class="sbg">Icon</p>
+      <div class="icpick">${Object.keys(BM_ICON).map((k) => `<button type="button" data-bmicon="${k}" class="${k === S.bmIcon ? 'on' : ''}" aria-label="${k}">${bmIc(k, '', 24)}</button>`).join('')}</div>
+      <button class="bmsave" type="submit">${s ? 'Save' : 'Create section'}</button>
+    </form>`;
+}
+const BM_STARTER = [['Work', 'work'], ['AI', 'chat'], ['Clients', 'people'], ['Finance', 'card'], ['Travel', 'plane'], ['Health', 'heart'], ['Family', 'house'], ['Content', 'pen'], ['Dev', 'code'], ['News', 'news'], ['Shopping', 'cart'], ['Tools', 'tool']];
+const bmTmp = () => 'tmp' + Math.random().toString(36).slice(2);
+async function bmDb(p, undo) {
+  if (DEMO || !sb) return { data: null };
+  const r = await p;
+  if (r.error) { console.warn(r.error); toast('Not saved: ' + r.error.message); if (undo) { undo(); bmRedraw(); } }
+  return r;
+}
+async function bmAddLink(sec, t, u) {
+  const l = { id: bmTmp(), t, u, pos: sec.links.length ? Math.max(...sec.links.map((x) => x.pos || 0)) + 1 : 0 };
+  sec.links.push(l);
+  const r = await bmDb(sb && sb.from('bm_links').insert({ section_id: sec.id, title: t, url: u, pos: l.pos }).select('id').single(), () => { sec.links = sec.links.filter((x) => x !== l); });
+  if (r.data) l.id = r.data.id;
+}
+async function bmDelLink(sec, i) {
+  const [l] = sec.links.splice(i, 1);
+  await bmDb(sb && sb.from('bm_links').delete().eq('id', l.id), () => { sec.links.splice(i, 0, l); });
+  return l;
+}
+async function bmAddSections(list) {
+  const B = bmData(); let pos = B.length ? Math.max(...B.map((x) => x.pos || 0)) + 1 : 0;
+  const rows = list.map(([name, icon]) => ({ id: DEMO ? bmTmp() : crypto.randomUUID(), name, icon, pos: pos++ }));
+  rows.forEach((r) => B.push({ ...r, links: [] }));
+  await bmDb(sb && sb.from('bm_sections').insert(rows), () => { S.bm = B.filter((x) => !rows.some((r) => r.id === x.id)); });
+  return rows;
+}
+async function bmEditSection(s, name, icon) {
+  const old = { name: s.name, icon: s.icon }; s.name = name; s.icon = icon;
+  await bmDb(sb && sb.from('bm_sections').update({ name, icon }).eq('id', s.id), () => Object.assign(s, old));
+}
+async function bmDelSection(s) {
+  const B = bmData(), i = B.indexOf(s); B.splice(i, 1);
+  await bmDb(sb && sb.from('bm_sections').delete().eq('id', s.id), () => { B.splice(i, 0, s); });
+}
+function bmSheet(secId) {
+  const B = bmData(); if (!B.length) return secSheet();
+  if (!B.some((s) => s.id === S.bmSel)) S.bmSel = null;
+  S.bmSel = secId || S.bmSel || B[0].id;
+  const sel = B.find((s) => s.id === S.bmSel) || B[0];
+  return `<div class="grab"></div>
+    <div class="row" style="margin-top:14px"><h2 style="font-size:22px">Add link</h2><button class="rbtn sm" data-act="close" aria-label="Close" style="width:36px;height:36px">×</button></div>
+    <form class="bmform" id="bmform" novalidate>
+      <input id="bmt" type="text" placeholder="Name" autocomplete="off" value="${esc(S.bmDraftT || '')}">
+      <input id="bmu" type="url" inputmode="url" placeholder="Link — https://…" autocomplete="off" value="${esc(S.bmDraftU || '')}">
+      <p class="sbg">Section</p>
+      <div class="bmpick">${B.map((s) => `<button type="button" data-bmsec="${s.id}" class="${s.id === sel.id ? 'on' : ''}">${bmIc(s.icon, '', 22)}<span>${esc(s.name)}</span></button>`).join('')}</div>
+      <button class="bmsave" type="submit">Add to ${esc(sel.name)}</button>
+    </form>`;
+}
 /* ---------- auth ---------- */
 function setTheme(c) { const m = document.querySelector('meta[name=theme-color]'); if (m && m.content !== c) m.content = c; document.documentElement.classList.toggle('dark-login', c === '#0A0F1C'); }
 function authView() {
@@ -1055,7 +1292,7 @@ document.addEventListener('click', async (e) => {
     location.href = u.href;
     return;
   }
-  const t = e.target.closest('[data-sec],[data-chk],[data-rm],[data-restore],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
+  const t = e.target.closest('[data-bmadd],[data-bmsec],[data-bmnew],[data-bmedit],[data-bmdelsec],[data-bmicon],[data-bmstarter],[data-bmopen],[data-bmback],[data-bmdel],[data-sec],[data-chk],[data-rm],[data-restore],[data-tab],[data-page],[data-act],[data-cal],[data-who],[data-mact],[data-mtip],[data-mday],[data-mnav],#scrim');
   if (!t) return;
   if (t.id === 'scrim') return closeSheet();
   if (t.dataset.mact) { if (t.disabled) return; return morningAct(t.dataset.mact, Object.assign({}, t.dataset)); }
@@ -1071,12 +1308,26 @@ document.addEventListener('click', async (e) => {
     if (navigator.vibrate) navigator.vibrate(8);
     saveChecks(); render(); return;
   }
+  if (t.dataset.bmadd != null) { S.bmDraftT = S.bmDraftU = ''; $('#sheet').innerHTML = bmSheet(t.dataset.bmadd || S.bmSec); $('#sheet').classList.add('bmx'); $('#scrim').classList.add('bmx'); openSheet(); setTimeout(() => { const i = $('#bmt'); if (i) i.focus(); }, 350); return; }
+  if (t.dataset.bmsec) { S.bmDraftT = $('#bmt').value; S.bmDraftU = $('#bmu').value; $('#sheet').innerHTML = bmSheet(t.dataset.bmsec); return; }
+  if (t.dataset.bmopen) { if (e.target.closest('.bml a')) return; S.bmSec = t.dataset.bmopen; S.bmArm = null; bmRedraw(); $('#scr-links').scrollTop = 0; return; }
+  if (t.dataset.bmback) { S.bmSec = null; S.bmArm = null; bmRedraw(); return; }
+  if (t.dataset.bmdel != null) { const k = S.bmSec + ':' + t.dataset.bmdel;
+    if (S.bmArm !== k) { S.bmArm = k; bmRedraw(); return; }
+    const s = bmData().find((x) => x.id === S.bmSec); S.bmArm = null; const p = bmDelLink(s, Number(t.dataset.bmdel)); bmRedraw(); const gone = await p; toast('Deleted ' + gone.t); return; }
+  if (t.dataset.bmnew || t.dataset.bmedit) { S.bmIcon = null; S.bmDraftN = null; $('#sheet').innerHTML = secSheet(t.dataset.bmedit); $('#sheet').classList.add('bmx'); $('#scrim').classList.add('bmx'); openSheet(); setTimeout(() => { const i = $('#secn'); if (i && !t.dataset.bmedit) i.focus(); }, 350); return; }
+  if (t.dataset.bmicon) { S.bmIcon = t.dataset.bmicon; S.bmDraftN = $('#secn').value; $('#sheet').innerHTML = secSheet($('#secform').dataset.id); return; }
+  if (t.dataset.bmstarter) { await bmAddSections(BM_STARTER); bmRedraw(); toast('12 sections added'); return; }
+  if (t.dataset.bmdelsec) { const k = 'sec:' + t.dataset.bmdelsec;
+    if (S.bmArm !== k) { S.bmArm = k; bmRedraw(); return; }
+    const s = bmData().find((x) => x.id === t.dataset.bmdelsec); S.bmArm = null; S.bmSec = null; await bmDelSection(s); bmRedraw(); toast('Deleted ' + s.name); return; }
   if (t.dataset.sec) { S.open = S.open && S.open.day === TODAY ? S.open : { day: TODAY }; S.open[t.dataset.sec] = !S.open[t.dataset.sec]; render(); return; }
   if (t.dataset.rm) { S.checks[t.dataset.rm] = 2; saveChecks(); render(); toast('Removed for today'); return; }
   if (t.dataset.restore) { delete S.checks[t.dataset.restore]; saveChecks(); render(); return; }
   if (t.dataset.tab) {
     const tab = t.dataset.tab;
-    if (tab === 'more') return openSheet();
+    if (tab === 'more') { $('#sheet').innerHTML = viewMore(); $('#sheet').classList.remove('bmx'); $('#scrim').classList.remove('bmx'); return openSheet(); }
+    if (tab === 'links') { closeSheet(); go('links'); setTimeout(fitBookmarks, 30); setTimeout(fitBookmarks, 500); return; }
     if (tab === 'health' && (t.dataset.full || (S.tab === 'home' && S.page === 2 && !isDesk()))) return go('health', S.page);
     return go('home', PAGE_OF[tab]);
   }
@@ -1099,7 +1350,7 @@ const easeFn = (t) => { // matches cubic-bezier(.32,.72,0,1) closely
   let x = t; for (let i = 0; i < 6; i++) { const f = ((ax * x + bx) * x + cx) * x - t, d = (3 * ax * x + 2 * bx) * x + cx; if (Math.abs(d) < 1e-6) break; x -= f / d; }
   return ((ay * x + by) * x + cy) * x;
 };
-const POS = (tab, page) => (tab === 'home' ? page : 2.5);
+const POS = (tab, page) => (tab === 'home' ? page : tab === 'links' ? 3.5 : 2.5);
 let busy = false;
 function slidePager(p, instant) {
   const pager = $('#pager'); if (!pager) return;
@@ -1143,7 +1394,29 @@ function flashCol(p) {
 function goPage(p) { go('home', p); }
 function openSheet() { $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); }
 function closeSheet() { const s = $('#sheet'); if (s) { s.classList.remove('on'); $('#scrim').classList.remove('on'); } }
-document.addEventListener('input', (e) => { if (e.target.classList.contains('qai')) e.target.closest('.qa').classList.toggle('has', !!e.target.value.trim()); });
+document.addEventListener('input', (e) => { if (e.target.id === 'bmq') { S.bmq = e.target.value; const sc = $('#scr-links'); sc.innerHTML = viewBookmarks(); fitBookmarks(); const i = $('#bmq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; } if (e.target.classList.contains('qai')) e.target.closest('.qa').classList.toggle('has', !!e.target.value.trim()); });
+addEventListener('resize', () => requestAnimationFrame(fitBookmarks));
+function bmRedraw() { const sc = $('#scr-links'); if (sc) { sc.innerHTML = viewBookmarks(); fitBookmarks(); } const sb = document.querySelector('.snav [data-tab="links"] .meta'); if (sb) sb.textContent = bmData().reduce((t, s) => t + s.links.length, 0) + ' links'; }
+document.addEventListener('submit', (e) => {
+  if (e.target.id === 'secform') {
+    e.preventDefault();
+    const n = $('#secn').value.trim(); if (!n) { $('#secn').focus(); return toast('Name the section'); }
+    const id = e.target.dataset.id, icon = S.bmIcon || 'work';
+    closeSheet();
+    if (id) { const s = bmData().find((x) => x.id === id); bmEditSection(s, n, icon).then(bmRedraw); toast('Saved'); }
+    else { bmAddSections([[n, icon]]).then(bmRedraw); toast('Created ' + n); }
+    S.bmIcon = null; S.bmDraftN = null; bmRedraw(); return;
+  }
+  if (e.target.id !== 'bmform') return;
+  e.preventDefault();
+  let u = $('#bmu').value.trim(), n = $('#bmt').value.trim();
+  if (!u) { $('#bmu').focus(); return toast('Paste a link'); }
+  if (!/^[a-z]+:\/\//i.test(u)) u = 'https://' + u;
+  try { new URL(u); } catch (err) { $('#bmu').focus(); return toast('That doesn’t look like a link'); }
+  const s = bmData().find((x) => x.id === S.bmSel);
+  const p = bmAddLink(s, n || bmHost(u), u); S.bmDraftT = S.bmDraftU = '';
+  closeSheet(); bmRedraw(); toast('Added to ' + s.name); p.then(bmRedraw);
+}, true);
 document.addEventListener('submit', async (e) => {
   const form = e.target.closest('.qa'); if (!form) return;
   e.preventDefault();
@@ -1199,6 +1472,7 @@ function demoData() {
 
 /* ---------- boot ---------- */
 (async function boot() {
+  sbMount();
   if (DEMO) { S.user = { id: 'demo', email: 'demo' }; await load(); return; }
   if (!sb) { render(); return; }
   const { data } = await sb.auth.getSession();
