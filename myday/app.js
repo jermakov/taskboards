@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.9.2';
+const VERSION = '1.9.4';
 const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'links' ? S.tab === 'links' : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
@@ -106,7 +106,7 @@ async function fetchAll() {
     q(sb.from('editorix_meta').select('series').maybeSingle()),
     q(sb.from('kaloria_settings').select('*').maybeSingle()),
     q(sb.from('kaloria_entries').select('day,meal,kcal,name,protein,fat,carbs').gte('day', iso(addDays(now, -1)))),
-    q(sb.from('kaloria_activity').select('day,active_kcal,steps').gte('day', iso(addDays(now, -60)))),
+    q(sb.from('kaloria_activity').select('day,active_kcal,steps').gte('day', iso(addDays(now, -100)))),
     q(sb.from('kaloria_metrics').select('day,key,value').gte('day', iso(addDays(now, -60)))),
     q(sb.from('kaloria_weights').select('day,kg').gte('day', iso(addDays(now, -90))).order('day')),
     q(sb.from('kaloria_alcohol').select('day,had').gte('day', iso(addDays(now, -160)))),
@@ -725,11 +725,11 @@ function viewHealth() {
       <div class="legend" style="justify-content:flex-end;margin-top:10px">${legend.map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>
     </div>`;
   };
-  const habits = habit('Mornings', '#9A6400', ICON.sun, morCell, [['#EF9F27', 'Done'], ['#FAC775', 'Partly'], ['repeating-linear-gradient(135deg,#FAC775 0 3px,transparent 3px 6px)', 'Skipped'], ['#F6E7CF', 'Missed']],
+  const habits = habit('Mornings', '#9A6400', ICON.sun, morCell, [['#97C459', 'Done'], ['#C9E2A6', 'Partly'], ['repeating-linear-gradient(135deg,#F8D9AE 0 3px,transparent 3px 6px)', 'Skipped'], ['#F6E7CF', 'Missed']],
       { big: (t) => t + `<span class="muted small"> ${t === 1 ? 'day' : 'days'}</span>`, sub: (r, b, t) => `${r}-day streak · best ${b} · ${t} done in ${WEEKS} weeks` })
-    + habit('Gym', '#1F5FA0', ICON.gym, gymCell, [['#185FA5', 'Cardio + Alpha'], ['#378ADD', 'Workout'], ['#DCE8F5', 'No gym']],
+    + habit('Activity', '#1F5FA0', ICON.gym, gymCell, [['#639922', 'Cardio + Alpha'], ['#97C459', 'Workout or Move goal'], ['#DCE8F5', 'No workout']],
       { big: (t) => t + `<span class="muted small"> ${t === 1 ? 'session' : 'sessions'}</span>`, sub: (r, b, t) => { const wk = gFirst ? Math.max(1, Math.ceil((parse(TODAY) - parse(gFirst)) / 864e5 / 7)) : 1; return `${t} ${t === 1 ? 'session' : 'sessions'} · ≈${(t / Math.min(wk, WEEKS)).toFixed(1)} per week`; } })
-    + habit('Alcohol-free', 'var(--green)', ICON.glass, alcCell, [['#4CD964', 'Clean day'], ['#DDDDE3', 'Drank'], ['#EFEFF4', 'Not logged']],
+    + habit('Alcohol-free', 'var(--green)', ICON.glass, alcCell, [['#4CD964', 'Clean day'], ['#F8C27E', 'Drank'], ['#EFEFF4', 'Not logged']],
       { big: (t, k) => (k ? Math.round(t / k * 100) : '—') + '<span class="muted small"> %</span>', sub: (r, b, t, k) => `${r}-day streak · best ${b} · ${t} clean of ${k} logged` });
   // alcohol vs next night
   const after = { y: { s: [], h: [] }, n: { s: [], h: [] } };
@@ -779,17 +779,18 @@ function habitFns() {
   const alc = {}; (S.d.alcohol || []).forEach((x) => { alc[x.day] = x.had; });
   const mlog = ((S.d.morning || {}).log) || {};
   const glog = (((S.d.morning || {}).gym || {}).log) || {};
+  const moveGoal = (S.d.kset && S.d.kset.active_goal) || 700, moveK = {}; (S.d.activity || []).forEach((r) => { moveK[r.day] = Number(r.active_kcal) || 0; });
   const planIds = (d) => Object.keys((d && d.plan) || {});
   const mFirst = Object.keys(mlog).sort()[0], gFirst = Object.keys(glog).sort()[0];
   const morCell = (k) => { const d = mlog[k]; const ids = planIds(d);
-    if (d && ids.length && ids.every((id) => d.res && (d.res[id] === 'ok' || d.res[id] === 'fail'))) return { c: '#EF9F27', ok: 1 };
-    if (d && ids.length && ids.every((id) => d.res && d.res[id] === 'skip')) return { c: 'repeating-linear-gradient(135deg,#FAC775 0 3px,transparent 3px 6px)' };
-    if (d && ids.some((id) => d.res && d.res[id] === 'ok')) return { c: '#FAC775' };
+    if (d && ids.length && ids.every((id) => d.res && (d.res[id] === 'ok' || d.res[id] === 'fail'))) return { c: '#97C459', ok: 1 };
+    if (d && ids.length && ids.every((id) => d.res && d.res[id] === 'skip')) return { c: 'repeating-linear-gradient(135deg,#F8D9AE 0 3px,transparent 3px 6px)' };
+    if (d && ids.some((id) => d.res && d.res[id] === 'ok')) return { c: '#C9E2A6' };
     return mFirst && k >= mFirst && k < TODAY ? { c: '#F6E7CF' } : null; };
   const gymCell = (k) => { const d = glog[k]; const c = d && Object.values(d.cardio || {}).some((x) => x && x.min > 0); const al = d && (d.alpha || []).some((x) => x && x.reps > 0);
-    if (c && al) return { c: '#185FA5', ok: 1 }; if (c || al) return { c: '#378ADD', ok: 1 };
+    if (c && al) return { c: '#639922', ok: 1 }; if (c || al || (moveK[k] || 0) >= moveGoal) return { c: '#97C459', ok: 1 }; // any workout or Move goal reached = green
     return gFirst && k >= gFirst && k < TODAY ? { c: '#DCE8F5' } : null; };
-  const alcCell = (k) => (k in alc ? (alc[k] ? { c: '#DDDDE3' } : { c: '#4CD964', ok: 1 }) : null);
+  const alcCell = (k) => (k in alc ? (alc[k] ? { c: '#F8C27E' } : { c: '#4CD964', ok: 1 }) : null);
   return { morCell, gymCell, alcCell, gFirst };
 }
 
@@ -941,7 +942,7 @@ function viewKcal() {
     ${Object.entries(K_MEALS).map(([id, [nm, l, bg, ink]]) => { const list = byMeal[id] || []; const kc = list.reduce((t, e) => t + Number(e.kcal || 0), 0);
       return `<a class="kmeal2" href="../kaloria/"><span class="badge" style="background:${bg};color:${ink}">${l}</span><span class="grow"><b>${nm}</b><span class="s">${list.length ? esc(list.map((e) => e.name).join(', ')) : 'Nothing yet'}</span></span><span class="kc">${list.length ? num(kc) : '—'}</span><span class="kplus2">${KI.plus}</span></a>`; }).join('')}
     <div class="ksec"><h2>Habits</h2><span class="kmut">last 7 days</span></div>
-    <section class="kcard"><div class="h7">${hrow('Mornings', morCell)}${hrow('Gym', gymCell)}${hrow('Alcohol-free', alcCell)}</div></section>
+    <section class="kcard"><div class="h7">${hrow('Mornings', morCell)}${hrow('Activity', gymCell)}${hrow('Alcohol-free', alcCell)}</div></section>
     <button class="ksecondary" data-tab="health" data-full="1">Biomarkers and trends</button>
   </div>`;
 }

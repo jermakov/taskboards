@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.16.0';
+const VERSION = '1.17.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -537,7 +537,7 @@ function nextAlpha(k) {
   return last ? addDays(last[0], 3) : null;
 }
 const curGymKey = () => S.gday || dayKey();
-const sportSeg = () => `<div class="seg" style="grid-template-columns:1fr 1fr;height:36px;margin:0 0 14px"><button class="${S.sport !== 'gym' ? 'on' : ''}" data-act="sport" data-v="morning">Утро</button><button class="${S.sport === 'gym' ? 'on' : ''}" data-act="sport" data-v="gym">Зал</button></div>`;
+const sportSeg = () => `<div class="seg" style="grid-template-columns:1fr 1fr;height:36px;margin:0 0 14px"><button class="${S.sport !== 'gym' ? 'on' : ''}" data-act="sport" data-v="morning">Утро</button><button class="${S.sport === 'gym' ? 'on' : ''}" data-act="sport" data-v="gym">Активность</button></div>`;
 function viewGym() {
   ensureHabits();
   const today = dayKey(), k = curGymKey(), isToday = k === today, d = gymDay(k, false);
@@ -565,7 +565,7 @@ function viewGym() {
     : nx && done > 0 ? `<p class="foot" style="margin:8px 0 0">Следующая Alpha — не раньше ${esc(parseDay(nx).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }))}.</p>` : '';
   return `<main class="view">
     ${sportSeg()}
-    <header class="head"><div><div class="eyebrow">${esc(parseDay(k).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>Зал</h1></div>
+    <header class="head"><div><div class="eyebrow">${esc(parseDay(k).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>Активность</h1></div>
       <div class="btns"><button class="round" data-act="gprev" aria-label="Предыдущий день">${I.left}</button>
       <button class="round" data-act="gnext" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
     <section class="card gcard"><div class="ghead"><b>Кардио</b><span class="muted">${mins ? mins + ' мин' : 'выбери вид'}</span></div>
@@ -623,27 +623,29 @@ function alcCell(k) {
   if (k === today && !manual) return null;
   const al = alcoholOf(k, S.habE?.[k]), p = portionsOf(al.items);
   if (al.v === false) return { c: '#97C459', t: 'трезвый' };
-  if (al.v === true) return { c: p >= 7 ? '#A32D2D' : p >= 5 ? '#E24B4A' : p >= 3 ? '#F09595' : '#F7C1C1', t: p ? `${p.toFixed(1).replace('.', ',')} порц.` : 'был алкоголь' };
+  // трезвый — зелёный, дальше по числу порций: светло-оранжевый → оранжевый → красный → тёмно-красный
+  if (al.v === true) return { c: p >= 7 ? '#A32D2D' : p >= 5 ? '#E24B4A' : p >= 3 ? '#F08A3C' : '#F8C27E', t: p ? `${p.toFixed(1).replace('.', ',')} порц.` : 'был алкоголь' };
   return null;
 }
 function gymCell(k) {
   const L = gymState().log, d = L[k], first = [Object.keys(L).sort()[0], Object.keys(S.wk || {}).sort()[0]].filter(Boolean).sort()[0];
   const c = d && Object.keys(d.cardio || {}).length > 0, a = alphaDone(d) > 0;
-  const w = (S.wk?.[k] || []).length > 0;
-  if ((c || w) && a) return { c: '#185FA5', t: 'кардио + Alpha' };
-  if (c || a || w) return { c: '#378ADD', t: a ? 'Alpha' : w && !c ? 'Whoop' : 'кардио' };
-  return first && k >= first && k < dayKey() ? { c: HAB_TINT.gym, t: 'без зала' } : null;
+  const w = (S.wk?.[k] || []).length > 0, mv = (S.actH?.[k] || 0) >= (S.settings.active_goal || 700);
+  if ((c || w) && a) return { c: '#639922', t: 'кардио + Alpha' };
+  if (c || a || w) return { c: '#97C459', t: a ? 'Alpha' : w && !c ? 'тренировка' : 'кардио' };
+  if (mv) return { c: '#97C459', t: 'Move ≥ цели' };
+  return first && k >= first && k < dayKey() ? { c: HAB_TINT.gym, t: 'без тренировки' } : null;
 }
 function morCell(k) {
   const M = S.P.morning, d = M.log[k], first = Object.keys(M.log).sort()[0];
-  if (d && dayFull(d)) return { c: '#EF9F27', t: 'сделано' };
-  if (d && daySkipped(d)) return { c: 'repeating-linear-gradient(135deg, #FAC775 0 3px, transparent 3px 6px)', t: 'пропустил' };
-  if (d && planIds(d).some((id) => d.res?.[id] === 'ok')) return { c: '#FAC775', t: 'частично' };
+  if (d && dayFull(d)) return { c: '#97C459', t: 'сделано' }; // любое выполнение — зелёное
+  if (d && daySkipped(d)) return { c: 'repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', t: 'пропустил' };
+  if (d && planIds(d).some((id) => d.res?.[id] === 'ok')) return { c: '#C9E2A6', t: 'частично' };
   return first && k >= first && k < dayKey() ? { c: HAB_TINT.mor, t: 'не было' } : null;
 }
 const HABITS = [
   { id: 'mor', name: 'Утро', color: '#BA7517', icon: 'sun', cell: morCell, ok: (x) => x?.t === 'сделано' },
-  { id: 'gym', name: 'Зал', color: '#378ADD', icon: 'gym', cell: gymCell, ok: (x) => x && x.c !== HAB_TINT.gym },
+  { id: 'gym', name: 'Активность', color: '#378ADD', icon: 'gym', cell: gymCell, ok: (x) => x && x.c !== HAB_TINT.gym },
   { id: 'alc', name: 'Алкоголь', color: '#A32D2D', icon: 'glass', cell: alcCell, ok: (x) => x?.t === 'трезвый' },
 ];
 const habCell = (x, extra = '') => `<i class="hcell${x ? '' : ' hnone'}" style="${x ? `background:${x.c};` : ''}${extra}"${x ? ` title="${esc(x.t)}"` : ''}></i>`;
@@ -660,7 +662,7 @@ function habitsCard() {
   return `<button class="card habits" data-act="tab" data-tab="stats" aria-label="Последние 7 дней — открыть аналитику">
     <div class="hhead"><b>Последние 7 дней</b><span style="color:var(--blue)">Аналитика ›</span></div>
     <div class="hgrid"><span></span>${head}<span></span>${rows}</div>
-    <div class="hfoot muted">Алкоголь: трезвых из отмеченных · Зал: тренировок · Утро: сделано</div></button>`;
+    <div class="hfoot muted">Алкоголь: трезвых из отмеченных · Активность: тренировок · Утро: сделано</div></button>`;
 }
 function habitStats(h) {
   const t = dayKey(); let cur = 0, best = 0, run = 0, total = 0, known = 0;
@@ -676,9 +678,9 @@ function habitsBig() {
   ensureHabits();
   const t = dayKey(), start0 = addDays(t, -7 * 12), start = addDays(start0, -((parseDay(start0).getDay() + 6) % 7));
   const legend = {
-    mor: [['#EF9F27', 'сделано'], ['#FAC775', 'частично'], ['repeating-linear-gradient(135deg, #FAC775 0 3px, transparent 3px 6px)', 'пропустил'], [HAB_TINT.mor, 'не было']],
-    gym: [['#185FA5', 'кардио + Alpha'], ['#378ADD', 'тренировка'], [HAB_TINT.gym, 'без зала']],
-    alc: [['#97C459', 'трезвый'], ['#F7C1C1', '1–2'], ['#F09595', '3–4'], ['#E24B4A', '5–6'], ['#A32D2D', '7+ порций']],
+    mor: [['#97C459', 'сделано'], ['#C9E2A6', 'частично'], ['repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', 'пропустил'], [HAB_TINT.mor, 'не было']],
+    gym: [['#639922', 'кардио + Alpha'], ['#97C459', 'тренировка или Move ≥ цели'], [HAB_TINT.gym, 'без тренировки']],
+    alc: [['#97C459', 'трезвый'], ['#F8C27E', '1–2'], ['#F08A3C', '3–4'], ['#E24B4A', '5–6'], ['#A32D2D', '7+ порций']],
   };
   return HABITS.map((h) => {
     let cells = '';
@@ -698,12 +700,14 @@ function habitsBig() {
 }
 async function loadHabits() {
   const from = addDays(dayKey(), -98);
-  const [{ data, error }, f, w] = await Promise.all([
+  const [{ data, error }, f, w, ac] = await Promise.all([
     sb.from('kaloria_entries').select('day,name,grams,created_at').gte('day', from).range(0, 9999),
     sb.from('kaloria_fasts').select('started_at,ended_at').gte('started_at', from),
     sb.from('kaloria_workouts').select('day,sport,minutes,strain,kcal').gte('day', from),
+    sb.from('kaloria_activity').select('day,active_kcal').gte('day', from),
   ]);
   if (error) throw error;
+  S.actH = Object.fromEntries((ac.data || []).map((r) => [r.day, Number(r.active_kcal) || 0]));
   const by = {}; for (const r of data) (by[r.day] ||= []).push(r);
   S.fastsH = (f.data || []).map((x) => ({ start: Date.parse(x.started_at), end: x.ended_at ? Date.parse(x.ended_at) : null }));
   const wk = {}; for (const r of w.data || []) (wk[r.day] ||= []).push(r); S.wk = wk;
@@ -1443,6 +1447,50 @@ function calibCard() {
   </section>`;
 }
 
+/* ---------- Apple против Whoop: насколько суточный расход Whoop предсказывает активные калории Apple ---------- */
+async function loadAW() {
+  const from = addDays(dayKey(), -60);
+  const [a, m] = await Promise.all([
+    sb.from('kaloria_activity').select('day,active_kcal,updated_at').gte('day', from).lt('day', dayKey()),
+    sb.from('kaloria_metrics').select('day,value').eq('key', 'total_kcal').gte('day', from),
+  ]);
+  const W = Object.fromEntries((m.data || []).map((r) => [r.day, Number(r.value)]));
+  const rest = S.restKcal || mifflin(S.settings, Number(S.weights?.[0]?.kg) || null) || 1850;
+  // только полные дни Apple: запись обновлена после 22:00 того же дня (дневные снимки занижены)
+  const pts = (a.data || []).filter((r) => W[r.day] > 1000 && Number(r.active_kcal) > 0 && Date.parse(r.updated_at) >= parseDay(r.day).getTime() + 22 * 3600e3)
+    .map((r) => ({ d: r.day, x: Math.max(0, W[r.day] - rest), y: Number(r.active_kcal) }));
+  let fit = null;
+  if (pts.length >= 3) {
+    const n = pts.length, mx = pts.reduce((t, p) => t + p.x, 0) / n, my = pts.reduce((t, p) => t + p.y, 0) / n;
+    const sxx = pts.reduce((t, p) => t + (p.x - mx) ** 2, 0), syy = pts.reduce((t, p) => t + (p.y - my) ** 2, 0), sxy = pts.reduce((t, p) => t + (p.x - mx) * (p.y - my), 0);
+    if (sxx > 0 && syy > 0) { const k = sxy / sxx; fit = { r: sxy / Math.sqrt(sxx * syy), k, b: my - k * mx }; }
+  }
+  S.aw = { pts, fit, rest };
+}
+function awCard() {
+  if (S.aw === undefined) { if (!S.awLoading) { S.awLoading = true; loadAW().catch(() => { S.aw = null; }).finally(() => { S.awLoading = false; if (S.tab === 'stats' && !S.stack.length) render(); }); } return ''; }
+  const A = S.aw; if (!A) return '';
+  const N = 14, n = A.pts.length, f = A.fit;
+  const W = 320, H = 150, P = 28, xs = A.pts.map((p) => p.x), ys = A.pts.map((p) => p.y);
+  const xM = Math.max(400, ...xs) * 1.1, yM = Math.max(800, ...ys) * 1.1;
+  const X = (v) => P + (v / xM) * (W - P - 8), Y = (v) => H - P + 6 - (v / yM) * (H - P - 6);
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Активные калории Apple против расхода Whoop по дням">
+    <line x1="${P}" y1="${H - P + 6}" x2="${W - 8}" y2="${H - P + 6}" stroke="var(--sep, #ccc)"/><line x1="${P}" y1="6" x2="${P}" y2="${H - P + 6}" stroke="var(--sep, #ccc)"/>
+    <text x="${W - 8}" y="${H - 6}" text-anchor="end" font-size="10" fill="var(--text2)">Whoop: расход − покой, ккал</text>
+    <text x="${P + 4}" y="14" font-size="10" fill="var(--text2)">Apple, ккал</text>
+    ${f && n >= 3 ? `<line x1="${X(0)}" y1="${Y(Math.max(0, f.b))}" x2="${X(xM)}" y2="${Y(Math.max(0, f.b + f.k * xM))}" stroke="#0093E7" stroke-width="1.5" stroke-dasharray="4 3" opacity=".7"/>` : ''}
+    ${A.pts.map((p) => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" fill="#FF9500" opacity=".85"><title>${p.d}: Apple ${fmt(p.y)}, Whoop ${fmt(p.x)}</title></circle>`).join('')}</svg>`;
+  let verdict;
+  if (n < N) verdict = `<p class="foot" style="margin:6px 0 0">Мало данных: <b>${n} из ${N}</b> полных дней с Apple и Whoop. Нужна синхронизация Apple до конца дня (автозапуск в 23:55): через пару недель здесь появится связь.</p>`;
+  else {
+    const r = f?.r ?? 0, lvl = r >= 0.7 ? ['сильная', 'var(--green)'] : r >= 0.4 ? ['средняя', 'var(--orange)'] : ['слабая', 'var(--red)'];
+    verdict = `<p class="balv" style="color:${lvl[1]};margin:6px 0 0">Связь ${lvl[0]}: r = ${r.toFixed(2).replace('.', ',')} по ${n} дням.</p>
+      <p class="foot" style="margin:4px 0 0">${r >= 0.7 ? `Apple ≈ ${f.k.toFixed(2).replace('.', ',')} × Whoop ${f.b >= 0 ? '+' : '−'} ${fmt(Math.abs(f.b))}. Whoop можно подставлять, когда Apple не прислал данные.` : 'Whoop не заменит Apple для калорий: Apple остаётся главным, Whoop — для восстановления и нагрузки.'}</p>`;
+  }
+  return `<section class="card"><div class="balhead" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Apple против Whoop</b><span class="muted">60 дней</span></div>${svg}${verdict}
+    <p class="foot" style="margin:4px 0 0">Точка — день. По горизонтали расход Whoop минус покой ${fmt(A.rest)} (Миффлин), по вертикали активные калории Apple Watch.</p></section>`;
+}
+
 /* ---------- stats ---------- */
 async function loadStats() {
   const n = S.stats.range, from = addDays(dayKey(), -(n - 1));
@@ -1468,7 +1516,7 @@ async function loadStats() {
 function viewStats() {
   const days = S.stats.days;
   const seg = `<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-act="range" data-n="7" class="${S.stats.range === 7 ? 'on' : ''}">7 дней</button><button data-act="range" data-n="30" class="${S.stats.range === 30 ? 'on' : ''}">30 дней</button></div>`;
-  if (!days) return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${calibCard()}${biomarkers()}${correlations()}${seg}<div class="spin"></div></main>`;
+  if (!days) return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${calibCard()}${awCard()}${biomarkers()}${correlations()}${seg}<div class="spin"></div></main>`;
   const logged = days.filter((d) => d.eaten > 0);
   const avg = (arr, f) => arr.length ? arr.reduce((t, d) => t + f(d), 0) / arr.length : 0;
   const balance = logged.reduce((t, d) => t + (d.budget - d.eaten), 0);
@@ -1480,7 +1528,7 @@ function viewStats() {
     return `<i class="${cls}" style="height:${d.eaten ? Math.max(2, d.eaten / max * 100) : 2}%"></i>`;
   }).join('');
   const lbls = days.map((d, i) => `<small>${showLbl(i) ? (S.stats.range === 7 ? parseDay(d.k).toLocaleDateString('ru-RU', { weekday: 'short' }) : parseDay(d.k).getDate()) : ''}</small>`).join('');
-  return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${calibCard()}${biomarkers()}${correlations()}
+  return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${calibCard()}${awCard()}${biomarkers()}${correlations()}
     ${weeklyBlock()}
     ${alcoholBlock()}
     ${reviewBlock()}
