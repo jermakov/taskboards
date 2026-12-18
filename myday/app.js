@@ -1357,7 +1357,7 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.who) { S.calWho = t.dataset.who; render(); return; }
   if (t.dataset.act === 'refresh') { closeSheet(); toast('Refreshing…'); await load(); return; }
   if (t.dataset.act === 'close') return closeSheet();
-  if (t.dataset.act === 'signout') { await sb.auth.signOut(); S.user = null; S.d = null; render(); }
+  if (t.dataset.act === 'signout') { await sb.auth.signOut({ scope: 'local' }); S.user = null; S.d = null; render(); }
 });
 function syncTabs() {
   document.querySelectorAll('.pdots button').forEach((b, i) => b.classList.toggle('on', i === S.page));

@@ -2069,7 +2069,7 @@ const actions = {
     const v = { token: S.token, url: SUPABASE_URL + '/rest/v1/rpc/kaloria_ingest_activity', anon: SUPABASE_ANON_KEY }[el.dataset.key];
     try { await navigator.clipboard.writeText(v); toast('Скопировано'); } catch { prompt('Скопируй вручную:', v); }
   },
-  async logout() { await sb.auth.signOut(); },
+  async logout() { await sb.auth.signOut({ scope: 'local' }); },
   async whoopconnect() { try { const { url } = await whoopCall('start'); location.href = url; } catch (e) { toast(e.message); } },
   async whoopsync() { toast('Синхронизирую Whoop…'); try { const r = await whoopCall('sync', { days: 14 }); S.whoop = await whoopCall('status'); await loadExtras(); S.bal = undefined; S.habE = undefined; render(); toast(`Whoop: ${r.days} дн. обновлено`); } catch (e) { toast(e.message); } },
   async whoopoff() { if (!confirm('Отключить Whoop? Уже загруженные данные останутся.')) return; try { await whoopCall('disconnect'); S.whoop = await whoopCall('status'); render(); } catch (e) { toast(e.message); } },

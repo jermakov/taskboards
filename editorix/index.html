@@ -564,7 +564,7 @@ $('#acGo').onclick=async()=>{if(!sb)return;const em=$('#acEm').value.trim(),pw=$
   $('#acGo').disabled=false;if(error){$('#acMsg').textContent=error.message;return}
   if(data&&data.session){$('#acPw').value='';$('#acMsg').textContent='';$('#acScrim').hidden=true;toast('Signed in')}else $('#acMsg').textContent='Check your email to confirm the account, then sign in'};
 $('#acPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#acGo').click()});
-$('#acSo').onclick=async()=>{$('#acScrim').hidden=true;await sb.auth.signOut();toast('Signed out — your calendar stays in the cloud')};
+$('#acSo').onclick=async()=>{$('#acScrim').hidden=true;await sb.auth.signOut({scope:'local'});toast('Signed out — your calendar stays in the cloud')};
 
 /* ---------- views ---------- */
 function route(){const h=location.hash.slice(1);view=['calendar','pipeline','series'].includes(h)?h:'calendar';
