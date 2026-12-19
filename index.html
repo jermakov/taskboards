@@ -505,6 +505,16 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
     if someone else wrote since our base, tbMerge(base, mine, theirs) merges by board/task/item id.
     The write is conditional on updated_at, so two devices writing at once re-merge instead of overwriting. */
  base:null,baseAt:null,
+ forget(){if(!this.user)return;try{localStorage.removeItem('boards-base-'+this.user.id);localStorage.removeItem('boards-synced-'+this.user.id)}catch(e){}this.base=null;this.baseAt=null},
+ /* safety: never let one device wipe the cloud, never let an emptied cloud wipe a device */
+ cnt(d){return d&&Array.isArray(d.boards)?d.boards.reduce((n,b)=>n+(b.tasks||[]).length+(b.items||[]).length,0):0},
+ shrinks(from,to){const a=this.cnt(from),b=this.cnt(to);return a>=5&&b<a*0.5},
+ snap(d){try{const o=JSON.parse(localStorage.getItem('boards-snap')||'null');if(!o||this.cnt(d)>=this.cnt(o.d)||Date.now()-o.at>3*864e5)localStorage.setItem('boards-snap',JSON.stringify({at:Date.now(),d}))}catch(e){}},
+ async restore(){const{data:row}=await sb.from('task_boards').select('updated_at').eq('user_id',this.user.id).maybeSingle();
+  const out=JSON.parse(JSON.stringify(S));out.v=Math.max(Date.now(),row?Date.parse(row.updated_at)+1:0);const now=new Date(out.v).toISOString();
+  const res=row?await sb.from('task_boards').update({data:out,device:DEV,updated_at:now}).eq('user_id',this.user.id).eq('updated_at',row.updated_at).select('updated_at'):await sb.from('task_boards').insert({user_id:this.user.id,data:out,device:DEV,updated_at:now}).select('updated_at');
+  if(res.error||!res.data||!res.data.length){this.set('err');this.err=res.error?res.error.message:'Busy';return false}
+  S.v=out.v;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}this.setBase(out,res.data[0].updated_at);this.set('ok');return true},
  setBase(d,at){this.base=JSON.parse(JSON.stringify(d));this.baseAt=at;try{localStorage.setItem('boards-base-'+this.user.id,JSON.stringify({d:this.base,at}))}catch(e){}},
  loadBase(){try{const x=JSON.parse(localStorage.getItem('boards-base-'+this.user.id)||'null');if(x){this.base=x.d;this.baseAt=x.at}}catch(e){}},
  changed(){const strip=o=>{const c={...o};delete c.v;return JSON.stringify(c)};return !this.base||strip(S)!==strip(this.base)},
@@ -514,6 +524,8 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
    if(error){this.dirty=true;this.set(navigator.onLine?'err':'offline');this.err=error.message;return}
    const mine=JSON.stringify(S);
    let out=row&&row.updated_at!==this.baseAt?tbMerge(this.base,JSON.parse(mine),row.data):JSON.parse(mine);
+   if(row&&this.shrinks(row.data,out)&&!this.allowShrink){this.set('err');this.err='Sync paused: this device would delete most tasks in the cloud';toast('Sync paused — this would delete '+(this.cnt(row.data)-this.cnt(out))+' tasks in the cloud');return}
+   this.allowShrink=false;
    out.v=Math.max(Date.now(),row?Date.parse(row.updated_at)+1:0);const now=new Date(out.v).toISOString(); // strictly newer than the row we read
    const res=row?await sb.from('task_boards').update({data:out,device:DEV,updated_at:now}).eq('user_id',this.user.id).eq('updated_at',row.updated_at).select('updated_at')
                 :await sb.from('task_boards').insert({user_id:this.user.id,data:out,device:DEV,updated_at:now}).select('updated_at');
@@ -533,6 +545,7 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
   if(error){this.set(navigator.onLine?'err':'offline');this.err=error.message;return}
   if(!data){if(!S.v){S=starter();render()}S.v=S.v||Date.now();try{localStorage.setItem('boards-synced-'+this.user.id,'1')}catch(e){}this.dirty=true;return this.flush()}
   const rv=Date.parse(data.updated_at),fk='boards-synced-'+this.user.id;let first=false;try{first=!localStorage.getItem(fk);localStorage.setItem(fk,'1')}catch(e){}
+  if(this.shrinks(S,data.data)){this.snap(S);toast('The cloud copy is almost empty — restoring your boards from this device');if(await this.restore())return toast('Boards restored to the cloud from this device');return}
   if(first){const before=JSON.stringify(S);apply(data.data,rv);this.setBase(data.data,data.updated_at);this.set('ok');toastSnap('Boards loaded from the cloud',before);return}
   if(!this.base)this.loadBase();
   if(data.updated_at===this.baseAt){if(this.changed()){this.dirty=true;return this.flush()}return this.set('ok')}
@@ -543,10 +556,10 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
  listen(){if(this.ch)sb.removeChannel(this.ch);
   this.ch=sb.channel('tb-'+this.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'task_inbox',filter:'user_id=eq.'+this.user.id},()=>pullInbox()).on('postgres_changes',{event:'*',schema:'public',table:'task_boards',filter:'user_id=eq.'+this.user.id},p=>{
    const r=p.new;if(!r||!r.data||r.device===DEV||r.updated_at===this.baseAt)return;
-   if(!this.changed()&&!this.dirty){apply(r.data,Date.parse(r.updated_at));this.setBase(r.data,r.updated_at);this.set('ok')}else this.pull()}).subscribe()},
+   if(!this.changed()&&!this.dirty&&!this.shrinks(S,r.data)){apply(r.data,Date.parse(r.updated_at));this.setBase(r.data,r.updated_at);this.set('ok')}else this.pull()}).subscribe()},
  async start(u){this.user=u;this.base=null;this.baseAt=null;this.loadBase();const tp=document.getElementById('stip');if(tp)tp.hidden=true;await this.pull();this.listen();pullInbox();fetchEx();fetchKal()},
  stop(){this.user=null;ui.ex=null;if(this.ch)sb.removeChannel(this.ch);this.ch=null;this.set('off')}};
-function apply(d,rv){if(!d||!Array.isArray(d.boards))return;S=d;S.v=rv;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+function apply(d,rv){if(!d||!Array.isArray(d.boards))return;if(cloud.cnt(d)<cloud.cnt(S))cloud.snap(S);S=d;S.v=rv;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  if(document.getElementById('ov').hidden)render();else cloud.pend=true}
 const ui={q:'',exp:new Set(),showDone:new Set(),cat:{},fresh:null,focus:null,cols:0};
 const B=id=>S.boards.find(b=>b.id===id);
@@ -1274,7 +1287,7 @@ function accountScreen(msg='',ok=false){
  el.onclick=async e=>{const a=e.target.closest('[data-l]');if(!a)return;const k=a.dataset.l;
   if(k=='close')return close();
   if(k=='sync'){a.disabled=true;a.textContent='Syncing…';await cloud.pull();if(cloud.dirty)await cloud.flush();render();return accountScreen(cloud.state=='ok'?'Up to date':'',cloud.state=='ok')}
-  if(k=='out'){ui.selfOut=true;await sb.auth.signOut({scope:'local'});cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();close();toast('Signed out. Your boards stay in the cloud')}}}
+  if(k=='out'){ui.selfOut=true;cloud.forget();await sb.auth.signOut({scope:'local'});cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();close();toast('Signed out. Your boards stay in the cloud')}}}
 function acct(mode='in',msg='',ok=false){
  if(cloud.user){if(!ov.hidden){ov.classList.remove('show');setTimeout(()=>{ov.hidden=true;sh.innerHTML=''},300)}return accountScreen(msg,ok)}
  if(!cloud.user){if(!ov.hidden){ov.classList.remove('show');setTimeout(()=>{ov.hidden=true;sh.innerHTML=''},300)}return loginScreen(mode,msg,ok)}
@@ -1309,7 +1322,7 @@ function acct(mode='in',msg='',ok=false){
   case'mode':acct(a.dataset.k);break;
   case'now':await cloud.pull();if(cloud.dirty)await cloud.flush();acct('',cloud.state=='ok'?'Up to date':'',cloud.state=='ok');render();break;
   case'wipe':{const before=JSON.stringify(S);S.boards.forEach(b=>{if(b.tasks)b.tasks=[];if(b.items)b.items=[]});save();closeSheet();toastSnap('Demo tasks cleared',before);break}
-  case'out':ui.selfOut=true;await sb.auth.signOut({scope:'local'});cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();acct('in','Signed out. Your boards stay in the cloud')}}};
+  case'out':ui.selfOut=true;cloud.forget();await sb.auth.signOut({scope:'local'});cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();acct('in','Signed out. Your boards stay in the cloud')}}};
 const menu=$('#menu');
 function openMenu(){const u=cloud.user;const I=p=>sv(p,20,2);
  const rows=[['layout',ui.layout=='row'?'Stack short boards':'Boards in one row',ui.layout=='row'?'Short boards go one under another':'Side by side, like Trello',I(ui.layout=='row'?'<rect x="4" y="3.5" width="7" height="7" rx="1.8"/><rect x="4" y="13.5" width="7" height="7" rx="1.8"/><rect x="14" y="3.5" width="6" height="17" rx="1.8"/>':'<rect x="3" y="4" width="5" height="16" rx="1.6"/><rect x="9.5" y="4" width="5" height="11" rx="1.6"/><rect x="16" y="4" width="5" height="7" rx="1.6"/>')],['dmode',ui.doneMode?'Show active tasks':'Show completed',ui.doneMode?'Back to your boards':'All boards switch to done tasks',I(ui.doneMode?'<path d="M4 6h16M4 12h16M4 18h10"/>':'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5.2"/>')],['newb','New board','',I('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/>')],
