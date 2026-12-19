@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.17.0';
+const VERSION = '1.17.1';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -446,7 +446,7 @@ function bumpLevel(id, dir) {
   if (dir > 0 && M.levels[id] > 35 && M.variants[id] < ex.names.length - 1) { M.variants[id] += 1; M.levels[id] = 10; }
   M.levels[id] = Math.max(1, Math.min(35, M.levels[id]));
   const T = M.log[dayKey()];
-  if (T?.plan[id] && !T.res[id] && !T.sets[id]) T.plan[id] = { level: M.levels[id], variant: M.variants[id] || 0, ...planFor(ex, M.levels[id], T.deload) };
+  if (T?.plan[id] && !T.plan[id].custom && !T.res[id] && !T.sets[id]) T.plan[id] = { level: M.levels[id], variant: M.variants[id] || 0, ...planFor(ex, M.levels[id], T.deload) };
 }
 // a past day marked or unmarked after today's plan already exists: apply / revert its +1 now
 function retroApply(k, id, wasOk) {
@@ -732,7 +732,10 @@ function viewMorning() {
     const chips = Array.from({ length: pl.sets }, (_, i) => `<button class="setchip ${i < done ? 'on' : ''}" data-act="mset" data-ex="${ex.id}" data-i="${i}" ${res ? 'disabled' : ''} aria-label="Подход ${i + 1}">${i < done ? I.check : `${pl.reps}`}</button>`).join('');
     return `<section class="excard ${res === 'ok' ? 'ok' : res === 'fail' ? 'fail' : res === 'skip' ? 'skip' : ''}">
       <div class="exhead"><div style="min-width:0"><b>${name}</b><span class="s">${planTxt} · уровень ${pl.level}${pl.variant ? ' · ступень ' + (pl.variant + 1) : ''}</span></div>
-        <button class="link" data-act="mtip" data-ex="${ex.id}" aria-label="Техника: ${name}" style="padding:0 4px;min-height:36px">Техника</button></div>
+        <span style="display:flex;gap:2px">${!res ? `<button class="link" data-act="mplan" data-ex="${ex.id}" aria-label="Изменить план: ${name}" style="padding:0 6px;min-height:36px">${S.mplan === ex.id ? 'Готово' : 'Изменить'}</button>` : ''}<button class="link" data-act="mtip" data-ex="${ex.id}" aria-label="Техника: ${name}" style="padding:0 4px;min-height:36px">Техника</button></span></div>
+      ${S.mplan === ex.id && !res ? `<div class="mplan"><div class="mpl"><span>Подходы</span><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="sets" data-d="-1" aria-label="Меньше подходов">${I.minus}</button><b class="num">${pl.sets}</b><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="sets" data-d="1" aria-label="Больше подходов">${I.plus}</button></div>
+        <div class="mpl"><span>Повторы</span><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="reps" data-d="-1" aria-label="Меньше повторов">${I.minus}</button><b class="num">${pl.reps}</b><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="reps" data-d="1" aria-label="Больше повторов">${I.plus}</button></div>
+        <p class="foot" style="margin:0">Меняется только этот день. Уровень и завтрашний план считаются как обычно.</p></div>` : ''}
       ${S.mtip === ex.id ? `<p class="foot" style="padding:0;margin:0">${esc(ex.tips[pl.variant] || ex.tips[0])}</p>` : ''}
       <div class="setrow">${chips}
         ${res === 'fail' ? '<span class="muted" style="font-size:13px">Не дожал — тот же уровень</span>' : res === 'skip' ? '<span class="muted" style="font-size:13px">Пропустил — уровень не меняется</span>' : res === 'ok' ? `<span style="font-size:13px;color:var(--green);font-weight:600">Готово — ${isToday ? 'завтра ' : ''}+1</span>` : `<button class="link red" data-act="mfail" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">Не дожал</button><button class="link" data-act="mskip" data-ex="${ex.id}" style="font-size:15px;color:var(--text2)">Пропустил</button>`}
@@ -755,7 +758,7 @@ function viewMorning() {
     ${skipped ? '<section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>День пропущен.</b><div class="muted" style="font-size:14px">Уровни не меняются, серия начинается заново.</div></div><button class="link" data-act="munskip">Отменить</button></section>' : ''}
     ${allDone ? `<section class="card" style="background:var(--green);color:#fff"><b style="font-size:20px">Утро закрыто.</b><div style="font-size:15px;opacity:.95">Завтра план вырастет там, где ты всё сделал. ${D.deload ? 'Сегодня был лёгкий день — уровни не меняются.' : ''}</div></section>` : ''}
     <div class="list">${checks.map(([k, l]) => `<button class="row" data-act="mcheck" data-k="${k}"><span class="tick ${D.checks[k] ? 'on' : ''}">${D.checks[k] ? I.check : ''}</span><span class="grow"><span class="t">${l}</span></span></button>`).join('')}</div>
-    ${D.deload ? '<p class="foot">Лёгкий день: 60% объёма. Связкам нужно догнать мышцы — не добавляй сверху.</p>' : ''}
+    ${D.deload ? `<p class="foot">Лёгкий день: 60% объёма (каждый 7-й день). Связкам нужно догнать мышцы — не добавляй сверху.${!Object.keys(D.res || {}).length ? ' <button class="link" data-act="mnodeload" style="font-size:inherit;padding:0">Сделать обычным днём</button>' : ''}</p>` : ''}
     ${exCards}
     ${!dayClosed(D) ? '<button class="secondary" data-act="mskipday" style="color:var(--text2)">Пропустил этот день</button>' : ''}
     <div id="restBox" class="restbox hidden" role="timer"><span>Отдых</span><b class="num">0:45</b><span class="restbar"><i></i></span><button class="link" data-act="mrest0" style="color:#fff">Пропустить</button></div>
@@ -2137,6 +2140,20 @@ const actions = {
     if (error) return fail(error);
     Object.assign(sh.cur, patch); renderSheet(false);
     toast('Следующая синхронизация с Apple Watch обновит ' + (f === 'kcal' ? 'калории' : 'шаги'));
+  },
+  mplan(el) { S.mplan = S.mplan === el.dataset.ex ? null : el.dataset.ex; render(); },
+  async mpl(el) {
+    const D = morningLog(curMorningKey()), pl = D?.plan?.[el.dataset.ex]; if (!pl || D.res?.[el.dataset.ex]) return;
+    const f = el.dataset.f, d = Number(el.dataset.d);
+    pl[f] = Math.max(1, Math.min(f === 'sets' ? 6 : 100, (pl[f] || 1) + d)); pl.custom = true;
+    if (f === 'sets' && (D.sets[el.dataset.ex] || 0) > pl.sets) D.sets[el.dataset.ex] = pl.sets;
+    render(); await saveMorning();
+  },
+  async mnodeload() {
+    const D = morningLog(curMorningKey()); if (!D || Object.keys(D.res || {}).length) return;
+    D.deload = false;
+    for (const ex of EX) { const pl = D.plan?.[ex.id]; if (pl && !pl.custom) Object.assign(pl, planFor(ex, pl.level, false)); }
+    render(); toast('Обычный день: полный объём'); await saveMorning();
   },
 };
 Object.assign(actions, gymActions);
