@@ -1,6 +1,6 @@
 // Офлайн-оболочка: файлы приложения и библиотеки с CDN кэшируются,
 // данные Supabase и Open Food Facts всегда идут из сети.
-const CACHE = 'kaloria-v1.22.0';
+const CACHE = 'kaloria-v1.22.1';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './config.js', './manifest.webmanifest', './icons/kaloria-180-v4.png', './icons/kaloria-192-v4.png', './icons/kaloria-512-v4.png', './icons/kaloria-maskable-512-v4.png'];
 
 self.addEventListener('install', (e) => {
@@ -21,7 +21,8 @@ self.addEventListener('fetch', (e) => {
   }
   if (url.origin === self.location.origin) {
     // network-first: свежая версия, если есть сеть; кэш — если нет
-    e.respondWith(fetch(e.request).then((r) => {
+    // cache: 'no-cache' — сверяемся с сервером каждый раз (по ETag), а не берём 10-минутную копию браузера
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
       return r;
     }).catch(() => caches.match(e.request).then((hit) => hit || caches.match('./index.html'))));
