@@ -74,7 +74,7 @@ ${base}
 
 Правила:
 - names[0] — само упражнение, как его описал человек; ступени 2 и 3 — естественное усложнение того же движения (пауза, темп, амплитуда, одна нога, прыжок).
-- perLeg: true, если делается поочерёдно на каждую ногу/руку/сторону и счёт идёт на каждую сторону.
+- perLeg всегда false: повторы считаются общим количеством, обе ноги/стороны вместе. В tips так и пиши: «считай общее количество».
 - unit: "sec", если упражнение на удержание по времени (планка, стульчик у стены, вис); иначе "reps".
 - hard: true для тяжёлых взрывных упражнений (уровня бёрпи), где повторов должно быть меньше.
 - tips по-русски, конкретно: положение тела, на что смотреть, частые ошибки.
@@ -92,7 +92,7 @@ function cleanExercise(v: any, ids: Set<string>) {
   if (!name) return { match: null, name: "", unclear: str(v?.unclear, 200) || "Не понял, что это за упражнение." };
   const names = arr(v?.names, 60); if (!names.length) names.push(name);
   const unit = v?.unit === "sec" ? "sec" : "reps";
-  return { match: null, name, names, names_en: arr(v?.names_en, 60), tips: arr(v?.tips, 400), perLeg: v?.perLeg === true, unit,
+  return { match: null, name, names, names_en: arr(v?.names_en, 60), tips: arr(v?.tips, 400), perLeg: false, unit,
     mult: unit === "sec" ? 3 : v?.hard === true ? 0.6 : 1, unclear: "" };
 }
 

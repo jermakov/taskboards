@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.9.6';
+const VERSION = '1.9.7';
 const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'links' ? S.tab === 'links' : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
@@ -194,29 +194,29 @@ const morningPut = (state) => sb.rpc('kaloria_morning_put', { p_state: state });
 const EX_BASE = [
   { id: 'tyson', perLeg: false, mult: 1, names: ['Tyson push-ups', 'Tyson with a pause at the bottom', 'Tyson with a clap'],
     tips: ['Classic: on your fists, body straight as a plank, fast tempo down and up. Sore wrists — do them on your palms.', 'Hold 1 second at the bottom, chest 2–3 cm from the floor.', 'Explosive push, clap, soft landing on bent arms.'] },
-  { id: 'climber', perLeg: true, mult: 1, names: ['Mountain climbers', 'Cross-body climbers', 'Climbers with a push-up'],
+  { id: 'climber', perLeg: false, mult: 1, names: ['Mountain climbers', 'Cross-body climbers', 'Climbers with a push-up'],
     tips: ['Plank, hips down, knee to chest one at a time, steady tempo.', 'Pull the knee to the opposite elbow.', 'Every 4 steps — one push-up.'] },
   { id: 'squat', perLeg: false, mult: 1, names: ['Squats', 'Squats with a pause', 'Jump squats'],
     tips: ['Feet shoulder-width, weight on heels, straight back, thighs to parallel.', 'Pause 2 seconds at the bottom, no bounce.', 'From the squat — jump up, land back in the squat.'] },
   { id: 'burpee', perLeg: false, mult: 0.6, names: ['Burpees', 'Burpees with a push-up', 'Burpees with tuck jump'],
     tips: ['Squat, hands down, feet back to plank, back to squat, jump.', 'One full push-up in the plank.', 'At the top — jump pulling knees to chest.'] },
-  { id: 'squatknee', perLeg: true, mult: 1, names: ['Squat + knee to elbow', 'Squat + knee to elbow, paused', 'Jump squat + knee to elbow'],
-    tips: ['Hands behind head. Squat to parallel, rising lift the knee to the opposite elbow. Alternate, count per side.', 'Pause 2 seconds at the bottom, knee-elbow touch without jerking.', 'Small jump out of the squat, land and go straight to knee-elbow.'] },
-  { id: 'kneeclap', perLeg: true, mult: 1, names: ['Knee raise with a clap', 'High knee with a clap', 'Fast knees with a clap'],
-    tips: ['Standing, lift the knee to waist height and clap under it. Count per leg.', 'Knee above the waist, hold 1 second at the top.', 'Running-in-place tempo, clap under every knee.'] },
-  { id: 'sidecrunch', perLeg: true, mult: 1, names: ['Side crunch: elbow to knee', 'Side crunch, paused', 'Side crunch on one leg'],
-    tips: ['Hands behind head. Lift the knee sideways and lean into it, touch with the same-side elbow. Count per side.', 'Hold the touch 2 seconds.', 'All reps on one side without putting the foot down.'] },
-  { id: 'kneepush', perLeg: true, mult: 1, names: ['Knee against hands', 'Knee against hands, hold', 'Knee against hands, slow'],
-    tips: ['Lift the knee, push it down with your palms while the knee resists. Count per leg.', 'Hold the pressure 3 seconds per rep.', 'Up and down 3 seconds each, hands pressing the whole time.'] },
-  { id: 'lungeknee', perLeg: true, mult: 1, names: ['Reverse lunge + knee up', 'Reverse lunge + knee up, paused', 'Reverse lunge + jump knee'],
-    tips: ['Step back into a lunge, both knees at 90°, drive the back leg forward into a knee raise. Count per leg.', 'Hold 1 second at the top on one leg.', 'Jump up out of the lunge with the knee. Land softly.'] },
+  { id: 'squatknee', perLeg: false, mult: 1, names: ['Squat + knee to elbow', 'Squat + knee to elbow, paused', 'Jump squat + knee to elbow'],
+    tips: ['Hands behind head. Squat to parallel, rising lift the knee to the opposite elbow. Alternate sides, count the total.', 'Pause 2 seconds at the bottom, knee-elbow touch without jerking.', 'Small jump out of the squat, land and go straight to knee-elbow.'] },
+  { id: 'kneeclap', perLeg: false, mult: 1, names: ['Knee raise with a clap', 'High knee with a clap', 'Fast knees with a clap'],
+    tips: ['Standing, lift the knee to waist height and clap under it. Count the total, both legs together.', 'Knee above the waist, hold 1 second at the top.', 'Running-in-place tempo, clap under every knee.'] },
+  { id: 'sidecrunch', perLeg: false, mult: 1, names: ['Side crunch: elbow to knee', 'Side crunch, paused', 'Side crunch on one leg'],
+    tips: ['Hands behind head. Lift the knee sideways and lean into it, touch with the same-side elbow. Count the total, both sides together.', 'Hold the touch 2 seconds.', 'All reps on one side without putting the foot down.'] },
+  { id: 'kneepush', perLeg: false, mult: 1, names: ['Knee against hands', 'Knee against hands, hold', 'Knee against hands, slow'],
+    tips: ['Lift the knee, push it down with your palms while the knee resists. Count the total, both legs together.', 'Hold the pressure 3 seconds per rep.', 'Up and down 3 seconds each, hands pressing the whole time.'] },
+  { id: 'lungeknee', perLeg: false, mult: 1, names: ['Reverse lunge + knee up', 'Reverse lunge + knee up, paused', 'Reverse lunge + jump knee'],
+    tips: ['Step back into a lunge, both knees at 90°, drive the back leg forward into a knee raise. Count the total, both legs together.', 'Hold 1 second at the top on one leg.', 'Jump up out of the lunge with the knee. Land softly.'] },
   { id: 'pushup', perLeg: false, mult: 1, names: ['Knee push-ups', 'Classic push-ups', 'Push-ups with a pause'],
     tips: ['Knees and palms, hands slightly wider than shoulders, straight line knees to head, elbows at 45°.', 'On your toes, body a straight plank.', 'Hold 2 seconds at the bottom, then drive up.'] },
   { id: 'glutebridge', perLeg: false, mult: 1, names: ['Glute bridge', 'Glute bridge, paused', 'Single-leg glute bridge'],
-    tips: ['On your back, feet near hips. Lift the hips with the glutes to a straight line, no arching.', 'Squeeze at the top and hold 2 seconds.', 'One leg up, lift on the other. Count per leg.'] }
+    tips: ['On your back, feet near hips. Lift the hips with the glutes to a straight line, no arching.', 'Squeeze at the top and hold 2 seconds.', 'One leg up, lift on the other. Count the total, both legs together.'] }
 ];
 // custom exercises described in Kaloria live in the morning profile (M.custom)
-const customEX = (M) => (Array.isArray(M && M.custom) ? M.custom : []).filter((c) => c && c.id).map((c) => ({ id: c.id, custom: true, perLeg: !!c.perLeg, mult: Number(c.mult) || 1, unit: c.unit === 'sec' ? 'sec' : 'reps',
+const customEX = (M) => (Array.isArray(M && M.custom) ? M.custom : []).filter((c) => c && c.id).map((c) => ({ id: c.id, custom: true, perLeg: false, mult: Number(c.mult) || 1, unit: c.unit === 'sec' ? 'sec' : 'reps',
   names: (c.names_en && c.names_en.length ? c.names_en : c.names && c.names.length ? c.names : [c.name || 'Exercise']), tips: (c.tips && c.tips.length ? c.tips : ['']) }));
 const exAll = () => EX_BASE.concat(customEX(S.d && S.d.morning));
 const DEFAULT_ACTIVE = ['tyson'];
