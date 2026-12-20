@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.19.1';
+const VERSION = '1.19.2';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -743,7 +743,9 @@ function habitsBig() {
     let cells = '';
     for (let w = 0; w < HAB_WEEKS; w++) for (let d = 0; d < 7; d++) {
       const k = addDays(start, w * 7 + d), n = `<small>${parseDay(k).getDate()}</small>`;
-      cells += k > t ? `<i class="hcell fut">${n}</i>` : habCell(h.cell(k), k === t ? 'outline:1.5px solid var(--text);outline-offset:-1px;' : '').replace(/<\/i>$/, n + '</i>');
+      const x = h.cell(k), lbl = `${h.name}, ${parseDay(k).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}: ${x?.t || 'нет данных'} — открыть день`;
+      cells += k > t ? `<i class="hcell fut">${n}</i>` : habCell(x, k === t ? 'outline:1.5px solid var(--text);outline-offset:-1px;' : '')
+        .replace('<i class="hcell', `<button type="button" data-act="hday" data-h="${h.id}" data-k="${k}" aria-label="${esc(lbl)}" class="hcell`).replace(/<\/i>$/, n + '</button>');
     }
     const s = habitStats(h);
     const sub = h.id === 'gym' ? `${s.total} тренировок за ${HAB_WEEKS} недель · ≈${(s.total / HAB_WEEKS).toFixed(1).replace('.', ',')} в неделю`
@@ -803,7 +805,7 @@ function viewMorning() {
     ${sportSeg()}
     ${isToday ? recoveryHint() : ''}
     <header class="head"><div><div class="eyebrow">${esc(parseDay(k0).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>${isToday ? 'Утро' : k0 === addDays(today, -1) ? 'Вчера' : 'Утро ' + parseDay(k0).getDate()}</h1></div>
-      <div class="btns"><button class="round" data-act="mprev" aria-label="Предыдущий день" ${k0 <= addDays(today, -13) ? 'disabled' : ''}>${I.left}</button>
+      <div class="btns"><button class="round" data-act="mprev" aria-label="Предыдущий день" ${k0 <= addDays(today, -(HAB_WEEKS * 7 - 1)) ? 'disabled' : ''}>${I.left}</button>
       <button class="round" data-act="mnext" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
     ${isToday ? '' : '<p class="foot" style="margin:-6px 0 0">Прошедший день — отмечай задним числом. Если сделал, уровень вырастет сразу, а сегодняшний план пересчитается.</p>'}
     <section class="card" style="display:flex;justify-content:space-between;gap:12px">
@@ -2053,6 +2055,13 @@ const actions = {
   async munskip() { const D = morningLog(curMorningKey()); for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; render(); await saveMorning(); },
   async mundo(el) { const k = curMorningKey(), D = morningLog(k), id = el.dataset.ex, wasOk = D.res[id] === 'ok'; delete D.res[id]; D.sets[id] = 0; retroApply(k, id, wasOk); D.closed = false; render(); await saveMorning(); },
   mday(el) { S.mday = el.dataset.k; render(); },
+  // клетка календаря привычек → этот день там, где его отмечают
+  async hday(el) {
+    const k = el.dataset.k, h = el.dataset.h, today = dayKey();
+    if (h === 'alc') { S.day = k; S.followToday = k === today; S.tab = 'today'; render(); window.scrollTo(0, 0); await refreshDay(); return; }
+    if (h === 'gym') { S.sport = 'gym'; S.gday = k === today ? null : k; } else { S.sport = 'morning'; S.mday = k === today ? null : k; }
+    await actions.tab({ dataset: { tab: 'morning' } });
+  },
   mprev() { S.mday = addDays(curMorningKey(), -1); render(); },
   mnext() { const n = addDays(curMorningKey(), 1); S.mday = n >= dayKey() ? null : n; render(); },
   mtip(el) { S.mtip = S.mtip === el.dataset.ex ? null : el.dataset.ex; render(); },

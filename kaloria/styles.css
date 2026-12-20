@@ -419,3 +419,6 @@ label.scanbtn svg { width: 22px; height: 22px; }
 .hmap7 .hcell { height: 30px; border-radius: 7px; display: flex; align-items: flex-start; justify-content: flex-end; padding: 3px 5px; }
 .hmap7 .hcell small { font-size: 10px; line-height: 1; color: rgba(0, 0, 0, .42); font-variant-numeric: tabular-nums; }
 .hmap7 .hcell.fut small { color: var(--text3, rgba(60, 60, 67, .3)); }
+button.hcell { border: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+button.hcell:active { transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) { button.hcell { transition: none; } }
