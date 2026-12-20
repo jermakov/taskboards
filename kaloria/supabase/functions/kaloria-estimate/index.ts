@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model: Deno.env.get("ANTHROPIC_MODEL") || "claude-haiku-5-5",
-      max_tokens: 2500,
+      max_tokens: 4000,
       messages: [{ role: "user", content: images.length ? [
         ...images.map((data: string) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })),
         { type: "text", text: `На фото — еда, которую человек съел (${images.length} шт.). Определи блюда и оцени вес порций по фото: размер тарелки, приборы, толщина кусков. Если на фото еда не съедена целиком — учитывай слова человека. Если текст противоречит фото, верь тексту. Если на фото не еда — напиши это в unclear.\n\n` + prompt(text || "(описания нет — только фото)", ref) },
@@ -208,7 +208,29 @@ Deno.serve(async (req) => {
   if (!r.ok) return json({ error: "llm", message: await apiError(r) }, 502);
   const out = await r.json();
   const raw = (out.content ?? []).map((c: any) => c.text ?? "").join("");
-  const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
-  try { return json(clean(JSON.parse(raw.slice(a, b + 1)))); }
-  catch { return json({ error: "parse", message: "Не получилось разобрать ответ. Попробуй переформулировать." }, 502); }
+  const parsed = parseLoose(raw);
+  if (parsed) return json(clean(parsed));
+  console.error("estimate parse failed", out.stop_reason, raw.length, raw.slice(0, 400));
+  // second try: ask the model to repair its own answer into strict JSON
+  try {
+    const r2 = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: Deno.env.get("ANTHROPIC_MODEL") || "claude-haiku-5-5", max_tokens: 4000, messages: [{ role: "user", content:
+        `Перепиши этот ответ в строго валидный JSON того же формата (объект с полями items и unclear), без пояснений и без markdown. Если ответ оборван — допиши недостающие позиции по смыслу.\n\n${raw.slice(0, 12000)}` }] }),
+    });
+    if (r2.ok) { const o2 = await r2.json(); const p2 = parseLoose((o2.content ?? []).map((c: any) => c.text ?? "").join("")); if (p2) return json(clean(p2)); }
+  } catch (e) { console.error("estimate repair failed", e); }
+  return json({ error: "parse", message: "Не получилось разобрать ответ. Попробуй ещё раз или разбей список на две части." }, 502);
 });
+
+// tolerant JSON: strips code fences, trailing commas and text around the object
+function parseLoose(raw: string): any {
+  const t = raw.replace(/```(?:json)?/gi, "");
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  const s = t.slice(a, b + 1);
+  for (const v of [s, s.replace(/,\s*([}\]])/g, "$1")]) { try { return JSON.parse(v); } catch { /* next */ } }
+  return null;
+}
+

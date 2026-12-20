@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.9.4';
+const VERSION = '1.9.5';
 const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'links' ? S.tab === 'links' : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
@@ -191,7 +191,7 @@ function gymToday() {
 const morningGet = () => sb.rpc('kaloria_morning_get').then((r) => ({ error: r.error, data: r.data && r.data.levels ? { state: r.data } : null }));
 const morningPut = (state) => sb.rpc('kaloria_morning_put', { p_state: state });
 /* ---------- Kaloria › Sport › Morning — same data and rules as Kaloria (kaloria_morning) ---------- */
-const EX = [
+const EX_BASE = [
   { id: 'tyson', perLeg: false, mult: 1, names: ['Tyson push-ups', 'Tyson with a pause at the bottom', 'Tyson with a clap'],
     tips: ['Classic: on your fists, body straight as a plank, fast tempo down and up. Sore wrists — do them on your palms.', 'Hold 1 second at the bottom, chest 2–3 cm from the floor.', 'Explosive push, clap, soft landing on bent arms.'] },
   { id: 'climber', perLeg: true, mult: 1, names: ['Mountain climbers', 'Cross-body climbers', 'Climbers with a push-up'],
@@ -215,6 +215,10 @@ const EX = [
   { id: 'glutebridge', perLeg: false, mult: 1, names: ['Glute bridge', 'Glute bridge, paused', 'Single-leg glute bridge'],
     tips: ['On your back, feet near hips. Lift the hips with the glutes to a straight line, no arching.', 'Squeeze at the top and hold 2 seconds.', 'One leg up, lift on the other. Count per leg.'] }
 ];
+// custom exercises described in Kaloria live in the morning profile (M.custom)
+const customEX = (M) => (Array.isArray(M && M.custom) ? M.custom : []).filter((c) => c && c.id).map((c) => ({ id: c.id, custom: true, perLeg: !!c.perLeg, mult: Number(c.mult) || 1, unit: c.unit === 'sec' ? 'sec' : 'reps',
+  names: (c.names_en && c.names_en.length ? c.names_en : c.names && c.names.length ? c.names : [c.name || 'Exercise']), tips: (c.tips && c.tips.length ? c.tips : ['']) }));
+const exAll = () => EX_BASE.concat(customEX(S.d && S.d.morning));
 const DEFAULT_ACTIVE = ['tyson'];
 const START_LEVEL = 5;
 const addK = (k, n) => iso(addDays(parse(k), n));
@@ -225,7 +229,7 @@ const mState = () => {
   const M = d.morning; M.levels ||= {}; M.variants ||= {}; M.log ||= {};
   return M;
 };
-const activeEX = (M) => EX.filter((ex) => (M.active || DEFAULT_ACTIVE).includes(ex.id));
+const activeEX = (M) => exAll().filter((ex) => (M.active || DEFAULT_ACTIVE).includes(ex.id));
 const planIds = (d) => Object.keys((d && d.plan) || {});
 const dayFull = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res && (d.res[id] === 'ok' || d.res[id] === 'fail'));
 const daySkipped = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res && d.res[id] === 'skip');
@@ -241,7 +245,7 @@ function ensureMorning(M, k = TODAY) {
   if (M.log[k]) return M.log[k];
   const prevKey = Object.keys(M.log).filter((d) => d < k).sort().pop();
   const prev = prevKey && M.log[prevKey];
-  for (const ex of EX) {
+  for (const ex of exAll()) {
     if (M.levels[ex.id] == null) M.levels[ex.id] = START_LEVEL;
     if (M.variants[ex.id] == null) M.variants[ex.id] = 0;
     // next day's level = previous day's planned level (+1 if done): same result in every app, no double bumps
@@ -271,7 +275,7 @@ function morningLog(M, k) {
   return M.log[k];
 }
 function bumpLevel(M, id, dir) {
-  const ex = EX.find((e) => e.id === id); if (!ex) return;
+  const ex = exAll().find((e) => e.id === id); if (!ex) return;
   M.levels[id] = (M.levels[id] ?? START_LEVEL) + dir;
   if (dir > 0 && M.levels[id] > 35 && M.variants[id] < ex.names.length - 1) { M.variants[id] += 1; M.levels[id] = 10; }
   M.levels[id] = Math.max(1, Math.min(35, M.levels[id]));
@@ -359,10 +363,10 @@ function viewMorningBlock() {
     const cls = daySkipped(d) ? 'skip' : ids.length && n === ids.length ? 'full' : f > 0 ? 'part' : '';
     return `<button class="dstrip ${cls} ${k === TODAY ? 'today' : ''} ${k === k0 ? 'sel' : ''}" data-mday="${k}" aria-label="${fmtD(k)}"><i></i><small>${parse(k).getDate()}</small></button>`;
   }).join('');
-  const exCards = EX.filter((ex) => D.plan[ex.id]).map((ex) => {
+  const exCards = exAll().filter((ex) => D.plan[ex.id]).map((ex) => {
     const pl = D.plan[ex.id], done = D.sets[ex.id] || 0, res = D.res[ex.id];
     const name = ex.names[pl.variant] || ex.names[0];
-    const unit = ex.perLeg ? ' per leg' : '';
+    const unit = (ex.unit === 'sec' ? ' sec' : '') + (ex.perLeg ? ' per leg' : '');
     const planTxt = pl.sets > 1 ? `${pl.sets} × ${pl.reps}${unit}` : `${pl.reps}${unit}`;
     const chips = Array.from({ length: pl.sets }, (_, i) => `<button class="setchip ${i < done ? 'on' : ''}" data-mact="mset" data-ex="${ex.id}" data-i="${i}" ${res ? 'disabled' : ''} aria-label="Set ${i + 1}">${i < done ? ICON.check : pl.reps}</button>`).join('');
     return `<section class="excard ${res || ''}">
@@ -727,7 +731,7 @@ function viewHealth() {
   };
   const habits = habit('Mornings', '#9A6400', ICON.sun, morCell, [['#97C459', 'Done'], ['#C9E2A6', 'Partly'], ['repeating-linear-gradient(135deg,#F8D9AE 0 3px,transparent 3px 6px)', 'Skipped'], ['#F6E7CF', 'Missed']],
       { big: (t) => t + `<span class="muted small"> ${t === 1 ? 'day' : 'days'}</span>`, sub: (r, b, t) => `${r}-day streak · best ${b} · ${t} done in ${WEEKS} weeks` })
-    + habit('Activity', '#1F5FA0', ICON.gym, gymCell, [['#639922', 'Cardio + Alpha'], ['#97C459', 'Workout or Move goal'], ['#DCE8F5', 'No workout']],
+    + habit('Sport', '#1F5FA0', ICON.gym, gymCell, [['#639922', 'Cardio + Alpha'], ['#97C459', 'Workout or Move goal'], ['#DCE8F5', 'No workout']],
       { big: (t) => t + `<span class="muted small"> ${t === 1 ? 'session' : 'sessions'}</span>`, sub: (r, b, t) => { const wk = gFirst ? Math.max(1, Math.ceil((parse(TODAY) - parse(gFirst)) / 864e5 / 7)) : 1; return `${t} ${t === 1 ? 'session' : 'sessions'} · ≈${(t / Math.min(wk, WEEKS)).toFixed(1)} per week`; } })
     + habit('Alcohol-free', 'var(--green)', ICON.glass, alcCell, [['#4CD964', 'Clean day'], ['#F8C27E', 'Drank'], ['#EFEFF4', 'Not logged']],
       { big: (t, k) => (k ? Math.round(t / k * 100) : '—') + '<span class="muted small"> %</span>', sub: (r, b, t, k) => `${r}-day streak · best ${b} · ${t} clean of ${k} logged` });
@@ -942,7 +946,7 @@ function viewKcal() {
     ${Object.entries(K_MEALS).map(([id, [nm, l, bg, ink]]) => { const list = byMeal[id] || []; const kc = list.reduce((t, e) => t + Number(e.kcal || 0), 0);
       return `<a class="kmeal2" href="../kaloria/"><span class="badge" style="background:${bg};color:${ink}">${l}</span><span class="grow"><b>${nm}</b><span class="s">${list.length ? esc(list.map((e) => e.name).join(', ')) : 'Nothing yet'}</span></span><span class="kc">${list.length ? num(kc) : '—'}</span><span class="kplus2">${KI.plus}</span></a>`; }).join('')}
     <div class="ksec"><h2>Habits</h2><span class="kmut">last 7 days</span></div>
-    <section class="kcard"><div class="h7">${hrow('Mornings', morCell)}${hrow('Activity', gymCell)}${hrow('Alcohol-free', alcCell)}</div></section>
+    <section class="kcard"><div class="h7">${hrow('Mornings', morCell)}${hrow('Sport', gymCell)}${hrow('Alcohol-free', alcCell)}</div></section>
     <button class="ksecondary" data-tab="health" data-full="1">Biomarkers and trends</button>
   </div>`;
 }
@@ -959,7 +963,7 @@ function coachItems() {
   const set = S.d.kset || {}, M = metricsBy();
   if (D) {
     const ids = planIds(D), left = ids.filter((id) => !D.res[id]);
-    const pl = (id) => D.plan[id], ex = (id) => EX.find((e) => e.id === id);
+    const pl = (id) => D.plan[id], ex = (id) => exAll().find((e) => e.id === id) || { names: [id] };
     out.push({ k: 'Morning set', done: dayFull(D) || daySkipped(D), v: dayFull(D) ? 'done' : daySkipped(D) ? 'skipped' : left.map((id) => (pl(id).sets > 1 ? pl(id).sets + '×' : '') + pl(id).reps + ' ' + (ex(id).names[pl(id).variant || 0] || ex(id).names[0]).toLowerCase()).join(', ') });
   }
   const steps = (M.steps || {})[TODAY], goal = set.steps_goal || 10000;

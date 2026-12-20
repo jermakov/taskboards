@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -399,7 +399,7 @@ async function loadMorning() {
 }
 
 /* ---------- morning routine ---------- */
-const EX = [
+const EX_BASE = [
   { id: 'tyson', perLeg: false, mult: 1, names: ['Отжимания Тайсона', 'Тайсон с паузой внизу', 'Тайсон с хлопком'],
     tips: ['Классически — на кулаках, корпус прямой как доска, быстрый темп вниз-вверх. Болят запястья — делай на ладонях.', 'Внизу задержись на 1 секунду, грудь в 2–3 см от пола.', 'Взрывной толчок, хлопок, мягкое приземление на согнутые руки.'] },
   { id: 'climber', perLeg: true, mult: 1, names: ['Скалолаз', 'Скалолаз крест-накрест', 'Скалолаз с отжиманием'],
@@ -423,8 +423,12 @@ const EX = [
   { id: 'glutebridge', perLeg: false, mult: 1, names: ['Ягодичный мостик', 'Ягодичный мостик с паузой', 'Ягодичный мостик на одной ноге'],
     tips: ['Лёжа на спине, стопы у таза на ширине бёдер. Поднимай таз за счёт ягодиц до прямой линии колени–таз–плечи, поясницу не прогибай.', 'Наверху сожми ягодицы и держи 2 секунды.', 'Одна нога вытянута вверх, поднимай таз на опорной. Счёт на каждую ногу.'] },
 ];
+// свои упражнения из описания: хранятся в профиле Утра (M.custom), видны во всех трёх приложениях
+const customEX = (M) => (Array.isArray(M?.custom) ? M.custom : []).filter((c) => c && c.id).map((c) => ({ id: c.id, custom: true, perLeg: !!c.perLeg, mult: Number(c.mult) || 1, unit: c.unit === 'sec' ? 'sec' : 'reps',
+  names: c.names?.length ? c.names : [c.name || 'Упражнение'], tips: c.tips?.length ? c.tips : [c.tip || ''] }));
+const exAll = () => [...EX_BASE, ...customEX(S.P?.morning)];
 const DEFAULT_ACTIVE = ['tyson'];
-const activeEX = () => EX.filter((ex) => (S.P.morning.active || DEFAULT_ACTIVE).includes(ex.id));
+const activeEX = () => exAll().filter((ex) => (S.P.morning.active || DEFAULT_ACTIVE).includes(ex.id));
 const planIds = (d) => Object.keys(d?.plan || {});
 const dayFull = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res?.[id] === 'ok' || d.res?.[id] === 'fail');
 const daySkipped = (d) => !!d && planIds(d).length > 0 && planIds(d).every((id) => d.res?.[id] === 'skip');
@@ -442,7 +446,7 @@ function morningLog(k) {
   return M.log[k];
 }
 function bumpLevel(id, dir) {
-  const M = S.P.morning, ex = EX.find((e) => e.id === id); if (!ex) return;
+  const M = S.P.morning, ex = exAll().find((e) => e.id === id); if (!ex) return;
   M.levels[id] = (M.levels[id] ?? START_LEVEL) + dir;
   if (dir > 0 && M.levels[id] > 35 && M.variants[id] < ex.names.length - 1) { M.variants[id] += 1; M.levels[id] = 10; }
   M.levels[id] = Math.max(1, Math.min(35, M.levels[id]));
@@ -475,7 +479,7 @@ function ensureMorning(k = dayKey()) {
   // apply results of the most recent previous log to levels
   const prevKey = Object.keys(M.log).filter((d) => d < k).sort().pop();
   const prev = prevKey && M.log[prevKey];
-  for (const ex of EX) {
+  for (const ex of exAll()) {
     M.levels[ex.id] ??= START_LEVEL; M.variants[ex.id] ??= 0;
     // уровень нового дня выводится из плана предыдущего дня (+1, если сделал), а не из общего счётчика:
     // так Kaloria, My Day и Таски-Доски получают один и тот же план и не повышают уровень дважды
@@ -538,7 +542,7 @@ function nextAlpha(k) {
   return last ? addDays(last[0], 3) : null;
 }
 const curGymKey = () => S.gday || dayKey();
-const sportSeg = () => `<div class="seg" style="grid-template-columns:1fr 1fr;height:36px;margin:0 0 14px"><button class="${S.sport !== 'gym' ? 'on' : ''}" data-act="sport" data-v="morning">Утро</button><button class="${S.sport === 'gym' ? 'on' : ''}" data-act="sport" data-v="gym">Активность</button></div>`;
+const sportSeg = () => `<div class="seg" style="grid-template-columns:1fr 1fr;height:36px;margin:0 0 14px"><button class="${S.sport !== 'gym' ? 'on' : ''}" data-act="sport" data-v="morning">Утро</button><button class="${S.sport === 'gym' ? 'on' : ''}" data-act="sport" data-v="gym">Спорт</button></div>`;
 function viewGym() {
   ensureHabits();
   const today = dayKey(), k = curGymKey(), isToday = k === today, d = gymDay(k, false);
@@ -552,6 +556,8 @@ function viewGym() {
     if (t === 'interval') return `<div class="grow2"><div class="gname">${n} <span class="muted">· ${cardioMin(t, c)} мин</span></div>${st(t, 'run', c.run, 'мин бег', 1, 'Бег')}${st(t, 'walk', c.walk, 'мин шаг', 1, 'Шаг')}${st(t, 'reps', c.reps, 'повт.', 1, 'Повторы')}</div>`;
     return `<div class="grow2"><div class="gname">${n}</div>${st(t, 'min', c.min, 'мин', 5, 'Минуты')}</div>`;
   }).join('');
+  const xrows = Object.entries(C).filter(([t]) => isXAct(t)).map(([t, c]) => `<div class="grow2"><div class="gname" style="display:flex;justify-content:space-between;align-items:center">${esc(c.name || t.slice(2))}<button class="link" data-act="gxdel" data-t="${esc(t)}" style="font-size:15px;color:var(--text2)">Убрать</button></div>${st(esc(t), 'min', c.min, 'мин', 5, esc(c.name || ''))}</div>`).join('');
+  const recent = recentActs(k);
   const alpha = ALPHA.map(([, n], i) => {
     const a = d?.alpha?.[i] || { kg: alphaSuggest(k, i).kg, reps: 0 }, sg = alphaSuggest(k, i);
     const badge = a.reps >= 14 ? '<span class="gok">14+ ✓</span>' : a.reps > 0 ? '<span class="gok">✓</span>' : sg.up ? `<span class="gup">↑ +5% к ${kg1(sg.from)}</span>` : '';
@@ -566,17 +572,66 @@ function viewGym() {
     : nx && done > 0 ? `<p class="foot" style="margin:8px 0 0">Следующая Alpha — не раньше ${esc(parseDay(nx).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }))}.</p>` : '';
   return `<main class="view">
     ${sportSeg()}
-    <header class="head"><div><div class="eyebrow">${esc(parseDay(k).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>Активность</h1></div>
+    <header class="head"><div><div class="eyebrow">${esc(parseDay(k).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>Спорт</h1></div>
       <div class="btns"><button class="round" data-act="gprev" aria-label="Предыдущий день">${I.left}</button>
       <button class="round" data-act="gnext" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
     <section class="card gcard"><div class="ghead"><b>Кардио</b><span class="muted">${mins ? mins + ' мин' : 'выбери вид'}</span></div>
-      <div class="chips gchips">${chips}</div>${rows}${whoopWorkouts(k)}</section>
+      <div class="chips gchips">${chips}</div>${rows}${xrows}${whoopWorkouts(k)}</section>
+    <section class="card gcard"><div class="ghead"><b>Добавить занятие</b><span class="muted">словами или голосом</span></div>
+      <label class="sr" for="actText">Чем занимался</label>
+      <textarea id="actText" class="mtext" style="min-height:70px" data-in="acttext" placeholder="Например: час тенниса, 30 минут плавания, йога 20 минут">${esc(S.actText || '')}</textarea>
+      <div class="mrow">${SR ? `<button type="button" class="micbtn" data-act="dictate" data-t="actText" aria-pressed="false">${I.mic}<span>Надиктовать</span></button>` : ''}
+        <button type="button" class="link b" data-act="gxadd" style="margin-left:auto;font-size:17px">Добавить</button></div>
+      <div id="actErr"></div>
+      ${recent.length ? `<div class="ghead" style="margin-top:10px"><b>Недавние</b><span class="muted">в одно касание</span></div>
+      <div class="list" style="margin:0">${recent.map((r) => `<button class="row" data-act="gxrecent" data-t="${esc(r.t)}"><span class="grow"><span class="t">${esc(r.name)}</span><span class="s">${r.min} мин · ${esc(parseDay(r.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))}</span></span><span style="color:var(--blue);display:flex">${I.plusC}</span></button>`).join('')}</div>` : ''}
+    </section>
     <section class="card gcard"><div class="ghead"><b>6× Alpha</b><span class="muted">${done}/6</span></div>
       <p class="foot" style="margin:0 0 6px">1 подход на тренажёр · 10–14 повторов до отказа · 5 с на повтор (3 с вниз) · без отдыха между тренажёрами. 14+ повторов два раза подряд → +5% веса.</p>
       ${alpha}${rest}</section>
   </main>`;
 }
+// свои занятия (теннис, плавание…) лежат в том же cardio дня под ключом «x:название» — их минуты и цвет дня считаются как кардио во всех приложениях
+const isXAct = (t) => t.startsWith('x:');
+const xKey = (name) => 'x:' + String(name).trim().toLowerCase();
+const CARDIO_ALL = () => new Set(CARDIO.map(([t]) => t));
+function recentActs(k) {
+  const L = gymState().log, cur = L[k]?.cardio || {}, seen = new Set(), out = [];
+  for (const day of Object.keys(L).sort().reverse()) {
+    for (const [t, c] of Object.entries(L[day]?.cardio || {})) {
+      const name = isXAct(t) ? c.name || t.slice(2) : (CARDIO.find(([x]) => x === t)?.[1]);
+      if (!name || t === 'interval' || seen.has(t) || cur[t]) continue;
+      seen.add(t); out.push({ t, name, min: cardioMin(t, c), day, c });
+    }
+    if (out.length >= 8) break;
+  }
+  return out.slice(0, 8);
+}
 const gymActions = {
+  async gxadd(el) {
+    dictStop();
+    const text = ($('#actText')?.value || S.actText || '').trim(); S.actText = text;
+    if (text.length < 3) return toast('Опиши, чем занимался');
+    el.disabled = true; el.textContent = 'Разбираю…';
+    const { data, error } = await sb.functions.invoke('kaloria-coach', { body: { mode: 'activity', text } });
+    el.disabled = false; el.textContent = 'Добавить';
+    let msg = '';
+    if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= 'Не получилось разобрать. Попробуй ещё раз.'; }
+    else if (!data?.items?.length) msg = data?.unclear || 'Не понял, что за занятие. Назови вид и сколько минут.';
+    if (msg) { const e2 = $('#actErr'); if (e2) e2.innerHTML = `<p class="foot" style="color:var(--orange);margin:6px 0 0">${esc(msg)}</p>`; return; }
+    const k = curGymKey(), d = gymDay(k, true);
+    for (const x of data.items) {
+      if (x.type && CARDIO_ALL().has(x.type)) d.cardio[x.type] = { ...cardioLast(k, x.type), min: x.min };
+      else d.cardio[xKey(x.name)] = { name: x.name, min: x.min };
+    }
+    S.actText = ''; render(); await saveSport();
+    toast('Добавлено: ' + data.items.map((x) => `${x.name} ${x.min} мин`).join(', '));
+  },
+  async gxrecent(el) {
+    const k = curGymKey(), r = recentActs(k).find((x) => x.t === el.dataset.t); if (!r) return;
+    gymDay(k, true).cardio[r.t] = JSON.parse(JSON.stringify(r.c)); render(); await saveSport(); toast(`${r.name} · ${r.min} мин`);
+  },
+  async gxdel(el) { const d = gymDay(curGymKey(), true); delete d.cardio[el.dataset.t]; render(); await saveSport(); },
   sport(el) { S.sport = el.dataset.v; render(); },
   gprev() { S.gday = addDays(curGymKey(), -1); render(); },
   gnext() { const n = addDays(curGymKey(), 1); S.gday = n >= dayKey() ? null : n; render(); },
@@ -646,7 +701,7 @@ function morCell(k) {
 }
 const HABITS = [
   { id: 'mor', name: 'Утро', color: '#BA7517', icon: 'sun', cell: morCell, ok: (x) => x?.t === 'сделано' },
-  { id: 'gym', name: 'Активность', color: '#378ADD', icon: 'gym', cell: gymCell, ok: (x) => x && x.c !== HAB_TINT.gym },
+  { id: 'gym', name: 'Спорт', color: '#378ADD', icon: 'gym', cell: gymCell, ok: (x) => x && x.c !== HAB_TINT.gym },
   { id: 'alc', name: 'Алкоголь', color: '#A32D2D', icon: 'glass', cell: alcCell, ok: (x) => x?.t === 'трезвый' },
 ];
 const habCell = (x, extra = '') => `<i class="hcell${x ? '' : ' hnone'}" style="${x ? `background:${x.c};` : ''}${extra}"${x ? ` title="${esc(x.t)}"` : ''}></i>`;
@@ -663,7 +718,7 @@ function habitsCard() {
   return `<button class="card habits" data-act="tab" data-tab="stats" aria-label="Последние 7 дней — открыть аналитику">
     <div class="hhead"><b>Последние 7 дней</b><span style="color:var(--blue)">Аналитика ›</span></div>
     <div class="hgrid"><span></span>${head}<span></span>${rows}</div>
-    <div class="hfoot muted">Алкоголь: трезвых из отмеченных · Активность: тренировок · Утро: сделано</div></button>`;
+    <div class="hfoot muted">Алкоголь: трезвых из отмеченных · Спорт: тренировок · Утро: сделано</div></button>`;
 }
 function habitStats(h) {
   const t = dayKey(); let cur = 0, best = 0, run = 0, total = 0, known = 0;
@@ -725,10 +780,10 @@ function viewMorning() {
     const cls = daySkipped(d) ? 'skip' : ids.length && n === ids.length ? 'full' : f > 0 ? 'part' : '';
     return `<button class="dstrip ${cls} ${k === today ? 'today' : ''} ${k === k0 ? 'sel' : ''}" data-act="mday" data-k="${k}" aria-label="${parseDay(k).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}"><i></i><small>${parseDay(k).getDate()}</small></button>`;
   }).join('');
-  const exCards = EX.filter((ex) => D.plan[ex.id]).map((ex) => {
+  const exCards = exAll().filter((ex) => D.plan[ex.id]).map((ex) => {
     const pl = D.plan[ex.id], done = D.sets[ex.id] || 0, res = D.res[ex.id];
     const name = ex.names[pl.variant] || ex.names[0];
-    const unit = ex.perLeg ? ' на каждую ногу' : '';
+    const unit = (ex.unit === 'sec' ? ' сек' : '') + (ex.perLeg ? ' на каждую ногу' : '');
     const planTxt = pl.sets > 1 ? `${pl.sets} × ${pl.reps}${unit}` : `${pl.reps}${unit}`;
     const chips = Array.from({ length: pl.sets }, (_, i) => `<button class="setchip ${i < done ? 'on' : ''}" data-act="mset" data-ex="${ex.id}" data-i="${i}" ${res ? 'disabled' : ''} aria-label="Подход ${i + 1}">${i < done ? I.check : `${pl.reps}`}</button>`).join('');
     return `<section class="excard ${res === 'ok' ? 'ok' : res === 'fail' ? 'fail' : res === 'skip' ? 'skip' : ''}">
@@ -771,8 +826,14 @@ function viewMorning() {
         ${activeEX().length > 1 ? `<button class="round" data-act="mtoggle" data-ex="${ex.id}" aria-label="Убрать из рутины" style="color:var(--red)">${I.minus}</button>` : ''}</div>`).join('')}
     </div>
     <div class="caption">Добавить упражнение</div>
-    <div class="list">${EX.filter((ex) => !activeEX().includes(ex)).map((ex) => `<button class="row" data-act="mtoggle" data-ex="${ex.id}"><span class="grow"><span class="t">${ex.names[0]}</span><span class="s">${esc(ex.tips[0].split('.')[0])}</span></span><span style="color:var(--blue);display:flex">${I.plusC}</span></button>`).join('')}</div>
-    <p class="foot">Новое упражнение появится в плане с завтрашнего утра, со старта 5 повторов. Сделал всё — завтра +1. Не дожал — тот же уровень. «Пропустил» — уровень не меняется, только серия начинается заново. После 20 повторов — 2 подхода, потом 3, потом упражнение усложняется.</p>
+    <div class="card" style="padding:12px">
+      <label class="sr" for="exText">Опиши упражнение</label>
+      <textarea id="exText" class="mtext" style="min-height:84px" data-in="extext" placeholder="Опиши своими словами: «выпады назад», «планка на локтях», «подъёмы на носки на одной ноге»">${esc(S.exText || '')}</textarea>
+      <div class="mrow">${SR ? `<button type="button" class="micbtn" data-act="dictate" data-t="exText" aria-pressed="false">${I.mic}<span>Надиктовать</span></button>` : ''}
+        <button type="button" class="link b" data-act="exadd" style="margin-left:auto;font-size:17px">Добавить</button></div>
+    </div>
+    <div id="exErr"></div>
+    <p class="foot">Kaloria разберёт описание: узнает упражнение из базы или заведёт новое — с техникой и тремя ступенями усложнения. Оно появится в плане с завтрашнего утра, со старта 5 повторов (упражнения на время — 15 секунд). Сделал всё — завтра +1. Не дожал — тот же уровень. «Пропустил» — уровень не меняется, только серия начинается заново. После 20 повторов — 2 подхода, потом 3, потом упражнение усложняется.</p>
   </main>`;
 }
 
@@ -910,13 +971,14 @@ async function shrinkImage(file, max = 1600) {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let dict = null;
 function dictStop() { try { dict?.stop(); } catch { /* already stopped */ } }
-function dictate() {
+function dictate(id = 'mText') {
   if (dict) return dictStop();
-  const ta = $('#mText'); if (!ta || !SR) return;
+  const ta = $('#' + id); if (!ta || !SR) return;
   const sh = top(), base = ta.value.trim() ? ta.value.replace(/\s*$/, ' ') : '';
   const r = new SR(); r.lang = 'ru-RU'; r.interimResults = true; r.continuous = true;
-  r.onresult = (e) => { let t = ''; for (const x of e.results) t += x[0].transcript; const el = $('#mText'); if (el && top() === sh) { el.value = base + t.trim(); sh.text = el.value; } };
-  const btn = () => { const b = $('[data-act="dictate"]'); if (b) { b.classList.toggle('on', !!dict); b.setAttribute('aria-pressed', String(!!dict)); b.lastElementChild.textContent = dict ? 'Слушаю… нажми, чтобы остановить' : 'Надиктовать'; } };
+  r.onresult = (e) => { let t = ''; for (const x of e.results) t += x[0].transcript; const el = $('#' + id); if (!el) return; el.value = base + t.trim();
+    if (id === 'mText') { if (top() === sh && sh) sh.text = el.value; } else S[id] = el.value; };
+  const btn = () => { const b = $(`[data-act="dictate"][data-t="${id}"]`); if (b) { b.classList.toggle('on', !!dict); b.setAttribute('aria-pressed', String(!!dict)); b.lastElementChild.textContent = dict ? 'Слушаю… нажми, чтобы остановить' : 'Надиктовать'; } };
   r.onend = () => { if (dict === r) dict = null; btn(); };
   r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Нет доступа к микрофону — разреши его или надиктуй с клавиатуры' : 'Диктовка не сработала — нажми микрофон на клавиатуре'); };
   try { r.start(); dict = r; btn(); } catch { toast('Диктовка недоступна — нажми микрофон на клавиатуре'); }
@@ -929,7 +991,7 @@ function sheetMissed(sh) {
     <div class="card" style="padding:12px">
       <label class="sr" for="mText">Что ты ел</label>
       <textarea id="mText" class="mtext" data-in="mtext" placeholder="Например: на завтрак два круассана и капучино, на обед тарелка борща со сметаной и кусок хлеба, на ужин макароны с сыром">${esc(sh.text || '')}</textarea>
-      <div class="mrow">${SR ? `<button type="button" class="micbtn${dict ? ' on' : ''}" data-act="dictate" aria-pressed="${!!dict}">${I.mic}<span>${dict ? 'Слушаю… нажми, чтобы остановить' : 'Надиктовать'}</span></button>` : '<span style="font-size:13px;color:var(--text2)">Чтобы надиктовать, нажми микрофон на клавиатуре iPhone.</span>'}</div>
+      <div class="mrow">${SR ? `<button type="button" class="micbtn${dict ? ' on' : ''}" data-act="dictate" data-t="mText" aria-pressed="${!!dict}">${I.mic}<span>${dict ? 'Слушаю… нажми, чтобы остановить' : 'Надиктовать'}</span></button>` : '<span style="font-size:13px;color:var(--text2)">Чтобы надиктовать, нажми микрофон на клавиатуре iPhone.</span>'}</div>
     </div>
     <div class="mphotos">${(sh.photos || []).map((p, i) => `<span class="mph"><img src="data:image/jpeg;base64,${p}" alt="Фото еды ${i + 1}"><button data-act="mphdel" data-i="${i}" aria-label="Убрать фото ${i + 1}">×</button></span>`).join('')}
       ${(sh.photos || []).length < 4 ? `<label class="mphadd" for="mPhoto">${I.camera}<span>${(sh.photos || []).length ? 'Ещё фото' : 'Добавить фото еды'}</span></label>` : ''}</div>
@@ -2095,7 +2157,32 @@ const actions = {
   },
   missed() { push({ type: 'missed', text: '' }); },
   describe() { const add = top(); if (add?.type !== 'add') return; push({ type: 'missed', text: (add.q || '').trim(), meal: add.meal, date: S.day, focus: true }); },
-  dictate() { dictate(); },
+  dictate(el) { dictate(el.dataset.t || 'mText'); },
+  async exadd(el) {
+    dictStop();
+    const text = ($('#exText')?.value || S.exText || '').trim(); S.exText = text;
+    const err = $('#exErr'); if (err) err.innerHTML = '';
+    if (text.length < 3) return toast('Опиши упражнение хотя бы парой слов');
+    const M = S.P.morning;
+    el.disabled = true; el.textContent = 'Разбираю…';
+    const base = EX_BASE.map((ex) => ({ id: ex.id, names: ex.names })).concat(customEX(M).map((ex) => ({ id: ex.id, names: ex.names })));
+    const { data, error } = await sb.functions.invoke('kaloria-coach', { body: { mode: 'exercise', text, base } });
+    el.disabled = false; el.textContent = 'Добавить';
+    let msg = '';
+    if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= 'Не получилось разобрать. Попробуй ещё раз.'; }
+    else if (!data?.match && !data?.name) msg = data?.unclear || 'Не понял, что это за упражнение. Опиши движение подробнее.';
+    if (msg) { const e2 = $('#exErr'); if (e2) e2.innerHTML = `<p class="foot" style="color:var(--orange)">${esc(msg)}</p>`; return; }
+    M.active = [...(M.active || DEFAULT_ACTIVE)];
+    let id = data.match && exAll().some((x) => x.id === data.match) ? data.match : null;
+    if (!id) {
+      id = 'c' + Date.now().toString(36);
+      M.custom = [...(M.custom || []), { id, name: data.name, names: data.names, names_en: data.names_en, tips: data.tips, perLeg: !!data.perLeg, unit: data.unit, mult: data.mult }];
+    }
+    const nm = exAll().find((x) => x.id === id).names[0];
+    if (M.active.includes(id)) { S.exText = ''; render(); return toast(`«${nm}» уже в рутине`); }
+    M.active.push(id); M.levels[id] ??= START_LEVEL; M.variants[id] ??= 0;
+    S.exText = ''; render(); await saveMorning(); toast(`${data.match ? 'Из базы' : 'Новое'}: «${nm}» — появится завтра утром`);
+  },
   async estimate(el) {
     dictStop(); const sh = top(); const text = ($('#mText')?.value || sh.text || '').trim(); sh.text = text;
     const images = sh.photos || [];
@@ -2172,7 +2259,7 @@ const actions = {
   async mnodeload() {
     const D = morningLog(curMorningKey()); if (!D || Object.keys(D.res || {}).length) return;
     D.deload = false;
-    for (const ex of EX) { const pl = D.plan?.[ex.id]; if (pl && !pl.custom) Object.assign(pl, planFor(ex, pl.level, false)); }
+    for (const ex of exAll()) { const pl = D.plan?.[ex.id]; if (pl && !pl.custom) Object.assign(pl, planFor(ex, pl.level, false)); }
     render(); toast('Обычный день: полный объём'); await saveMorning();
   },
 };
@@ -2198,6 +2285,8 @@ document.addEventListener('input', (ev) => {
   } else if (k === 'grams') { top().grams = ev.target.value; updateProduct(); } else if (k === 'time') { top().time = ev.target.value; } else if ((k === 'pdate' || k === 'mdate') && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { top().date = ev.target.value > dayKey() ? dayKey() : ev.target.value; }
   else if (k === 'pct') { $('#pctv').textContent = ev.target.value + '%'; }
   else if (k === 'mtext') top().text = ev.target.value;
+  else if (k === 'extext') S.exText = ev.target.value;
+  else if (k === 'acttext') S.actText = ev.target.value;
   else if (k === 'mgrams') {
     const sh = top(), i = Number(ev.target.dataset.i), g = Number(String(ev.target.value).replace(',', '.'));
     if (!Number.isFinite(g)) return; sh.items[i].grams = Math.max(0, g);
