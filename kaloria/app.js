@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.20.0';
+const VERSION = '1.21.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -693,7 +693,9 @@ function foodCell(k) {
   const tail = `${eaten} из ${lim} ккал`;
   if (k === today) return d <= 0 ? { c: '#C9E2A6', t: `пока в норме · ${tail}` } : { c: d > 300 ? '#F08A3C' : '#F8C27E', t: `перебор ${d} · ${tail}` };
   if (eaten < 1000) return { c: 'repeating-linear-gradient(135deg, #C9E2A6 0 3px, transparent 3px 6px)', t: `неполный дневник · ${tail}` };
-  if (d <= 0) return { c: '#97C459', t: `в норме · ${tail}`, ok: true };
+  const prot = Math.round(E.reduce((t, e) => t + (Number(e.protein) || 0), 0)), pg = S.settings.protein_g || 0;
+  if (d <= 0 && pg && prot < pg * 0.85) return { c: '#C9E2A6', t: `в лимите, но белка ${prot} из ${pg} г · ${tail}`, ok: true, lowP: true };
+  if (d <= 0) return { c: '#97C459', t: `в норме · белок ${prot} г · ${tail}`, ok: true };
   return { c: d > 700 ? '#E24B4A' : d > 300 ? '#F08A3C' : '#F8C27E', t: `перебор ${d} · ${tail}`, d };
 }
 function gymCell(k) {
@@ -735,11 +737,11 @@ function habitsCard() {
     <div class="hfoot muted">Утро: сделано · Спорт: тренировок · Еда: дней в лимите из записанных · Алкоголь: трезвых из отмеченных</div></button>`;
 }
 function foodSub() {
-  const t = dayKey(); let ok = 0, n = 0, sum = 0;
-  for (let i = 1; i < HAB_WEEKS * 7; i++) { const k = addDays(t, -i), x = foodCell(k); if (!x || x.c === HAB_TINT.food || /неполный/.test(x.t)) continue; n++; if (x.ok) ok++; const E = S.habE[k]; sum += E.reduce((a, e) => a + (Number(e.kcal) || 0), 0) - foodLimit(k); }
+  const t = dayKey(); let ok = 0, n = 0, sum = 0, lowP = 0;
+  for (let i = 1; i < HAB_WEEKS * 7; i++) { const k = addDays(t, -i), x = foodCell(k); if (!x || x.c === HAB_TINT.food || /неполный/.test(x.t)) continue; n++; if (x.ok) ok++; if (x.lowP) lowP++; const E = S.habE[k]; sum += E.reduce((a, e) => a + (Number(e.kcal) || 0), 0) - foodLimit(k); }
   if (!n) return 'Пока мало полных дней в дневнике';
   const avg = Math.round(sum / n);
-  return `В лимите ${ok} из ${n} полных дней · в среднем ${avg > 0 ? '+' : '−'}${Math.abs(avg)} ккал к лимиту`;
+  return `В лимите ${ok} из ${n} полных дней${lowP ? ` (${lowP} — с недобором белка)` : ''} · в среднем ${avg > 0 ? '+' : '−'}${Math.abs(avg)} ккал к лимиту`;
 }
 function habitStats(h) {
   const t = dayKey(); let cur = 0, best = 0, run = 0, total = 0, known = 0;
@@ -757,7 +759,7 @@ function habitsBig() {
   const legend = {
     mor: [['#97C459', 'сделано'], ['#C9E2A6', 'частично'], ['repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', 'пропустил'], [HAB_TINT.mor, 'не было']],
     gym: [['#639922', 'кардио + Alpha'], ['#97C459', 'тренировка или Move ≥ цели'], [HAB_TINT.gym, 'без тренировки']],
-    food: [['#97C459', 'в лимите'], ['#F8C27E', 'до +300'], ['#F08A3C', '+300–700'], ['#E24B4A', 'больше +700'], ['repeating-linear-gradient(135deg, #C9E2A6 0 3px, transparent 3px 6px)', 'неполный'], [HAB_TINT.food, 'не записывал']],
+    food: [['#97C459', 'в лимите'], ['#C9E2A6', 'в лимите, мало белка'], ['#F8C27E', 'до +300'], ['#F08A3C', '+300–700'], ['#E24B4A', 'больше +700'], ['repeating-linear-gradient(135deg, #C9E2A6 0 3px, transparent 3px 6px)', 'неполный'], [HAB_TINT.food, 'не записывал']],
     alc: [['#97C459', 'трезвый'], ['#F8C27E', '1–2'], ['#F08A3C', '3–4'], ['#E24B4A', '5–6'], ['#A32D2D', '7+ порций']],
   };
   return HABITS.map((h) => {
@@ -782,7 +784,7 @@ function habitsBig() {
 async function loadHabits() {
   const from = addDays(dayKey(), -98);
   const [{ data, error }, f, w, ac] = await Promise.all([
-    sb.from('kaloria_entries').select('day,name,grams,kcal,created_at').gte('day', from).range(0, 9999),
+    sb.from('kaloria_entries').select('day,name,grams,kcal,protein,created_at').gte('day', from).range(0, 9999),
     sb.from('kaloria_fasts').select('started_at,ended_at').gte('started_at', from),
     sb.from('kaloria_workouts').select('day,sport,minutes,strain,kcal').gte('day', from),
     sb.from('kaloria_activity').select('day,active_kcal').gte('day', from),
@@ -1735,6 +1737,8 @@ function viewProfile() {
     <p class="foot" style="margin:4px 4px 0">Для калибровки лимита в «Анализе». Дефицит 500 ≈ −0,5 кг в неделю.</p>
     <div class="caption">Цели на день</div>
     <div class="list form">${num('kcal_limit', 'Лимит калорий', s.kcal_limit, 'ккал')}${num('active_goal', 'Активные калории', s.active_goal ?? 400, 'ккал')}${num('protein_g', 'Белки', s.protein_g, 'г')}${num('fat_g', 'Жиры', s.fat_g, 'г')}${num('carbs_g', 'Углеводы', s.carbs_g, 'г')}${num('steps_goal', 'Шаги', s.steps_goal, '')}</div>
+    <div class="caption">Уведомления</div>
+    <div class="list">${notifyRows()}</div>
     <div class="caption">Учёт активности</div>
     <div class="card" style="display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;justify-content:space-between"><label for="s_pct">Возвращать сожжённое</label><b class="num" id="pctv">${s.activity_pct}%</b></div>
@@ -2400,6 +2404,11 @@ document.addEventListener('change', async (ev) => {
     S.fast.started_at = new Date(ts).toISOString(); renderSheet(false); render(); toast('Начало изменено');
     return;
   }
+  if (ev.target.dataset?.ch === 'ntime') {
+    const n = { ...NOTIFY_DEF, ...(S.settings.notify || {}) }; n[ev.target.name] = { ...n[ev.target.name], at: ev.target.value || n[ev.target.name].at };
+    try { await saveNotify(n); toast('Сохранено'); } catch (e) { fail(e); }
+    return;
+  }
   if (ev.target.dataset?.ch !== 'setting') return;
   const name = ev.target.name, raw = ev.target.value;
   const val = name === 'shortcut_name' ? raw.trim() : Math.round(Number(raw));
@@ -2472,12 +2481,79 @@ async function loadTab() {
   if (S.tab === 'profile') await loadToken();
   render();
 }
+/* ---------- push notifications ---------- */
+const NOTIFY = [['weigh', 'Взвесься', 'если за день нет веса'], ['mor', 'Утро', 'если рутина не закрыта'], ['food', 'Пустой дневник', 'если с утра ничего не записано'], ['dinner', 'Ужин', 'если ужин не записан']];
+const NOTIFY_DEF = { mor: { on: true, at: '10:00' }, weigh: { on: true, at: '09:00' }, food: { on: true, at: '15:00' }, dinner: { on: true, at: '21:30' } };
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function pushState() {
+  if (!pushOK()) { S.pushSub = null; return; }
+  try { const reg = await navigator.serviceWorker.ready; S.pushSub = await reg.pushManager.getSubscription(); } catch { S.pushSub = null; }
+}
+function notifyRows() {
+  if (!pushOK()) return `<div class="row"><span class="grow"><span class="t">Уведомления недоступны</span><span class="s">На iPhone они работают только у Kaloria, добавленной на экран «Домой» (Поделиться → На экран «Домой»), iOS 16.4+</span></span></div>`;
+  if (S.pushSub === undefined) { pushState().then(() => { if (S.tab === 'profile' && !S.stack.length) render(); }); return '<div class="row"><span class="muted">Проверяю…</span></div>'; }
+  if (!S.pushSub) return `<button class="row" data-act="pushon"><span class="grow"><span class="t" style="color:var(--blue)">Включить уведомления</span><span class="s">${Notification.permission === 'denied' ? 'Запрещены в настройках iPhone: Настройки → Уведомления → Kaloria' : 'Напоминания приходят, только если дело не сделано'}</span></span></button>`;
+  const n = { ...NOTIFY_DEF, ...(S.settings.notify || {}) };
+  return NOTIFY.map(([k, t, sub]) => `<div class="row"><span class="grow"><span class="t">${t}</span><span class="s">${sub}</span></span>
+    <input type="time" class="ntime" data-ch="ntime" name="${k}" value="${esc(n[k].at)}" aria-label="${t}: время" ${n[k].on ? '' : 'disabled'}>
+    <button class="tgl ${n[k].on ? 'on' : ''}" role="switch" aria-checked="${n[k].on}" aria-label="${t}" data-act="ntoggle" data-k="${k}"><i></i></button></div>`).join('')
+    + `<button class="row" data-act="pushtest"><span class="t" style="color:var(--blue)">Прислать проверочное</span></button>
+    <button class="row" data-act="pushoff"><span class="t" style="color:var(--red)">Выключить на этом устройстве</span></button>`;
+}
+const b64uToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+async function saveNotify(n) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Riga';
+  const { error } = await sb.from('kaloria_settings').update({ notify: n, tz }).eq('user_id', S.user.id);
+  if (error) throw error; S.settings.notify = n; S.settings.tz = tz;
+}
+const pushActions = {
+  async pushon() {
+    if (await Notification.requestPermission() !== 'granted') { render(); return toast('Без разрешения iPhone уведомления не придут'); }
+    const { data: key, error } = await sb.rpc('kaloria_vapid_public'); if (error || !key) return toast('Сервер уведомлений не отвечает');
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
+    const j = sub.toJSON();
+    const r = await sb.from('kaloria_push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 200), user_id: S.user.id });
+    if (r.error) throw r.error;
+    await saveNotify({ ...NOTIFY_DEF, ...(S.settings.notify || {}) });
+    S.pushSub = sub; render(); toast('Уведомления включены');
+  },
+  async pushoff() {
+    const sub = S.pushSub; if (!sub) return;
+    await sb.from('kaloria_push_subs').delete().eq('endpoint', sub.endpoint);
+    await sub.unsubscribe().catch(() => {}); S.pushSub = null; render(); toast('Уведомления на этом устройстве выключены');
+  },
+  async pushtest() {
+    const { data, error } = await sb.functions.invoke('kaloria-push', { body: { mode: 'test' } });
+    toast(error || !data?.ok ? 'Не дошло — выключи и включи уведомления заново' : 'Отправлено — должно прийти через пару секунд');
+  },
+  async ntoggle(el) { const n = { ...NOTIFY_DEF, ...(S.settings.notify || {}) }; const k = el.dataset.k; n[k] = { ...n[k], on: !n[k].on }; await saveNotify(n); render(); },
+};
+Object.assign(actions, pushActions);
+// переход из уведомления: ?go=morning|weight|food|dinner или сообщение от service worker
+function applyGo(go) {
+  if (!go) return false;
+  if (go === 'morning') { S.tab = 'morning'; S.sport = 'morning'; S.mday = null; }
+  else if (go === 'weight') S.tab = 'weight';
+  else { S.tab = 'today'; S.day = dayKey(); S.followToday = true; }
+  return true;
+}
+function goSheet(go) {
+  if (go === 'food' || go === 'dinner') push({ type: 'missed', text: '', meal: go === 'dinner' ? 'dinner' : undefined, date: dayKey(), focus: true });
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async (e) => {
+  const go = e.data?.go; if (!S.user || !applyGo(go)) return;
+  S.stack = []; renderSheet(false); render(); await loadTab(); goSheet(go);
+});
 async function onSession(session) {
   if (!session) { S.user = null; S.stack = []; renderSheet(false); return render(); }
   if (S.user?.id === session.user.id) return;
   S.user = session.user;
   $app.innerHTML = '<div class="spin" style="margin-top:40vh"></div>';
+  const go = new URLSearchParams(location.search).get('go');
+  if (go) { history.replaceState(null, '', location.pathname); applyGo(go); }
   try { await loadSettings(); await loadExtras(); await loadTab(); } catch (e) { fail(e); }
+  goSheet(go);
   whoopBoot();
 }
 if (!configured) render();

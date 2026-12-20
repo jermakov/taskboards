@@ -1,6 +1,6 @@
 // Офлайн-оболочка: файлы приложения и библиотеки с CDN кэшируются,
 // данные Supabase и Open Food Facts всегда идут из сети.
-const CACHE = 'kaloria-v1.20.0';
+const CACHE = 'kaloria-v1.21.0';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './config.js', './manifest.webmanifest', './icons/kaloria-180-v4.png', './icons/kaloria-192-v4.png', './icons/kaloria-512-v4.png', './icons/kaloria-maskable-512-v4.png'];
 
 self.addEventListener('install', (e) => {
@@ -26,4 +26,22 @@ self.addEventListener('fetch', (e) => {
       return r;
     }).catch(() => caches.match(e.request).then((hit) => hit || caches.match('./index.html'))));
   }
+});
+
+// Пуш-уведомления: текст приходит с сервера (kaloria-push), тап открывает нужный экран
+self.addEventListener('push', (e) => {
+  let m = {}; try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'Kaloria', {
+    body: m.body || '', tag: m.tag || 'kaloria', icon: './icons/kaloria-192-v4.png', badge: './icons/kaloria-192-v4.png', data: { go: m.go || 'today' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const go = e.notification.data?.go || 'today';
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const c = list.find((x) => new URL(x.url).pathname.startsWith(new URL(self.registration.scope).pathname));
+    if (c) { await c.focus(); c.postMessage({ go }); return; }
+    await self.clients.openWindow(new URL(`./?go=${encodeURIComponent(go)}`, self.registration.scope).href);
+  })());
 });
