@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.21.0';
+const VERSION = '1.22.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -577,18 +577,18 @@ function viewGym() {
       <button class="round" data-act="gnext" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
     <section class="card gcard"><div class="ghead"><b>Кардио</b><span class="muted">${mins ? mins + ' мин' : 'выбери вид'}</span></div>
       <div class="chips gchips">${chips}</div>${rows}${xrows}${whoopWorkouts(k)}</section>
+    <section class="card gcard"><div class="ghead"><b>6× Alpha</b><span class="muted">${done}/6</span></div>
+      <p class="foot" style="margin:0 0 6px">1 подход на тренажёр · 10–14 повторов до отказа · 5 с на повтор (3 с вниз) · без отдыха между тренажёрами. 14+ повторов два раза подряд → +5% веса.</p>
+      ${alpha}${rest}</section>
     <section class="card gcard"><div class="ghead"><b>Добавить занятие</b><span class="muted">словами или голосом</span></div>
       <label class="sr" for="actText">Чем занимался</label>
       <textarea id="actText" class="mtext" style="min-height:70px" data-in="acttext" placeholder="Например: час тенниса, 30 минут плавания, йога 20 минут">${esc(S.actText || '')}</textarea>
       <div class="mrow">${SR ? `<button type="button" class="micbtn" data-act="dictate" data-t="actText" aria-pressed="false">${I.mic}<span>Надиктовать</span></button>` : ''}
         <button type="button" class="link b" data-act="gxadd" style="margin-left:auto;font-size:17px">Добавить</button></div>
       <div id="actErr"></div>
-      ${recent.length ? `<div class="ghead" style="margin-top:10px"><b>Недавние</b><span class="muted">в одно касание</span></div>
+      ${recent.length ? `<div class="ghead" style="margin-top:10px"><b>За 30 дней</b><span class="muted">в одно касание</span></div>
       <div class="list" style="margin:0">${recent.map((r) => `<button class="row" data-act="gxrecent" data-t="${esc(r.t)}"><span class="grow"><span class="t">${esc(r.name)}</span><span class="s">${r.min} мин · ${esc(parseDay(r.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))}</span></span><span style="color:var(--blue);display:flex">${I.plusC}</span></button>`).join('')}</div>` : ''}
     </section>
-    <section class="card gcard"><div class="ghead"><b>6× Alpha</b><span class="muted">${done}/6</span></div>
-      <p class="foot" style="margin:0 0 6px">1 подход на тренажёр · 10–14 повторов до отказа · 5 с на повтор (3 с вниз) · без отдыха между тренажёрами. 14+ повторов два раза подряд → +5% веса.</p>
-      ${alpha}${rest}</section>
   </main>`;
 }
 // свои занятия (теннис, плавание…) лежат в том же cardio дня под ключом «x:название» — их минуты и цвет дня считаются как кардио во всех приложениях
@@ -597,7 +597,9 @@ const xKey = (name) => 'x:' + String(name).trim().toLowerCase();
 const CARDIO_ALL = () => new Set(CARDIO.map(([t]) => t));
 function recentActs(k) {
   const L = gymState().log, cur = L[k]?.cardio || {}, seen = new Set(), out = [];
+  const from = addDays(dayKey(), -30);
   for (const day of Object.keys(L).sort().reverse()) {
+    if (day < from) break;
     for (const [t, c] of Object.entries(L[day]?.cardio || {})) {
       const name = isXAct(t) ? c.name || t.slice(2) : (CARDIO.find(([x]) => x === t)?.[1]);
       if (!name || t === 'interval' || seen.has(t) || cur[t]) continue;
@@ -1247,6 +1249,7 @@ function balanceCard() {
   }
   const src = [B.measured ? `${B.measured} дн. — Apple Watch` : '', B.estimated ? `${B.estimated} дн. — покой ${fmt(B.restEst)} (Миффлин) + активные Apple Watch` : '', B.fallback ? `${B.fallback} дн. — по норме` : ''].filter(Boolean).join(', ');
   return `<section class="card bal">
+    ${goalBlock()}
     <div class="balhead"><b>Баланс с ${esc(since)}</b><span class="muted">${B.n} дн., без сегодня</span></div>
     <div class="balgrid">
       <div><span class="muted">К норме</span><b class="num" style="color:${col(B.norm)}">${sgn(Math.round(B.norm), fmt)}</b><small>${B.norm > 0 ? 'переел, ккал' : 'недоел, ккал'}</small></div>
@@ -1278,6 +1281,37 @@ async function loadBalance() {
   for (const [d, x] of Object.entries(AW)) act[d] = x.v;
   // расход = покой по Миффлину + активные Apple Watch; суточный расход Whoop в баланс не берём
   S.bal = calcBalance({ eaten, act, total, weights, limit: S.settings.kcal_limit, pct: S.settings.activity_pct, today: dayKey(), restKcal: S.restKcal });
+  const wl = Object.entries(weights).filter(([, v]) => v > 0).sort(([a], [b]) => (a < b ? -1 : 1)).at(-1);
+  const a14 = Array.from({ length: 14 }, (_, i) => act[addDays(dayKey(), -1 - i)]).filter((v) => v > 0);
+  if (S.bal) Object.assign(S.bal, { wLast: wl ? wl[1] : null, act14: a14.length ? a14.reduce((x, y) => x + y, 0) / a14.length : 0 });
+}
+// цель по весу: сколько осталось, какой дефицит в день нужен и сколько есть, чтобы успеть к дате
+function goalPlan() {
+  const s = S.settings, B = S.bal;
+  if (!s.goal_kg || !s.goal_date || !B?.wLast) return null;
+  const days = Math.round((parseDay(s.goal_date) - parseDay(dayKey())) / 864e5);
+  const toLose = B.wLast - Number(s.goal_kg), need = Math.max(0, toLose) * KCAL_PER_KG;
+  const rest = S.restKcal || B.restEst || s.kcal_limit, burn = Math.round(rest + B.act14);
+  const perDay = days > 0 ? need / days : null, intake = perDay != null ? Math.round(burn - perDay) : null;
+  const share = Math.round(B.act14 * (s.activity_pct ?? 0) / 100);
+  const limitRec = intake != null ? Math.max(0, Math.round((intake - share) / 10) * 10) : null;
+  const atLimit = burn - (s.kcal_limit + share), proj = days > 0 ? B.wLast - atLimit * days / KCAL_PER_KG : null;
+  const safeDays = Math.ceil(need / 750);
+  return { days, toLose, need, burn, perDay, intake, limitRec, proj, rest, safeDate: addDays(dayKey(), safeDays), tooFast: intake != null && intake < rest };
+}
+function goalBlock() {
+  const g = goalPlan(), s = S.settings;
+  if (!g) return s.goal_kg ? '' : `<button class="link b" data-act="tab" data-tab="weight" style="font-size:15px;margin:6px 0 0">Поставить цель по весу ›</button>`;
+  const date = parseDay(s.goal_date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  if (g.toLose <= 0) return `<div class="goalb"><b>Цель ${kg1(Number(s.goal_kg))} кг достигнута</b><span class="muted">Поставь новую во вкладке «Вес».</span></div>`;
+  if (g.days <= 0) return `<div class="goalb"><b>Срок цели прошёл</b><span class="muted">До ${kg1(Number(s.goal_kg))} кг осталось ${kg1(g.toLose)} кг. Поставь новую дату во вкладке «Вес».</span></div>`;
+  const tile = (l, v, sub, c = '') => `<div><span class="muted">${l}</span><b class="num"${c ? ` style="color:${c}"` : ''}>${v}</b><small>${sub}</small></div>`;
+  return `<div class="goalb"><div class="balhead"><b>Цель ${kg1(Number(s.goal_kg))} кг к ${esc(date)}</b><span class="muted">${g.days} дн.</span></div>
+    <div class="balgrid">${tile('Осталось', `−${kg1(g.toLose)} кг`, `${fmt(Math.round(g.need))} ккал`)}${tile('Дефицит в день', `−${fmt(Math.round(g.perDay))}`, `ккал при расходе ~${fmt(g.burn)}`, g.tooFast ? 'var(--red)' : '')}${tile('Есть в день', `${fmt(g.intake)}`, 'ккал всего', g.tooFast ? 'var(--red)' : 'var(--green)')}</div>
+    ${g.tooFast ? `<p class="balv" style="color:var(--red)">Это ниже базового обмена (${fmt(g.rest)} ккал) — к этой дате только ценой мышц. Реально без вреда — к ${esc(parseDay(g.safeDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }))} (−750 ккал в день).</p>`
+      : `<p class="balv">С текущим лимитом ${fmt(s.kcal_limit)} к ${esc(date)} будет ≈ ${kg1(g.proj)} кг${g.proj > Number(s.goal_kg) + 0.3 ? ' — не успеваешь' : ' — успеваешь'}.</p>
+      ${Math.abs(g.limitRec - s.kcal_limit) >= 50 ? `<button class="link b" data-act="calibapply" data-v="${g.limitRec}" style="font-size:15px">Поставить лимит ${fmt(g.limitRec)} ккал ›</button>` : ''}`}
+  </div>`;
 }
 /* ---------- Whoop-driven: recovery card, bedtime, biomarkers, correlations ---------- */
 const mv = (k, key) => { const m = S.P?.metrics?.[k]?.[key]; return m && m.v != null ? Number(m.v) : null; };
@@ -1460,6 +1494,7 @@ function viewToday() {
   return `<main class="view">
     <header class="head"><div><div class="eyebrow">${esc(wd)}</div><h1>${dayTitle()}</h1></div>
       <div class="btns"><button class="round" data-act="prev" aria-label="Предыдущий день">${I.left}</button>
+      <button class="todaybtn" data-act="gotoday" ${isToday ? 'disabled' : ''}>Сегодня</button>
       <button class="round" data-act="next" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
     <section class="card">
       <div class="summary">
@@ -1690,6 +1725,13 @@ function viewWeight() {
       <div class="row"><label for="wcm">Талия, см</label><input id="wcm" name="waist" type="text" inputmode="decimal" autocomplete="off" placeholder="${wl ? r1(wl.cm).replace(',', '.') : '90'}" value="${waT ? String(waT.cm) : ''}"></div>
       <div class="row"><span></span><button class="link b" type="submit">Сохранить</button></div></form>
     <section class="card">${chart}</section>
+    <div class="caption">Цели</div>
+    <div class="list form">
+      <div class="row"><label for="s_goal_kg">Целевой вес</label><input id="s_goal_kg" data-ch="setting" name="goal_kg" type="text" inputmode="decimal" value="${S.settings.goal_kg ?? ''}" placeholder="85"><span class="muted">кг</span></div>
+      <div class="row"><label for="s_goal_date">К дате</label><input id="s_goal_date" data-ch="setting" name="goal_date" type="date" value="${S.settings.goal_date ?? ''}" min="${addDays(dayKey(), 1)}"></div>
+      ${[['protein_g', 'Белки'], ['fat_g', 'Жиры'], ['carbs_g', 'Углеводы']].map(([n, l]) => `<div class="row"><label for="s_${n}">${l}</label><input id="s_${n}" data-ch="setting" name="${n}" type="number" inputmode="numeric" value="${S.settings[n] ?? ''}"><span class="muted">г/день</span></div>`).join('')}
+    </div>
+    ${(() => { const g = S.bal ? goalPlan() : null; return g && g.toLose > 0 && g.days > 0 ? `<p class="foot" style="margin:4px 4px 0">До цели −${kg1(g.toLose)} кг за ${g.days} дн. — это ${kg1(g.toLose / g.days * 7)} кг в неделю, есть ≈ ${fmt(g.intake)} ккал в день. Подробно — на главной.</p>` : '<p class="foot" style="margin:4px 4px 0">План по дням — на главной, в карточке баланса.</p>'; })()}
     <p class="foot" style="margin:0 4px">Талию мерь раз в неделю, утром натощак, на уровне пупка, на выдохе. Она показывает уход жира честнее весов: вес скачет от воды, талия — нет.</p>
     ${hist.length ? `<div class="caption">История</div><div class="list">${hist.map((d) => { const a = w.find((x) => x.day === d), b = wa.find((x) => x.day === d); return `<div class="row"><span class="grow"><span class="t">${parseDay(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })}</span></span><span class="num">${[a ? r1(a.kg) + ' кг' : '', b ? r1(b.cm) + ' см' : ''].filter(Boolean).join(' · ')}</span></div>`; }).join('')}</div>` : ''}
   </main>`;
@@ -1736,7 +1778,8 @@ function viewProfile() {
     <div class="list form">${num('height_cm', 'Рост', s.height_cm ?? '', 'см')}${num('age', 'Возраст', s.age ?? '', 'лет')}${num('deficit_kcal', 'Дефицит', s.deficit_kcal ?? 500, 'ккал/день')}</div>
     <p class="foot" style="margin:4px 4px 0">Для калибровки лимита в «Анализе». Дефицит 500 ≈ −0,5 кг в неделю.</p>
     <div class="caption">Цели на день</div>
-    <div class="list form">${num('kcal_limit', 'Лимит калорий', s.kcal_limit, 'ккал')}${num('active_goal', 'Активные калории', s.active_goal ?? 400, 'ккал')}${num('protein_g', 'Белки', s.protein_g, 'г')}${num('fat_g', 'Жиры', s.fat_g, 'г')}${num('carbs_g', 'Углеводы', s.carbs_g, 'г')}${num('steps_goal', 'Шаги', s.steps_goal, '')}</div>
+    <div class="list form">${num('kcal_limit', 'Лимит калорий', s.kcal_limit, 'ккал')}${num('active_goal', 'Активные калории', s.active_goal ?? 400, 'ккал')}${num('steps_goal', 'Шаги', s.steps_goal, '')}</div>
+    <p class="foot" style="margin:4px 4px 0">Белки, жиры, углеводы и цель по весу — во вкладке «Вес».</p>
     <div class="caption">Уведомления</div>
     <div class="list">${notifyRows()}</div>
     <div class="caption">Учёт активности</div>
@@ -2026,6 +2069,7 @@ const actions = {
     render(); window.scrollTo(0, 0); await loadTab();
   },
   async prev() { S.day = addDays(S.day, -1); S.followToday = false; await refreshDay(); },
+  async gotoday() { S.day = dayKey(); S.followToday = true; await refreshDay(); },
   async next() { S.day = addDays(S.day, 1); S.followToday = S.day === dayKey(); await refreshDay(); },
   async activity() { await openActivity(); },
   async alc(el) {
@@ -2411,11 +2455,13 @@ document.addEventListener('change', async (ev) => {
   }
   if (ev.target.dataset?.ch !== 'setting') return;
   const name = ev.target.name, raw = ev.target.value;
-  const val = name === 'shortcut_name' ? raw.trim() : Math.round(Number(raw));
-  if (name !== 'shortcut_name' && !(val >= 0)) return toast('Неверное значение');
+  const val = name === 'shortcut_name' ? raw.trim() : name === 'goal_date' ? (raw || null) : name === 'goal_kg' ? (raw.trim() ? Math.round(Number(raw.replace(',', '.')) * 10) / 10 : null) : Math.round(Number(raw));
+  if (!['shortcut_name', 'goal_date'].includes(name) && val !== null && !(val >= 0)) return toast('Неверное значение');
+  if (name === 'goal_kg' && val !== null && (val < 30 || val > 300)) return toast('Вес цели — от 30 до 300 кг');
   const { error } = await sb.from('kaloria_settings').update({ [name]: val, updated_at: new Date().toISOString() }).eq('user_id', S.user.id);
   if (error) return fail(error);
   S.settings[name] = val; S.calib = undefined; toast('Сохранено');
+  if (name.startsWith('goal_') || name.endsWith('_g')) render();
 });
 document.addEventListener('submit', async (ev) => {
   const f = ev.target.dataset?.form; if (!f) return;

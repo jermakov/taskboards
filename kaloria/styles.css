@@ -431,3 +431,10 @@ button.hcell:active { transform: scale(.92); }
 .ntime { flex: none; font: inherit; font-size: 15px; border: 0; background: var(--fill2, rgba(120,120,128,.12)); border-radius: 8px; padding: 6px 8px; color: var(--text); margin-right: 8px; }
 .ntime:disabled { opacity: .4; }
 @media (prefers-reduced-motion: reduce) { .tgl, .tgl i { transition: none; } }
+
+/* 1.22 weight goal on Today */
+.goalb { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 0.5px solid var(--sep, rgba(60,60,67,.18)); display: flex; flex-direction: column; gap: 6px; }
+.goalb > b { font-size: 17px; }
+.goalb .balv { margin: 2px 0 0; }
+.todaybtn { border: 0; border-radius: 999px; padding: 0 14px; min-height: 36px; background: var(--fill); color: var(--blue); font: inherit; font-size: 15px; font-weight: 600; align-self: center; }
+.todaybtn:disabled { color: var(--text3, rgba(60,60,67,.3)); }
