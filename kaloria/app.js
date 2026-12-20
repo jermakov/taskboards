@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.17.1';
+const VERSION = '1.18.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -29,6 +29,7 @@ const MEALS = {
 const guessMeal = () => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 21 ? 'dinner' : 'snack'; };
 
 const I = {
+  mic: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   sync: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>',
   left: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
   right: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
@@ -906,15 +907,29 @@ async function shrinkImage(file, max = 1600) {
   return c.toDataURL('image/jpeg', 0.85).split(',')[1];
 }
 
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let dict = null;
+function dictStop() { try { dict?.stop(); } catch { /* already stopped */ } }
+function dictate() {
+  if (dict) return dictStop();
+  const ta = $('#mText'); if (!ta || !SR) return;
+  const sh = top(), base = ta.value.trim() ? ta.value.replace(/\s*$/, ' ') : '';
+  const r = new SR(); r.lang = 'ru-RU'; r.interimResults = true; r.continuous = true;
+  r.onresult = (e) => { let t = ''; for (const x of e.results) t += x[0].transcript; const el = $('#mText'); if (el && top() === sh) { el.value = base + t.trim(); sh.text = el.value; } };
+  const btn = () => { const b = $('[data-act="dictate"]'); if (b) { b.classList.toggle('on', !!dict); b.setAttribute('aria-pressed', String(!!dict)); b.lastElementChild.textContent = dict ? 'Слушаю… нажми, чтобы остановить' : 'Надиктовать'; } };
+  r.onend = () => { if (dict === r) dict = null; btn(); };
+  r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Нет доступа к микрофону — разреши его или надиктуй с клавиатуры' : 'Диктовка не сработала — нажми микрофон на клавиатуре'); };
+  try { r.start(); dict = r; btn(); } catch { toast('Диктовка недоступна — нажми микрофон на клавиатуре'); }
+}
 function sheetMissed(sh) {
   if (sh.stage === 'result') return sheetMissedResult(sh);
   return `<div class="inner">
-    <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">${sh.meal ? 'По фото · ' + MEALS[sh.meal].name : 'Пропущенные калории'}<small>${dayTitle()}</small></div><span></span></div>
-    <p class="foot" style="margin:0">Опиши, что ел. Количество — как помнишь: штуки, тарелки, ложки. Граммы и калории Kaloria оценит по средним значениям.</p>
+    <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">${sh.meal ? ((sh.photos || []).length ? 'По фото · ' : 'Словами · ') + MEALS[sh.meal].name : 'Пропущенные калории'}<small>${dayTitle()}</small></div><span></span></div>
+    <p class="foot" style="margin:0">${sh.meal ? `Опиши или надиктуй, что ел ${MEALS[sh.meal].to}.` : 'Опиши, что ел.'} Количество — как помнишь: штуки, тарелки, ложки. Граммы и калории Kaloria оценит по средним значениям.</p>
     <div class="card" style="padding:12px">
       <label class="sr" for="mText">Что ты ел</label>
       <textarea id="mText" class="mtext" data-in="mtext" placeholder="Например: на завтрак два круассана и капучино, на обед тарелка борща со сметаной и кусок хлеба, на ужин макароны с сыром">${esc(sh.text || '')}</textarea>
-      <div class="mrow"><span style="font-size:13px;color:var(--text2)">Чтобы надиктовать, нажми микрофон на клавиатуре iPhone.</span></div>
+      <div class="mrow">${SR ? `<button type="button" class="micbtn${dict ? ' on' : ''}" data-act="dictate" aria-pressed="${!!dict}">${I.mic}<span>${dict ? 'Слушаю… нажми, чтобы остановить' : 'Надиктовать'}</span></button>` : '<span style="font-size:13px;color:var(--text2)">Чтобы надиктовать, нажми микрофон на клавиатуре iPhone.</span>'}</div>
     </div>
     <div class="mphotos">${(sh.photos || []).map((p, i) => `<span class="mph"><img src="data:image/jpeg;base64,${p}" alt="Фото еды ${i + 1}"><button data-act="mphdel" data-i="${i}" aria-label="Убрать фото ${i + 1}">×</button></span>`).join('')}
       ${(sh.photos || []).length < 4 ? `<label class="mphadd" for="mPhoto">${I.camera}<span>${(sh.photos || []).length ? 'Ещё фото' : 'Добавить фото еды'}</span></label>` : ''}</div>
@@ -1657,12 +1672,14 @@ const top = () => S.stack[S.stack.length - 1];
 
 function renderSheet(animate) {
   const sh = top();
-  if (!sh) { $sheet.innerHTML = ''; document.body.style.overflow = ''; return; }
+  if (!sh) { dictStop(); $sheet.innerHTML = ''; document.body.style.overflow = ''; return; }
   document.body.style.overflow = 'hidden';
   const html = { add: sheetAdd, product: sheetProduct, scan: sheetScan, custom: sheetCustom, fasting: sheetFasting, missed: sheetMissed, activity: sheetActivity, devices: sheetDevices }[sh.type](sh);
   $sheet.innerHTML = `<div class="sheet ${sh.type === 'scan' ? '' : ''}" ${animate ? '' : 'style="animation:none"'} role="dialog" aria-modal="true">${html}</div>`;
   if (sh.type === 'add') { renderAddList(); if (animate && sh.focus) setTimeout(() => $('#q')?.focus(), 300); }
   if (sh.type === 'scan') startScan();
+  if (sh.type !== 'missed') dictStop();
+  if (sh.type === 'missed' && sh.focus && animate && !sh.stage) setTimeout(() => { const t = $('#mText'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 300);
 }
 
 /* ---------- add ---------- */
@@ -1672,6 +1689,7 @@ function sheetAdd(sh) {
   return `<div class="inner">
     <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">${MEALS[sh.meal].name}<small class="num">${fmt(kc)} ккал добавлено</small></div><button class="link b r" data-act="close">Готово</button></div>
     <div class="search"><label>${I.search}<span class="sr">Поиск продукта</span><input id="q" type="search" placeholder="${sh.tab === 'days' ? 'Поиск за 30 дней' : 'Продукт или блюдо'}" value="${esc(sh.q)}" data-in="q" autocomplete="off" enterkeyhint="search"></label>
+      <button class="scanbtn" data-act="describe" aria-label="Описать словами или надиктовать">${I.mic}</button>
       <label class="scanbtn" for="addPhoto" role="button" aria-label="Оценить еду по фото">${I.camera}</label><input id="addPhoto" class="sr" type="file" accept="image/*" multiple data-ch="addphoto">
       <button class="scanbtn" data-act="scan" aria-label="Сканировать штрихкод">${I.barcode}</button></div>
     <div class="seg ${sh.q && sh.tab !== 'days' ? 'hidden' : ''}" id="addseg" role="tablist" style="grid-template-columns:repeat(4,minmax(0,1fr))">${tab('recent', 'Недавние')}${tab('days', '30 дней')}${tab('fav', 'Избранное')}${tab('mine', 'Мои')}</div>
@@ -2076,8 +2094,10 @@ const actions = {
     renderSheet(false); render();
   },
   missed() { push({ type: 'missed', text: '' }); },
+  describe() { const add = top(); if (add?.type !== 'add') return; push({ type: 'missed', text: (add.q || '').trim(), meal: add.meal, date: S.day, focus: true }); },
+  dictate() { dictate(); },
   async estimate(el) {
-    const sh = top(); const text = ($('#mText')?.value || sh.text || '').trim(); sh.text = text;
+    dictStop(); const sh = top(); const text = ($('#mText')?.value || sh.text || '').trim(); sh.text = text;
     const images = sh.photos || [];
     if (text.length < 4 && !images.length) return toast('Опиши, что ты ел, или добавь фото');
     el.disabled = true; el.textContent = 'Считаю…';
