@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.9.5';
+const VERSION = '1.9.6';
 const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
 const tabOn = (id) => id === 'links' ? S.tab === 'links' : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
@@ -710,22 +710,22 @@ function viewHealth() {
   const { morCell, gymCell, alcCell, gFirst } = habitFns();
   const now = new Date();
   const end = addDays(now, 6 - ((now.getDay() + 6) % 7));
-  const WEEKS = 13;
+  const WEEKS = 6;
   const start = addDays(end, -WEEKS * 7 + 1);
   const habit = (name, color, icon, cell, legend, subFn) => {
     const cells = []; let run = 0, best = 0, total = 0, known = 0;
     for (let i = 0; i < WEEKS * 7; i++) {
       const d = iso(addDays(start, i));
-      if (d > TODAY) { cells.push('<i style="background:#F7F7FA"></i>'); continue; }
+      if (d > TODAY) { cells.push(`<i style="background:#F7F7FA"><small>${parse(d).getDate()}</small></i>`); continue; }
       const x = cell(d);
       if (x) known++;
       if (x && x.ok) { total++; run++; best = Math.max(best, run); } else if (d !== TODAY) run = 0;
-      cells.push(`<i style="background:${x ? x.c : '#EFEFF4'};${d === TODAY ? 'box-shadow:inset 0 0 0 1.5px #1C1C1E' : ''}" title="${d}"></i>`);
+      cells.push(`<i style="background:${x ? x.c : '#EFEFF4'};${d === TODAY ? 'box-shadow:inset 0 0 0 1.5px #1C1C1E' : ''}" title="${d}"><small>${parse(d).getDate()}</small></i>`);
     }
     return `<div class="card">
       <div class="row"><span class="lab" style="color:${color}">${icon}${name}</span><b style="font-size:22px">${subFn.big(total, known)}</b></div>
       <div class="muted small" style="margin-top:2px">${subFn.sub(run, best, total, known)}</div>
-      <div style="display:flex;gap:6px;margin-top:12px"><div style="display:grid;grid-template-rows:repeat(7,16px);gap:4px;font-size:10px;line-height:16px;color:var(--ink2);width:12px"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span>S</span></div><div class="heat big">${cells.join('')}</div></div>
+      <div class="cal7">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((x) => `<span>${x}</span>`).join('')}${cells.join('')}</div>
       <div class="legend" style="justify-content:flex-end;margin-top:10px">${legend.map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>
     </div>`;
   };

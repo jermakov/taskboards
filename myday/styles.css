@@ -683,3 +683,7 @@ html.look-bright .tabs.glass,html.look-bright .qa.glass{border-color:rgb(255 255
 .bmsite.on{border-color:#007AFF;background:rgb(0 122 255/.08)}
 .bmsite input{flex:1;min-width:0;height:auto!important;background:none!important;padding:0!important;border:0;font:inherit;font-size:17px;outline:none}
 .bmsite button{height:36px;padding:0 14px;border-radius:10px;border:0;background:rgb(118 118 128/.12);color:#007AFF;font:inherit;font-size:15px;font-weight:600}
+.cal7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px}
+.cal7>span{font-size:10px;color:var(--ink2);text-align:center}
+.cal7 i{height:28px;border-radius:7px;display:flex;align-items:flex-start;justify-content:flex-end;padding:3px 5px}
+.cal7 i small{font-size:10px;line-height:1;color:rgba(0,0,0,.42);font-variant-numeric:tabular-nums}

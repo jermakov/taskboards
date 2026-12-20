@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.19.0';
+const VERSION = '1.19.1';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -657,7 +657,8 @@ async function onGymKg(el) {
   render(); await saveSport();
 }
 const saveSport = () => { const G = gymState(); (G.ts ||= {})[curGymKey()] = Date.now(); return saveMorning(false); }; // правка зала помечает только свой день
-/* ---------- habits: morning, gym, alcohol — 7-day card on Today and 13-week calendars in Analytics ---------- */
+/* ---------- habits: morning, gym, alcohol — 7-day card on Today and 6-week calendars in Analytics ---------- */
+const HAB_WEEKS = 6;
 function abvOf(name) {
   const n = String(name).toLowerCase();
   if (/коньяк|водк|виски|(^|[^а-яё])ром([^а-яё]|$)|(^|[^а-яё])джин|текил|бренди|граппа|абсент|кальвадос|whisk|vodka|\brum\b|\bgin\b|tequila|cognac|brandy/.test(n)) return 40;
@@ -723,16 +724,16 @@ function habitsCard() {
 function habitStats(h) {
   const t = dayKey(); let cur = 0, best = 0, run = 0, total = 0, known = 0;
   for (let i = 90; i >= 0; i--) {
-    const k = addDays(t, -i), x = h.cell(k);
-    if (x) known++;
-    if (h.ok(x)) { total++; run++; best = Math.max(best, run); } else if (k !== t) run = 0;
+    const k = addDays(t, -i), x = h.cell(k), inWin = i < HAB_WEEKS * 7; // серия и рекорд — за 90 дней, «всего» — за видимые недели
+    if (x && inWin) known++;
+    if (h.ok(x)) { if (inWin) total++; run++; best = Math.max(best, run); } else if (k !== t) run = 0;
   }
   cur = run;
   return { cur, best, total, known };
 }
 function habitsBig() {
   ensureHabits();
-  const t = dayKey(), start0 = addDays(t, -7 * 12), start = addDays(start0, -((parseDay(start0).getDay() + 6) % 7));
+  const t = dayKey(), start0 = addDays(t, -7 * (HAB_WEEKS - 1)), start = addDays(start0, -((parseDay(start0).getDay() + 6) % 7));
   const legend = {
     mor: [['#97C459', 'сделано'], ['#C9E2A6', 'частично'], ['repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', 'пропустил'], [HAB_TINT.mor, 'не было']],
     gym: [['#639922', 'кардио + Alpha'], ['#97C459', 'тренировка или Move ≥ цели'], [HAB_TINT.gym, 'без тренировки']],
@@ -740,17 +741,17 @@ function habitsBig() {
   };
   return HABITS.map((h) => {
     let cells = '';
-    for (let w = 0; w < 13; w++) for (let d = 0; d < 7; d++) {
-      const k = addDays(start, w * 7 + d);
-      cells += k > t ? '<i class="hcell fut"></i>' : habCell(h.cell(k), k === t ? 'outline:1.5px solid var(--text);outline-offset:-1px;' : '');
+    for (let w = 0; w < HAB_WEEKS; w++) for (let d = 0; d < 7; d++) {
+      const k = addDays(start, w * 7 + d), n = `<small>${parseDay(k).getDate()}</small>`;
+      cells += k > t ? `<i class="hcell fut">${n}</i>` : habCell(h.cell(k), k === t ? 'outline:1.5px solid var(--text);outline-offset:-1px;' : '').replace(/<\/i>$/, n + '</i>');
     }
     const s = habitStats(h);
-    const sub = h.id === 'gym' ? `${s.total} тренировок за 13 недель · ≈${(s.total / 13).toFixed(1).replace('.', ',')} в неделю`
+    const sub = h.id === 'gym' ? `${s.total} тренировок за ${HAB_WEEKS} недель · ≈${(s.total / HAB_WEEKS).toFixed(1).replace('.', ',')} в неделю`
       : h.id === 'alc' ? `Трезвая серия ${s.cur} · рекорд ${s.best} · трезвых ${s.total} из ${s.known} отмеченных`
         : `Серия ${s.cur} · рекорд ${s.best} · всего ${s.total}`;
     return `<section class="card hbig"><div class="hhead"><b style="color:${h.color}">${h.name}</b></div>
       <div class="muted" style="font-size:13px">${sub}</div>
-      <div class="hcal"><div class="hdays"><span>пн</span><span></span><span>ср</span><span></span><span>пт</span><span></span><span>вс</span></div><div class="hmap">${cells}</div></div>
+      <div class="hmap7">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((x) => `<span>${x}</span>`).join('')}${cells}</div>
       <div class="hleg">${legend[h.id].map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div></section>`;
   }).join('');
 }
