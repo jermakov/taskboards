@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.22.1';
+const VERSION = '1.22.2';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -1758,11 +1758,14 @@ async function whoopBoot() {
   }
   if (!S.stack.length) render();
 }
+const whoopReauth = (m) => /истёк|Whoop token 4\d\d|invalid_grant|invalid_request/.test(m || '');
 function whoopRow() {
   const W = S.whoop;
   if (!W) return `<div class="row"><span class="grow"><span class="t">Whoop</span><span class="s">Проверяю подключение…</span></span></div>`;
   if (W.error) return `<div class="row"><span class="grow"><span class="t">Whoop</span><span class="s">${esc(W.error)}</span></span></div>`;
   if (!W.connected) return `<button class="row" data-act="whoopconnect"><span class="grow"><span class="t">Whoop</span><span class="s">Восстановление, сон, HRV, нагрузка — автоматически</span></span><b style="color:var(--blue)">Подключить</b></button>`;
+  if (whoopReauth(W.last_error)) return `<button class="row" data-act="whoopconnect"><span class="grow"><span class="t">Whoop · доступ истёк</span><span class="s">Whoop перестал принимать ключ доступа${W.synced_at ? ', данные до ' + esc(new Date(W.synced_at).toLocaleString('ru-RU', { day: 'numeric', month: 'short' })) : ''}. Войди в Whoop ещё раз — история сохранится.</span></span><b style="color:var(--blue)">Переподключить</b></button>
+    <button class="row" data-act="whoopoff"><span class="grow"><span class="t" style="color:var(--red)">Отключить Whoop</span></span></button>`;
   const when = W.synced_at ? new Date(W.synced_at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ещё не было';
   return `<button class="row" data-act="whoopsync"><span class="grow"><span class="t">Whoop · подключён</span><span class="s">Синхронизация: ${esc(when)}${W.last_error ? ' · ошибка: ' + esc(W.last_error) : ''}</span></span><b style="color:var(--blue)">Обновить</b></button>
     <button class="row" data-act="whoopoff"><span class="grow"><span class="t" style="color:var(--red)">Отключить Whoop</span></span></button>`;
@@ -2309,7 +2312,7 @@ const actions = {
   },
   async logout() { await sb.auth.signOut({ scope: 'local' }); },
   async whoopconnect() { try { const { url } = await whoopCall('start'); location.href = url; } catch (e) { toast(e.message); } },
-  async whoopsync() { toast('Синхронизирую Whoop…'); try { const r = await whoopCall('sync', { days: 14 }); S.whoop = await whoopCall('status'); await loadExtras(); S.bal = undefined; S.habE = undefined; render(); toast(`Whoop: ${r.days} дн. обновлено`); } catch (e) { toast(e.message); } },
+  async whoopsync() { toast('Синхронизирую Whoop…'); try { const r = await whoopCall('sync', { days: 14 }); S.whoop = await whoopCall('status'); await loadExtras(); S.bal = undefined; S.habE = undefined; render(); toast(`Whoop: ${r.days} дн. обновлено`); } catch (e) { if (whoopReauth(e.message)) { S.whoop = { ...S.whoop, last_error: e.message }; render(); return toast('Доступ к Whoop истёк — нажми «Переподключить»'); } toast(e.message); } },
   async whoopoff() { if (!confirm('Отключить Whoop? Уже загруженные данные останутся.')) return; try { await whoopCall('disconnect'); S.whoop = await whoopCall('status'); render(); } catch (e) { toast(e.message); } },
   pdate(el) { const sh = top(); sh.date = el.dataset.v; renderSheet(false); },
   mdate(el) { const sh = top(); sh.date = el.dataset.v; renderSheet(false); },

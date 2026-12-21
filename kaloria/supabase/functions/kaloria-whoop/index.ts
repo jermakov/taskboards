@@ -39,7 +39,7 @@ async function tokenCall(params: Record<string, string>) {
     r = await fetch(TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: `Basic ${btoa(`${CID}:${CSEC}`)}` }, body: new URLSearchParams({ ...params, client_id: CID }) });
     t = await r.text();
   }
-  if (!r.ok) throw new Error(`Whoop token ${r.status}: ${t.slice(0, 200)}`);
+  if (!r.ok) { console.error("whoop token", r.status, t.slice(0, 600)); throw new Error(`Whoop token ${r.status}: ${t.slice(0, 200)}`); }
   const j = JSON.parse(t);
   return { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: new Date(Date.now() + (Number(j.expires_in) || 3600) * 1000 - 60000).toISOString() };
 }
@@ -47,9 +47,17 @@ async function accessFor(uid: string) {
   const row = await getRow(uid);
   if (!row?.connected || !row.refresh_token) throw new Error("not_connected");
   if (row.access_token && Date.parse(row.expires_at) > Date.now()) return row.access_token as string;
-  const t = await tokenCall({ grant_type: "refresh_token", refresh_token: row.refresh_token, scope: "offline" });
-  await upsertRow({ user_id: uid, ...t });
-  return t.access_token as string;
+  try {
+    const t = await tokenCall({ grant_type: "refresh_token", refresh_token: row.refresh_token, scope: "offline" });
+    await upsertRow({ user_id: uid, ...t });
+    return t.access_token as string;
+  } catch (e) {
+    // два параллельных вызова: Whoop принимает refresh token один раз. Если соседний вызов уже обновил токен — берём его.
+    const now = await getRow(uid);
+    if (now?.access_token && now.refresh_token !== row.refresh_token && Date.parse(now.expires_at) > Date.now()) return now.access_token as string;
+    console.error("whoop refresh failed", String(e));
+    throw new Error("Доступ к Whoop истёк — нажми «Переподключить Whoop»");
+  }
 }
 async function list(token: string, path: string, start: string) {
   const out: any[] = []; let next = "";
