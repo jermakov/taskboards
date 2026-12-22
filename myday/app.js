@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3, links: 4 };
 const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
@@ -420,12 +420,6 @@ function routine() {
     const st = manual === 2 ? -1 : manual === 1 ? 1 : manual === 3 ? 0 : (it.auto ? 1 : 0);
     return Object.assign(it, { st, fromAuto: !manual && it.auto });
   });
-}
-function dayScore() {
-  const items = routine();
-  const D = (mState().log || {})[TODAY];
-  const mDone = dayFull(D) ? 1 : 0;
-  return { done: items.filter((i) => i.st === 1).length + mDone, total: items.filter((i) => i.st !== -1).length + 1, items, mDone };
 }
 /* ---------- tasks ---------- */
 function allTasks() {
@@ -997,43 +991,6 @@ function viewCoach() {
 }
 /* ---------- My Day ---------- */
 function secDone(list) { return list.length > 0 && list.every((i) => i.st === 1); }
-function viewMyDay() {
-  const sc = dayScore(), items = sc.items;
-  S.open = S.open && S.open.day === TODAY ? S.open : { day: TODAY };
-  const D = mState().log[TODAY];
-  const mDone = !!D && (dayFull(D) || daySkipped(D));
-  const chev = (open) => `<svg class="schev ${open ? 'up' : ''}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
-  const sec = (key, label, color, icon) => {
-    const all = items.filter((i) => i.sec === key);
-    const list = all.filter((i) => i.st !== -1), gone = all.filter((i) => i.st === -1);
-    const n = list.filter((i) => i.st === 1).length;
-    const done = secDone(list) || (!list.length && gone.length > 0);
-    const open = !done || S.open[key];
-    return `<div class="card list ${open ? '' : 'collapsed'}">
-      <button class="row sechd" data-sec="${key}" ${done ? '' : 'disabled'} aria-expanded="${open}"><span class="lab" style="color:${color}">${icon}${label}${done ? '<span class="donechip">Done</span>' : ''}</span><span class="muted" style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">${n}/${list.length}${done ? chev(open) : ''}</span></button>
-      ${open ? list.map((i) => `<div class="it ${i.st ? 'd' : ''}">
-        <button class="chk ${i.st === 1 ? 'done' : ''}" data-chk="${i.id}" aria-label="${esc(i.t)}: ${i.st === 1 ? 'done' : 'not done'}">${i.st === 1 ? ICON.check : ''}</button>
-        <div class="tx"><div class="t">${esc(i.t)}${i.fromAuto ? '<span class="auto">AUTO</span>' : ''}</div><div class="m">${i.href ? `<a href="${i.href}" style="color:var(--blue)">${esc(i.m)}</a>` : esc(i.m)}</div></div>
-        <span class="tm">${i.time || ''}</span>
-        <button class="rm" data-rm="${i.id}" aria-label="Remove ${esc(i.t)} for today"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join('') : ''}
-      ${open && !list.length ? '<div class="empty">Nothing planned for today.</div>' : ''}
-      ${open && gone.length ? `<div class="gone"><span>Removed today: ${gone.map((i) => esc(i.t)).join(', ')}</span>${gone.map((i) => `<button data-restore="${i.id}" aria-label="Restore ${esc(i.t)}">Restore${gone.length > 1 ? ' ' + esc(i.t.split(' ')[0].toLowerCase()) : ''}</button>`).join('')}</div>` : ''}
-    </div>`;
-  };
-  const mOpen = !mDone || S.open.m || !!MS.mday;
-  const morning = mOpen
-    ? (mDone ? `<div class="mwrap"><button class="row sechd mtop" data-sec="m" aria-expanded="true"><span class="lab" style="color:var(--amber)">${ICON.sun}Morning<span class="donechip">Done</span></span>${chev(true)}</button>${viewMorningBlock()}</div>` : viewMorningBlock())
-    : `<div class="card list collapsed"><button class="row sechd" data-sec="m" aria-expanded="false"><span class="lab" style="color:var(--amber)">${ICON.sun}Morning<span class="donechip">${daySkipped(D) ? 'Skipped' : 'Done'}</span></span><span class="muted" style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">${morningStreak(mState())}-day streak${chev(false)}</span></button></div>`;
-  return `<div class="pad">
-    ${header('', 'My Day', `<button class="rbtn" data-act="refresh" aria-label="Refresh">${ICON.refresh}</button>`, 'home')}
-    ${viewCoach()}
-    ${morning}
-    ${sec('d', 'Daytime', 'var(--green)', ICON.day)}
-    ${sec('e', 'Evening', 'var(--indigo)', ICON.moon)}
-    <p class="muted small" style="text-align:center">Tap the circle — done. × — not today, it comes back tomorrow. Finished sections fold up.</p>
-  </div>`;
-}
-
 const evRow = (e) => `<div class="evc"><i class="${e.plan ? 'plan' : ''}" style="--c:${e.c}"></i><div class="tx"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div>${e.time ? `<span class="tm">${e.time}</span>` : ''}</div>`;
 const SUN_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>';
 const TOM_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6"/></svg>';
@@ -1281,6 +1238,176 @@ function bmSheet(secId) {
       <button class="bmsave" type="submit">Add to ${esc(sel.name)}</button>
     </form>`;
 }
+
+/* ---------- My Day 2: one flow for the whole day, built from every app, with a Now card ---------- */
+const pMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+const pHM = (m) => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+const pNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const PI = {
+  scale: '<path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5z"/><path d="M8.5 9.5a4.5 4.5 0 0 1 7 0L12 12"/>',
+  bolt: '<path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z"/>',
+  pill: '<rect x="3.6" y="8.6" width="16.8" height="6.8" rx="3.4" transform="rotate(-45 12 12)"/><path d="m9.6 9.6 4.8 4.8"/>',
+  drop: '<path d="M12 3.5s6 6.3 6 10.5a6 6 0 0 1-12 0c0-4.2 6-10.5 6-10.5z"/>',
+  fork: '<path d="M7 3.5v7a2 2 0 0 0 2 2v8M7 3.5v5M10 3.5v5M17 20.5v-17c-2 1-3 3.5-3 7h3"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/>',
+  task: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/>',
+  run: '<circle cx="14" cy="4.8" r="1.6"/><path d="M8 20.5l3-5.5 3 2.5v4M6.5 11.5l3-3h4l2.5 3.5H19M11 8.5l-1.5 6.5"/>',
+  moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+  wine: '<path d="M8 3.5h8l-.5 5a3.5 3.5 0 0 1-7 0zM12 12v8.5M8.5 20.5h7"/>',
+  list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".9"/><circle cx="4.8" cy="12" r=".9"/><circle cx="4.8" cy="17.5" r=".9"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/>'
+};
+const pIc = (k, c = 'currentColor') => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PI[k]}</svg>`;
+/* one list of steps for the whole day, built from every app */
+function dayFlow() {
+  const M = metricsBy(), set = S.d.kset || {}, k = kcalToday(), mc = macrosToday();
+  const ate = new Set(S.d.entries.filter((e) => e.day === TODAY).map((e) => e.meal));
+  const weighed = (S.d.weights || []).some((w) => w.day === TODAY) || (S.d.metrics || []).some((m) => m.key === 'weight_kg' && m.day === TODAY);
+  const D = mState().log[TODAY];
+  const mDone = !!D && (dayFull(D) || daySkipped(D) || (typeof dayClosed === 'function' && dayClosed(D)));
+  const mLeft = D ? planIds(D).filter((id) => !D.res[id]).length : 0;
+  const steps = (M.steps || {})[TODAY] || 0, sg = set.steps_goal || 10000;
+  const ak = (M.active_kcal || {})[TODAY] || 0, ag = set.active_goal || 700;
+  const sn = strainNow(), bt = bedtimeNow();
+  const tasks = tasksFor(TODAY), over = tasks.filter((t) => t.due < TODAY);
+  const tom = tasksFor(TOM).length;
+  const alc = (S.d.alcohol || []).some((a) => a.day === TODAY && Number(a.units || a.drinks || 0) > 0);
+  const ev = agendaOn(TODAY).filter((e) => e.kind !== 'hol');
+  const pd = (id, auto) => { const c = S.checks[id]; return c === 1 ? true : c === 3 ? false : !!auto; };
+  const out = [
+    { id: 'weigh', act: 'link', href: '../kaloria/', at: '07:00', sec: 'm', ic: 'scale', app: 'Kaloria', t: 'Weigh in', s: weighed ? 'Logged today' : 'Before breakfast, after the bathroom', done: pd('weigh', weighed) },
+    { id: 'water', rm: 1, at: '07:05', sec: 'm', ic: 'drop', app: 'Routine', t: 'Glass of water', s: 'Before coffee', done: pd('water', false) },
+    { id: 'mset', act: 'morning', at: '07:15', sec: 'm', ic: 'bolt', app: 'Kaloria · Morning', t: 'Morning set', s: mDone ? (daySkipped(D) ? 'Skipped' : 'Done — ' + morningStreak(mState()) + '-day streak') : mLeft + ' exercise' + (mLeft === 1 ? '' : 's') + ' left · about 12 min', done: pd('mset', mDone), open: 'morning' },
+    { id: 'vit_am', rm: 1, at: '07:40', sec: 'm', ic: 'pill', app: 'Routine', t: 'Morning vitamins', s: 'With breakfast', done: pd('vit_am', false) },
+    { id: 'bfast', act: 'link', href: '../kaloria/', at: '08:00', sec: 'm', ic: 'fork', app: 'Kaloria', t: 'Log breakfast', s: ate.has('breakfast') ? 'Logged' : 'Photo, voice or search', done: pd('bfast', ate.has('breakfast')) },
+    ...ev.map((e, i) => ({ id: 'ev' + i, at: e.time || '', sec: 'd', ic: 'cal', app: 'Calendar', t: e.t, s: e.s, color: e.c, done: pd('ev' + i, e.time ? pMin(e.time) + 60 < pNow() : false), info: !e.time })),
+    { id: 'focus', act: 'tasks', at: '09:30', sec: 'd', ic: 'task', app: 'Task Boards', t: 'Focus: top 3 tasks', s: tasks.length + ' due today' + (over.length ? ' · ' + over.length + ' overdue' : ''), tasks: tasks.slice(0, 3), done: tasks.length === 0 },
+    { id: 'lunch', act: 'link', href: '../kaloria/', at: '13:00', sec: 'd', ic: 'fork', app: 'Kaloria', t: 'Log lunch', s: ate.has('lunch') ? 'Logged' : num(Math.max(0, k.left)) + ' kcal left · ' + Math.max(0, (set.protein_g || 150) - mc.p) + ' g protein to go', done: pd('lunch', ate.has('lunch')) },
+    { id: 'move', act: 'page2', at: '17:00', sec: 'd', ic: 'run', app: 'Kaloria · Whoop', t: sn && sn.gap > 0.3 ? 'Move — strain ' + num(sn.gap, 1) + ' to go' : 'Move', s: sn && sn.gap > 0.3 ? sn.tips[0] : 'Close the rings', done: pd('move', ak >= ag && steps >= sg && (!sn || sn.gap <= 0.3)), rings: [[ak, ag, '#FF9500', 'Move'], [steps, sg, '#0093E7', 'Steps'], sn ? [sn.cur, sn.tgt, '#0093E7', 'Strain'] : null].filter(Boolean) },
+    { id: 'dinner', act: 'link', href: '../kaloria/', at: '19:00', sec: 'e', ic: 'fork', app: 'Kaloria', t: 'Log dinner', s: ate.has('dinner') ? 'Logged' : 'Budget ' + num(Math.max(0, k.left)) + ' kcal', done: pd('dinner', ate.has('dinner')) },
+    { id: 'alc', rm: 1, at: '20:00', sec: 'e', ic: 'wine', app: 'Kaloria', t: 'Alcohol-free evening', s: alc ? 'Logged a drink today' : 'Keeps tomorrow’s recovery green', done: pd('alc', false) },
+    { id: 'plan', rm: 1, at: '21:00', sec: 'e', ic: 'list', app: 'Task Boards', t: 'Plan tomorrow', s: tom ? tom + ' tasks on Tomorrow' : 'Move tasks to Tomorrow', done: pd('plan', false) },
+    { id: 'wind', rm: 1, at: bt ? pHM(pMin(bt.at) - 45) : '22:30', sec: 'e', ic: 'moon', app: 'Routine', t: 'Wind down · bedtime vitamins', s: 'Screens off, dim the lights', done: pd('wind', false) },
+    { id: 'bed', rm: 1, at: bt ? bt.at : '23:30', sec: 'e', ic: 'moon', app: 'Kaloria', t: 'Lights out', s: bt ? fmtH(bt.need) + ' of sleep needed' : 'Sleep goal 7 h', done: pd('bed', false) }
+  ];
+  return out.map((x) => Object.assign(x, { m: x.at ? pMin(x.at) : x.sec === 'd' ? 540 : 0, gone: S.checks[x.id] === 2 })).sort((a, b) => a.m - b.m);
+}
+const pRing = (cur, goal, color) => { const C = 2 * Math.PI * 15, f = goal ? Math.min(1, cur / goal) : 0; return `<svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="15" fill="none" stroke="#EFEFF4" stroke-width="5"/>${f > 0 ? `<circle cx="19" cy="19" r="15" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(f * C).toFixed(1)} 200" transform="rotate(-90 19 19)"/>` : ''}</svg>`; };
+const PX = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const PCHEV = (up) => `<svg class="schev ${up ? 'up' : ''}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+let pSnz = {};
+try { const x = JSON.parse(localStorage.getItem('myday.snooze') || 'null'); if (x && x.day === TODAY) pSnz = x.v || {}; } catch (e) {}
+function pSaveSnz() { try { localStorage.setItem('myday.snooze', JSON.stringify({ day: TODAY, v: pSnz })); } catch (e) {} }
+function pStep(x) {
+  const now = pNow(), late = !x.done && !x.info && x.at && x.m + 45 < now && x.id !== 'focus' && x.id !== 'move';
+  const mOpen = x.id === 'mset' && (S.mopen != null ? S.mopen : !x.done);
+  const extra = x.tasks ? `<div class="ptasks">${x.tasks.map((t) => { const on = S.tdone && S.tdone[t.id]; return `<button class="ptask" data-ptask="${esc(String(t.id))}"><span class="pbox ${on ? 'on' : ''}">${on ? ICON.check : ''}</span><span class="pt ${on ? 'd' : ''}">${esc(t.title)}</span><i style="background:${t.color}"></i>${t.due < TODAY ? '<em>overdue</em>' : ''}</button>`; }).join('') || '<p class="psub" style="margin-left:0">Nothing due today.</p>'}${x.tasks.length ? `<button class="pmore" data-page="1">All tasks on Task Boards</button>` : ''}</div>`
+    : x.rings ? `<div class="prings">${x.rings.map(([c, g, col, l]) => `<div>${pRing(c, g, col)}<span><b>${l === 'Strain' ? num(c, 1) : num(c)}</b> / ${l === 'Strain' ? num(g, 1) : num(g)}<small>${l}</small></span></div>`).join('')}</div>` : '';
+  const lead = x.info ? `<span class="pdot" style="${x.color ? 'background:' + x.color : ''}"></span>`
+    : x.id === 'mset' || x.id === 'focus' || x.id === 'move' ? `<span class="pchk ro ${x.done ? 'on' : ''}">${x.done ? ICON.check : ''}</span>`
+    : `<button class="pchk ${x.done ? 'on' : ''}" data-pchk="${x.id}" aria-label="${esc(x.t)}: ${x.done ? 'done' : 'not done'}">${x.done ? ICON.check : ''}</button>`;
+  return `<div class="pstep ${x.done ? 'done' : ''} ${late ? 'late' : ''}" id="ps-${x.id}">
+    ${lead}
+    <div class="pbody"><div class="ptop"><span class="pic">${pIc(x.ic)}</span><b>${esc(x.t)}</b>${x.at ? `<span class="pat">${x.at}</span>` : ''}${x.rm ? `<button class="prm" data-prm="${x.id}" aria-label="Not today: ${esc(x.t)}">${PX}</button>` : ''}${x.id === 'mset' ? `<button class="pexp" data-mexp="1" aria-label="${mOpen ? 'Hide' : 'Show'} the morning set">${PCHEV(mOpen)}</button>` : ''}</div>
+      <p class="psub">${esc(x.s)}${late ? ' · <span class="plate">late</span>' : ''}</p><p class="papp">${esc(x.app)}</p>${extra}</div>
+  </div>${mOpen ? `<div class="pmorning">${viewMorningBlock()}</div>` : ''}`;
+}
+function pAction(x) {
+  if (x.act === 'link') return `<a class="pgo" href="${x.href}" data-sso>${x.id === 'weigh' ? 'Open Kaloria' : 'Log it'}</a>`;
+  if (x.act === 'morning') return `<button class="pgo" data-pgo="mset">Start</button>`;
+  if (x.act === 'tasks') return `<button class="pgo" data-pgo="focus">Show tasks</button>`;
+  if (x.act === 'page2') return `<button class="pgo" data-page="2">Open Kaloria</button>`;
+  if (x.info) return '';
+  return `<button class="pgo" data-pchk="${x.id}">Done</button>`;
+}
+function viewNow(F) {
+  const now = pNow();
+  const open = F.filter((x) => !x.done && !x.info && !x.gone);
+  const live = open.filter((x) => !(pSnz[x.id] > now));
+  const span = (x) => (x.id === 'focus' || x.id === 'move' ? 1080 : x.m + 60);
+  const cur = live.find((x) => x.m <= now + 30 && now <= span(x)) || live.find((x) => x.m > now) || live.filter((x) => x.m <= now).pop() || live[0];
+  const missed = live.filter((x) => x !== cur && x.at && x.m < now - 60 && x.id !== 'focus' && x.id !== 'move');
+  const nxt = cur ? live.filter((x) => x !== cur && x.m >= cur.m)[0] : null;
+  const upEv = F.filter((x) => x.app === 'Calendar' && x.at && x.m > now && x.m - now <= 90)[0];
+  if (!cur) return `<div class="pnow done"><span class="plab">Now</span><b>${open.length ? 'All snoozed for now.' : 'Day complete.'}</b><p>${open.length ? 'They come back within the hour.' : 'Everything is done — sleep on time.'}</p></div>`;
+  return `<div class="pnow"><span class="plab">${cur.m > now + 30 ? 'Next at ' + cur.at : cur.m + 45 < now && span(cur) < now ? 'Overdue' : 'Now'} · ${esc(cur.app)}</span>
+    <div class="pnowr"><span class="pic big">${pIc(cur.ic, '#fff')}</span><div><b>${esc(cur.t)}</b><p>${esc(cur.s)}</p></div></div>
+    <div class="pnowb">${pAction(cur)}<button class="plater" data-plater="${cur.id}">Later</button></div>
+    ${upEv && upEv !== cur ? `<p class="pnext">In ${upEv.m - now} min · ${esc(upEv.t)}</p>` : nxt ? `<p class="pnext">Next · ${nxt.at ? nxt.at + ' · ' : ''}${esc(nxt.t)}</p>` : ''}
+    ${missed.length ? `<p class="pnext">Still open from earlier: ${missed.map((x) => esc(x.t)).join(', ')}</p>` : ''}
+  </div>`;
+}
+function dayScore() {
+  const F = S.d ? dayFlow().filter((x) => !x.info && !x.gone) : [];
+  return { done: F.filter((x) => x.done).length, total: F.length, items: F };
+}
+function viewMyDay() {
+  S.open = S.open && S.open.day === TODAY ? S.open : { day: TODAY };
+  const F = dayFlow();
+  const secs = [['m', 'Morning', 'var(--amber)', 'sun'], ['d', 'Daytime', 'var(--green)', 'run'], ['e', 'Evening', 'var(--indigo)', 'moon']];
+  return `<div class="pad">${header('', 'My Day', `<button class="rbtn" data-act="refresh" aria-label="Refresh">${ICON.refresh}</button>`, 'home')}
+    ${viewNow(F)}
+    ${secs.map(([k, l, c, ic]) => {
+      const all = F.filter((x) => x.sec === k), L = all.filter((x) => !x.gone), gone = all.filter((x) => x.gone);
+      const chk = L.filter((x) => !x.info), dn = chk.filter((x) => x.done).length, done = chk.length > 0 && dn === chk.length;
+      const open = !done || S.open[k];
+      return `<div class="card list psec ${open ? '' : 'collapsed'}"><button class="row sechd" data-sec="${k}" ${done ? '' : 'disabled'} aria-expanded="${open}"><span class="lab" style="color:${c}">${pIc(ic, 'currentColor')}${l}${done ? '<span class="donechip">Done</span>' : ''}</span><span class="muted" style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">${dn}/${chk.length}${done ? PCHEV(open) : ''}</span></button>
+        ${open ? L.map(pStep).join('') : ''}
+        ${open && gone.length ? `<div class="gone"><span>Not today: ${gone.map((x) => esc(x.t)).join(', ')}</span>${gone.map((x) => `<button data-prestore="${x.id}">Restore${gone.length > 1 ? ' ' + esc(x.t.split(' ')[0].toLowerCase()) : ''}</button>`).join('')}</div>` : ''}
+      </div>`; }).join('')}
+    <p class="muted small" style="text-align:center">Meals, weigh-in, the morning set and the move goals tick themselves from Kaloria. × — not today.</p>
+  </div>`;
+}
+/* mark a Task Boards task done: compare-and-swap on the task_boards row, Task Boards merges by task id */
+async function tbSetDone(id, done) {
+  if (DEMO || !sb || !S.user) return true;
+  for (let i = 0; i < 3; i++) {
+    const { data: row, error } = await sb.from('task_boards').select('data,updated_at').eq('user_id', S.user.id).maybeSingle();
+    if (error || !row) { toast('Not saved: ' + (error ? error.message : 'no boards')); return false; }
+    const d = row.data; let hit = null;
+    (d.boards || []).forEach((b) => (b.tasks || []).forEach((t) => { if (String(t.id) === String(id)) hit = t; }));
+    if (!hit) { toast('Task not found — it may have moved'); return false; }
+    if (done) { hit.done = true; hit.doneAt = Date.now(); } else { hit.done = false; delete hit.doneAt; }
+    const now = new Date().toISOString();
+    const r = await sb.from('task_boards').update({ data: d, device: 'myday', updated_at: now }).eq('user_id', S.user.id).eq('updated_at', row.updated_at).select('updated_at');
+    if (r.error) { toast('Not saved: ' + r.error.message); return false; }
+    if (r.data && r.data.length) { S.d.boards = d; return true; }
+  }
+  toast('Task Boards is busy — try again'); return false;
+}
+function pRedraw() { const p = document.getElementById('pg0'); if (!p) return; const y = p.scrollTop; p.innerHTML = viewMyDay(); p.scrollTop = y; syncSide(); }
+function syncSide() { const m = document.querySelector('.snav [data-tab="home"] .meta'); if (m) { const sc = dayScore(); m.textContent = sc.done + '/' + sc.total; } }
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('[data-pchk],[data-plater],[data-ptask],[data-prm],[data-prestore],[data-pgo],[data-mexp]'); if (!t || !S.d) return;
+  e.stopPropagation();
+  const F = dayFlow();
+  if (t.dataset.pchk) {
+    const x = F.find((y) => y.id === t.dataset.pchk); if (!x) return;
+    const auto = (() => { const c = S.checks[x.id]; delete S.checks[x.id]; const a = dayFlow().find((y) => y.id === x.id).done; if (c != null) S.checks[x.id] = c; return a; })();
+    if (x.done) { if (auto) S.checks[x.id] = 3; else delete S.checks[x.id]; } else { if (auto) delete S.checks[x.id]; else S.checks[x.id] = 1; }
+    if (navigator.vibrate) navigator.vibrate(8);
+    saveChecks(); pRedraw(); return;
+  }
+  if (t.dataset.prm) { S.checks[t.dataset.prm] = 2; saveChecks(); pRedraw(); return; }
+  if (t.dataset.prestore) { delete S.checks[t.dataset.prestore]; saveChecks(); pRedraw(); return; }
+  if (t.dataset.plater) { pSnz[t.dataset.plater] = pNow() + 60; pSaveSnz(); toast('Snoozed for an hour'); pRedraw(); return; }
+  if (t.dataset.mexp) { const x = F.find((y) => y.id === 'mset'); S.mopen = !(S.mopen != null ? S.mopen : !x.done); pRedraw(); return; }
+  if (t.dataset.pgo) {
+    if (t.dataset.pgo === 'mset') S.mopen = true;
+    pRedraw();
+    const el = document.getElementById('ps-' + t.dataset.pgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  if (t.dataset.ptask) {
+    const id = t.dataset.ptask; S.tdone = S.tdone || {};
+    const on = !S.tdone[id]; S.tdone[id] = on; pRedraw();
+    if (navigator.vibrate) navigator.vibrate(8);
+    const ok = await tbSetDone(id, on);
+    if (!ok) { S.tdone[id] = !on; pRedraw(); } else if (on) toast('Task completed');
+  }
+}, true);
+setInterval(() => { if (S.d && S.tab === 'home' && !document.querySelector('#pg0 :focus') && !document.hidden) pRedraw(); }, 60000);
+
 /* ---------- auth ---------- */
 function setTheme(c) { const m = document.querySelector('meta[name=theme-color]'); if (m && m.content !== c) m.content = c; document.documentElement.classList.toggle('dark-login', c === '#0A0F1C'); }
 function authView() {
