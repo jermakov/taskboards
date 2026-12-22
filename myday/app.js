@@ -1,7 +1,7 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.11.0';
+const VERSION = '1.11.1';
 const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
 const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3, links: 4 };
 const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
@@ -1275,18 +1275,15 @@ function dayFlow() {
   const ev = agendaOn(TODAY).filter((e) => e.kind !== 'hol');
   const pd = (id, auto) => { const c = S.checks[id]; return c === 1 ? true : c === 3 ? false : !!auto; };
   const out = [
-    { id: 'weigh', act: 'link', href: '../kaloria/', at: '07:00', sec: 'm', ic: 'scale', app: 'Kaloria', t: 'Weigh in', s: weighed ? 'Logged today' : 'Before breakfast, after the bathroom', done: pd('weigh', weighed) },
+    { id: 'weigh', skip: 1, act: 'link', href: '../kaloria/', at: '07:00', sec: 'm', ic: 'scale', app: 'Kaloria', t: 'Weigh in', s: weighed ? 'Logged today' : 'Before breakfast, after the bathroom', done: pd('weigh', weighed) },
     { id: 'water', rm: 1, at: '07:05', sec: 'm', ic: 'drop', app: 'Routine', t: 'Glass of water', s: 'Before coffee', done: pd('water', false) },
     { id: 'mset', act: 'morning', at: '07:15', sec: 'm', ic: 'bolt', app: 'Kaloria · Morning', t: 'Morning set', s: mDone ? (daySkipped(D) ? 'Skipped' : 'Done — ' + morningStreak(mState()) + '-day streak') : mLeft + ' exercise' + (mLeft === 1 ? '' : 's') + ' left · about 12 min', done: pd('mset', mDone), open: 'morning' },
     { id: 'vit_am', rm: 1, at: '07:40', sec: 'm', ic: 'pill', app: 'Routine', t: 'Morning vitamins', s: 'With breakfast', done: pd('vit_am', false) },
-    { id: 'bfast', act: 'link', href: '../kaloria/', at: '08:00', sec: 'm', ic: 'fork', app: 'Kaloria', t: 'Log breakfast', s: ate.has('breakfast') ? 'Logged' : 'Photo, voice or search', done: pd('bfast', ate.has('breakfast')) },
     ...ev.map((e, i) => ({ id: 'ev' + i, at: e.time || '', sec: 'd', ic: 'cal', app: 'Calendar', t: e.t, s: e.s, color: e.c, done: pd('ev' + i, e.time ? pMin(e.time) + 60 < pNow() : false), info: !e.time })),
     { id: 'focus', act: 'tasks', at: '09:30', sec: 'd', ic: 'task', app: 'Task Boards', t: 'Focus: top 3 tasks', s: tasks.length + ' due today' + (over.length ? ' · ' + over.length + ' overdue' : ''), tasks: tasks.slice(0, 3), done: tasks.length === 0 },
-    { id: 'lunch', act: 'link', href: '../kaloria/', at: '13:00', sec: 'd', ic: 'fork', app: 'Kaloria', t: 'Log lunch', s: ate.has('lunch') ? 'Logged' : num(Math.max(0, k.left)) + ' kcal left · ' + Math.max(0, (set.protein_g || 150) - mc.p) + ' g protein to go', done: pd('lunch', ate.has('lunch')) },
     { id: 'move', act: 'page2', at: '17:00', sec: 'd', ic: 'run', app: 'Kaloria · Whoop', t: sn && sn.gap > 0.3 ? 'Move — strain ' + num(sn.gap, 1) + ' to go' : 'Move', s: sn && sn.gap > 0.3 ? sn.tips[0] : 'Close the rings', done: pd('move', ak >= ag && steps >= sg && (!sn || sn.gap <= 0.3)), rings: [[ak, ag, '#FF9500', 'Move'], [steps, sg, '#0093E7', 'Steps'], sn ? [sn.cur, sn.tgt, '#0093E7', 'Strain'] : null].filter(Boolean) },
-    { id: 'dinner', act: 'link', href: '../kaloria/', at: '19:00', sec: 'e', ic: 'fork', app: 'Kaloria', t: 'Log dinner', s: ate.has('dinner') ? 'Logged' : 'Budget ' + num(Math.max(0, k.left)) + ' kcal', done: pd('dinner', ate.has('dinner')) },
-    { id: 'alc', rm: 1, at: '20:00', sec: 'e', ic: 'wine', app: 'Kaloria', t: 'Alcohol-free evening', s: alc ? 'Logged a drink today' : 'Keeps tomorrow’s recovery green', done: pd('alc', false) },
-    { id: 'plan', rm: 1, at: '21:00', sec: 'e', ic: 'list', app: 'Task Boards', t: 'Plan tomorrow', s: tom ? tom + ' tasks on Tomorrow' : 'Move tasks to Tomorrow', done: pd('plan', false) },
+    { id: 'food', act: 'link', href: '../kaloria/', at: '20:30', sec: 'e', ic: 'fork', app: 'Kaloria', t: 'Log food', s: (() => { const ml = [['breakfast', 'B'], ['lunch', 'L'], ['dinner', 'D']].map(([m, l]) => l + (ate.has(m) ? ' ✓' : ' –')).join(' · '); return ml + ' · ' + (k.left >= 0 ? num(k.left) + ' kcal left' : num(-k.left) + ' kcal over') + (mc.p < (set.protein_g || 150) ? ' · ' + ((set.protein_g || 150) - mc.p) + ' g protein to go' : ''); })(), done: pd('food', ate.has('breakfast') && ate.has('lunch') && ate.has('dinner')) },
+    { id: 'plan', rm: 1, go: 1, at: '21:00', sec: 'e', ic: 'list', app: 'Task Boards', t: 'Plan tomorrow', s: tom ? tom + ' tasks on Tomorrow' : 'Move tasks to Tomorrow', done: pd('plan', false) },
     { id: 'wind', rm: 1, at: bt ? pHM(pMin(bt.at) - 45) : '22:30', sec: 'e', ic: 'moon', app: 'Routine', t: 'Wind down · bedtime vitamins', s: 'Screens off, dim the lights', done: pd('wind', false) },
     { id: 'bed', rm: 1, at: bt ? bt.at : '23:30', sec: 'e', ic: 'moon', app: 'Kaloria', t: 'Lights out', s: bt ? fmtH(bt.need) + ' of sleep needed' : 'Sleep goal 7 h', done: pd('bed', false) }
   ];
@@ -1308,11 +1305,12 @@ function pStep(x) {
     : `<button class="pchk ${x.done ? 'on' : ''}" data-pchk="${x.id}" aria-label="${esc(x.t)}: ${x.done ? 'done' : 'not done'}">${x.done ? ICON.check : ''}</button>`;
   return `<div class="pstep ${x.done ? 'done' : ''} ${late ? 'late' : ''}" id="ps-${x.id}">
     ${lead}
-    <div class="pbody"><div class="ptop"><span class="pic">${pIc(x.ic)}</span><b>${esc(x.t)}</b>${x.at ? `<span class="pat">${x.at}</span>` : ''}${x.rm ? `<button class="prm" data-prm="${x.id}" aria-label="Not today: ${esc(x.t)}">${PX}</button>` : ''}${x.id === 'mset' ? `<button class="pexp" data-mexp="1" aria-label="${mOpen ? 'Hide' : 'Show'} the morning set">${PCHEV(mOpen)}</button>` : ''}</div>
+    <div class="pbody"><div class="ptop"><span class="pic">${pIc(x.ic)}</span><b>${esc(x.t)}</b>${x.at ? `<span class="pat">${x.at}</span>` : ''}${x.go && !x.done ? `<button class="pbtn" data-page="1">Plan</button>` : ''}${x.skip && !x.done ? `<button class="pbtn" data-prm="${x.id}">Skip</button>` : ''}${x.rm ? `<button class="prm" data-prm="${x.id}" aria-label="Not today: ${esc(x.t)}">${PX}</button>` : ''}${x.id === 'mset' ? `<button class="pexp" data-mexp="1" aria-label="${mOpen ? 'Hide' : 'Show'} the morning set">${PCHEV(mOpen)}</button>` : ''}</div>
       <p class="psub">${esc(x.s)}${late ? ' · <span class="plate">late</span>' : ''}</p><p class="papp">${esc(x.app)}</p>${extra}</div>
   </div>${mOpen ? `<div class="pmorning">${viewMorningBlock()}</div>` : ''}`;
 }
 function pAction(x) {
+  if (x.go) return `<button class="pgo" data-page="1">Plan</button>`;
   if (x.act === 'link') return `<a class="pgo" href="${x.href}" data-sso>${x.id === 'weigh' ? 'Open Kaloria' : 'Log it'}</a>`;
   if (x.act === 'morning') return `<button class="pgo" data-pgo="mset">Start</button>`;
   if (x.act === 'tasks') return `<button class="pgo" data-pgo="focus">Show tasks</button>`;
@@ -1332,7 +1330,7 @@ function viewNow(F) {
   if (!cur) return `<div class="pnow done"><span class="plab">Now</span><b>${open.length ? 'All snoozed for now.' : 'Day complete.'}</b><p>${open.length ? 'They come back within the hour.' : 'Everything is done — sleep on time.'}</p></div>`;
   return `<div class="pnow"><span class="plab">${cur.m > now + 30 ? 'Next at ' + cur.at : cur.m + 45 < now && span(cur) < now ? 'Overdue' : 'Now'} · ${esc(cur.app)}</span>
     <div class="pnowr"><span class="pic big">${pIc(cur.ic, '#fff')}</span><div><b>${esc(cur.t)}</b><p>${esc(cur.s)}</p></div></div>
-    <div class="pnowb">${pAction(cur)}<button class="plater" data-plater="${cur.id}">Later</button></div>
+    <div class="pnowb">${pAction(cur)}${cur.skip ? `<button class="plater" data-prm="${cur.id}">Skip</button>` : `<button class="plater" data-plater="${cur.id}">Later</button>`}</div>
     ${upEv && upEv !== cur ? `<p class="pnext">In ${upEv.m - now} min · ${esc(upEv.t)}</p>` : nxt ? `<p class="pnext">Next · ${nxt.at ? nxt.at + ' · ' : ''}${esc(nxt.t)}</p>` : ''}
     ${missed.length ? `<p class="pnext">Still open from earlier: ${missed.map((x) => esc(x.t)).join(', ')}</p>` : ''}
   </div>`;
@@ -1353,9 +1351,9 @@ function viewMyDay() {
       const open = !done || S.open[k];
       return `<div class="card list psec ${open ? '' : 'collapsed'}"><button class="row sechd" data-sec="${k}" ${done ? '' : 'disabled'} aria-expanded="${open}"><span class="lab" style="color:${c}">${pIc(ic, 'currentColor')}${l}${done ? '<span class="donechip">Done</span>' : ''}</span><span class="muted" style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">${dn}/${chk.length}${done ? PCHEV(open) : ''}</span></button>
         ${open ? L.map(pStep).join('') : ''}
-        ${open && gone.length ? `<div class="gone"><span>Not today: ${gone.map((x) => esc(x.t)).join(', ')}</span>${gone.map((x) => `<button data-prestore="${x.id}">Restore${gone.length > 1 ? ' ' + esc(x.t.split(' ')[0].toLowerCase()) : ''}</button>`).join('')}</div>` : ''}
+        ${open && gone.length ? `<div class="gone"><span>${gone.map((x) => x.skip ? 'Skipped: ' + esc(x.t) : 'Not today: ' + esc(x.t)).join(' · ')}</span>${gone.map((x) => `<button data-prestore="${x.id}">Restore${gone.length > 1 ? ' ' + esc(x.t.split(' ')[0].toLowerCase()) : ''}</button>`).join('')}</div>` : ''}
       </div>`; }).join('')}
-    <p class="muted small" style="text-align:center">Meals, weigh-in, the morning set and the move goals tick themselves from Kaloria. × — not today.</p>
+    <p class="muted small" style="text-align:center">Food (all three meals), weigh-in, the morning set and the move goals tick themselves from Kaloria. × — not today.</p>
   </div>`;
 }
 /* mark a Task Boards task done: compare-and-swap on the task_boards row, Task Boards merges by task id */

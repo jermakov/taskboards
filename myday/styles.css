@@ -753,3 +753,4 @@ a.pgo{display:flex;align-items:center;justify-content:center;text-decoration:non
 .pmorning{margin:0 -18px 8px;padding:4px 0 0}
 .pmorning .kal-morning{background:none;padding:0 6px}
 .pmorning .khead{display:none}
+.pbtn{height:28px;padding:0 12px;border-radius:14px;border:0;background:rgb(0 122 255/.1);color:#007AFF;font:inherit;font-size:14px;font-weight:600;flex:none}
