@@ -1,10 +1,10 @@
 /* My Day — hub for Kaloria, Task Boards, Editorix and the family calendar.
    Reads the shared "Family Cal" Supabase project. Writes only to myday_days, task_inbox, kaloria_morning, bm_sections and bm_links. */
 'use strict';
-const VERSION = '1.9.7';
+const VERSION = '1.10.0';
 const PREVIEW_LOOK = (() => { const k = new URLSearchParams(location.search).get('look'); return k || null; })();
-const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3 };
-const tabOn = (id) => id === 'links' ? S.tab === 'links' : id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
+const PAGE_OF = { home: 0, tasks: 1, health: 2, cal: 3, links: 4 };
+const tabOn = (id) => id === 'health' ? S.tab === 'health' || (S.tab === 'home' && S.page === 2) : S.tab === 'home' && S.page === PAGE_OF[id];
 const CFG = window.BOARDS_CFG || {};
 const DEMO = new URLSearchParams(location.search).has('demo');
 const sb = !DEMO && CFG.url && window.supabase
@@ -107,7 +107,7 @@ async function fetchAll() {
     q(sb.from('kaloria_settings').select('*').maybeSingle()),
     q(sb.from('kaloria_entries').select('day,meal,kcal,name,protein,fat,carbs').gte('day', iso(addDays(now, -1)))),
     q(sb.from('kaloria_activity').select('day,active_kcal,steps').gte('day', iso(addDays(now, -100)))),
-    q(sb.from('kaloria_metrics').select('day,key,value').gte('day', iso(addDays(now, -60)))),
+    q(sb.from('kaloria_metrics').select('day,key,value,src').gte('day', iso(addDays(now, -60)))),
     q(sb.from('kaloria_weights').select('day,kg').gte('day', iso(addDays(now, -90))).order('day')),
     q(sb.from('kaloria_alcohol').select('day,had').gte('day', iso(addDays(now, -160)))),
     q(morningGet()),
@@ -146,10 +146,13 @@ function saveChecks() {
 /* ---------- derived ---------- */
 function metricsBy() {
   const by = {};
-  (S.d.metrics || []).forEach((m) => { (by[m.key] = by[m.key] || {})[m.day] = Number(m.value); });
-  (S.d.activity || []).forEach((a) => {
-    if (a.steps != null) { by.steps = by.steps || {}; if (by.steps[a.day] == null) by.steps[a.day] = a.steps; }
-    if (a.active_kcal != null) { by.active_kcal = by.active_kcal || {}; if (by.active_kcal[a.day] == null) by.active_kcal[a.day] = Number(a.active_kcal); }
+  (S.d.metrics || []).forEach((m) => {
+    if (m.key === 'active_kcal' && (m.src === 'whoop' || !(Number(m.value) > 0))) return; // Kaloria counts Apple Watch only
+    (by[m.key] = by[m.key] || {})[m.day] = Number(m.value);
+  });
+  (S.d.activity || []).forEach((a) => { // the Apple Health sync row wins, as in Kaloria
+    if (Number(a.steps) > 0) { by.steps = by.steps || {}; by.steps[a.day] = Number(a.steps); }
+    if (Number(a.active_kcal) > 0) { by.active_kcal = by.active_kcal || {}; by.active_kcal[a.day] = Number(a.active_kcal); }
   });
   return by;
 }
@@ -585,14 +588,14 @@ function render() {
           <div class="page pg-tb" id="pg1">${viewToday()}</div>
           <div class="page pg-kal" id="pg2">${viewKcal()}</div>
           <div class="page pg-cal" id="pg3">${viewCalPage()}</div>
+          <div class="page pg-bm" id="pg4">${viewBookmarks()}</div>
         </div>
       </section>
       <section id="scr-health" class="screen wide pg-kal ${S.tab === 'health' ? 'on' : ''}">${viewHealth()}</section>
-      <section id="scr-links" class="screen wide pg-bm ${S.tab === 'links' ? 'on' : ''}">${viewBookmarks()}</section>
     </main>
   </div>
   <div class="bottom ${S.tab === 'home' ? 'home' : ''}">
-    <div class="homechrome"><div class="pdots" role="tablist">${['My Day', 'Task Boards', 'Kaloria', 'Calendar'].map((l, i) => `<button data-page="${i}" aria-label="Page ${i + 1}: ${l}" class="${S.page === i ? 'on' : ''}"><i></i></button>`).join('')}</div>
+    <div class="homechrome"><div class="pdots" role="tablist">${['My Day', 'Task Boards', 'Kaloria', 'Calendar', 'Bookmarks'].map((l, i) => `<button data-page="${i}" aria-label="Page ${i + 1}: ${l}" class="${S.page === i ? 'on' : ''}"><i></i></button>`).join('')}</div>
     ${QA_FORM()}</div>
     <nav class="tabs glass" aria-label="Applications">
       ${tabBtn('home', 'My Day')}${tabBtn('tasks', 'Task Boards')}${tabBtn('health', 'Kaloria')}${tabBtn('cal', 'Calendar')}${tabBtn('more', 'More')}
@@ -938,8 +941,8 @@ function viewKcal() {
     </div><div class="kmac">${mac('Protein', mc.p, set.protein_g || 150, '#007AFF')}${mac('Fat', mc.f, set.fat_g || 75, '#FF9500')}${mac('Carbs', mc.c, set.carbs_g || 250, '#34C759')}</div></section>
     ${strainHtml}
     <div class="ktiles2">
-      <a class="ktile2" href="../kaloria/"><span class="k" style="color:#C2410C">${KI.flame}Active kcal</span><span class="v">${num(k.activeRaw)}</span><span class="s">counted ${num(k.active)}</span></a>
-      <a class="ktile2" href="../kaloria/"><span class="k" style="color:#007AFF">${KI.steps}Steps</span><span class="v">${steps == null ? '—' : num(steps)}</span><span class="s">${steps != null && steps < goal ? num(goal - steps) + ' to goal' : 'Goal ' + num(goal)}</span>${bar(steps || 0, goal, '#007AFF')}</a>
+      <a class="ktile2 gt2" href="../kaloria/">${kGoalRing(k.activeRaw, set.active_goal || 700, '#FF9500')}<span class="gtx"><span class="k" style="color:#C2410C">Active kcal</span><span class="v">${num(k.activeRaw)}</span><span class="s">${k.activeRaw >= (set.active_goal || 700) ? 'Goal reached' : num((set.active_goal || 700) - k.activeRaw) + ' to ' + num(set.active_goal || 700)} · Apple Watch</span></span></a>
+      <a class="ktile2 gt2" href="../kaloria/">${kGoalRing(steps || 0, goal, '#0093E7')}<span class="gtx"><span class="k" style="color:#007AFF">Steps</span><span class="v">${steps == null ? '—' : num(steps)}</span><span class="s">${steps != null && steps >= goal ? 'Goal reached' : num(goal - (steps || 0)) + ' to ' + num(goal)}</span></span></a>
       ${bt ? `<div class="ktile2"><span class="k" style="color:#5856D6">${KI.moon}Lights out</span><span class="v">${bt.at}</span><span class="s">${fmtH(bt.need)} of sleep needed</span></div>` : ''}
     </div>
     <div class="ksec"><h2>Meals</h2><span class="kmut">${num(k.eaten)} kcal</span></div>
@@ -949,6 +952,10 @@ function viewKcal() {
     <section class="kcard"><div class="h7">${hrow('Mornings', morCell)}${hrow('Sport', gymCell)}${hrow('Alcohol-free', alcCell)}</div></section>
     <button class="ksecondary" data-tab="health" data-full="1">Biomarkers and trends</button>
   </div>`;
+}
+function kGoalRing(cur, goal, color) {
+  const C = 2 * Math.PI * 30, f = goal > 0 ? Math.min(1, cur / goal) : 0, done = goal > 0 && cur >= goal;
+  return `<span class="kgr"><svg width="64" height="64" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="none" stroke="#EFEFF4" stroke-width="7"/>${cur > 0 ? `<circle cx="36" cy="36" r="30" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(f * C).toFixed(1)} 1000" transform="rotate(-90 36 36)"/>` : ''}<circle cx="36" cy="6" r="4" fill="#fff" stroke="${color}" stroke-width="2"/></svg><b style="color:${color}">${done ? '✓' : Math.round(f * 100) + '%'}</b></span>`;
 }
 const KI = {
   flame: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 3s0-4 0-7z"/></svg>',
@@ -967,6 +974,7 @@ function coachItems() {
     out.push({ k: 'Morning set', done: dayFull(D) || daySkipped(D), v: dayFull(D) ? 'done' : daySkipped(D) ? 'skipped' : left.map((id) => (pl(id).sets > 1 ? pl(id).sets + '×' : '') + pl(id).reps + ' ' + (ex(id).names[pl(id).variant || 0] || ex(id).names[0]).toLowerCase()).join(', ') });
   }
   const steps = (M.steps || {})[TODAY], goal = set.steps_goal || 10000;
+  { const ak = (M.active_kcal || {})[TODAY] || 0, ag = set.active_goal || 700; out.push({ k: 'Move', done: ak >= ag, v: ak >= ag ? num(ak) + ' kcal — goal reached' : num(ag - ak) + ' kcal to go · ' + num(ak) + ' / ' + num(ag) }); }
   out.push({ k: 'Steps', done: steps != null && steps >= goal, v: steps == null ? 'not synced yet' : steps >= goal ? num(steps) + ' — goal reached' : num(goal - steps) + ' to go · ' + num(steps) + ' / ' + num(goal) });
   const sn = strainNow();
   if (sn) out.push({ k: 'Strain', done: sn.gap <= 0.3, v: sn.gap <= 0.3 ? num(sn.cur, 1) + ' — target ' + num(sn.tgt, 1) + ' reached' : num(sn.gap, 1) + ' to go · ' + num(sn.cur, 1) + ' / ' + num(sn.tgt, 1), tip: sn.gap > 0.3 ? sn.tips[0] : '' });
@@ -1194,7 +1202,7 @@ function viewBmSection(s) {
 }
 /* fit each tile to three lines; when links overflow, end with an ellipsis that opens the section */
 function fitBookmarks() {
-  document.querySelectorAll('#scr-links .bml').forEach((p) => {
+  document.querySelectorAll('#pg4 .bml').forEach((p) => {
     if (!p.clientWidth || p.dataset.fit === String(p.clientWidth)) return;
     p.dataset.fit = String(p.clientWidth);
     const items = [...p.querySelectorAll('.bmi')];
@@ -1333,7 +1341,7 @@ document.addEventListener('click', async (e) => {
   }
   if (t.dataset.bmadd != null) { S.bmDraftT = S.bmDraftU = ''; $('#sheet').innerHTML = bmSheet(t.dataset.bmadd || S.bmSec); $('#sheet').classList.add('bmx'); $('#scrim').classList.add('bmx'); openSheet(); setTimeout(() => { const i = $('#bmt'); if (i) i.focus(); }, 350); return; }
   if (t.dataset.bmsec) { S.bmDraftT = $('#bmt').value; S.bmDraftU = $('#bmu').value; $('#sheet').innerHTML = bmSheet(t.dataset.bmsec); return; }
-  if (t.dataset.bmopen) { if (e.target.closest('.bml a')) return; S.bmSec = t.dataset.bmopen; S.bmArm = null; bmRedraw(); $('#scr-links').scrollTop = 0; return; }
+  if (t.dataset.bmopen) { if (e.target.closest('.bml a')) return; S.bmSec = t.dataset.bmopen; S.bmArm = null; bmRedraw(); $('#pg4').scrollTop = 0; return; }
   if (t.dataset.bmback) { S.bmSec = null; S.bmArm = null; bmRedraw(); return; }
   if (t.dataset.bmdel != null) { const k = S.bmSec + ':' + t.dataset.bmdel;
     if (S.bmArm !== k) { S.bmArm = k; bmRedraw(); return; }
@@ -1353,7 +1361,7 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.tab) {
     const tab = t.dataset.tab;
     if (tab === 'more') { $('#sheet').innerHTML = viewMore(); $('#sheet').classList.remove('bmx'); $('#scrim').classList.remove('bmx'); return openSheet(); }
-    if (tab === 'links') { closeSheet(); go('links'); setTimeout(fitBookmarks, 30); setTimeout(fitBookmarks, 500); return; }
+    if (tab === 'links') { closeSheet(); go('home', 4); setTimeout(fitBookmarks, 30); setTimeout(fitBookmarks, 500); return; }
     if (tab === 'health' && (t.dataset.full || (S.tab === 'home' && S.page === 2 && !isDesk()))) return go('health', S.page);
     return go('home', PAGE_OF[tab]);
   }
@@ -1376,7 +1384,7 @@ const easeFn = (t) => { // matches cubic-bezier(.32,.72,0,1) closely
   let x = t; for (let i = 0; i < 6; i++) { const f = ((ax * x + bx) * x + cx) * x - t, d = (3 * ax * x + 2 * bx) * x + cx; if (Math.abs(d) < 1e-6) break; x -= f / d; }
   return ((ay * x + by) * x + cy) * x;
 };
-const POS = (tab, page) => (tab === 'home' ? page : tab === 'links' ? 3.5 : 2.5);
+const POS = (tab, page) => (tab === 'home' ? page : 2.5);
 let busy = false;
 function slidePager(p, instant) {
   const pager = $('#pager'); if (!pager) return;
@@ -1420,9 +1428,9 @@ function flashCol(p) {
 function goPage(p) { go('home', p); }
 function openSheet() { $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); }
 function closeSheet() { const s = $('#sheet'); if (s) { s.classList.remove('on'); $('#scrim').classList.remove('on'); } }
-document.addEventListener('input', (e) => { if (e.target.id === 'bmq') { S.bmq = e.target.value; const sc = $('#scr-links'); sc.innerHTML = viewBookmarks(); fitBookmarks(); const i = $('#bmq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; } if (e.target.classList.contains('qai')) e.target.closest('.qa').classList.toggle('has', !!e.target.value.trim()); });
+document.addEventListener('input', (e) => { if (e.target.id === 'bmq') { S.bmq = e.target.value; const sc = $('#pg4'); sc.innerHTML = viewBookmarks(); fitBookmarks(); const i = $('#bmq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; } if (e.target.classList.contains('qai')) e.target.closest('.qa').classList.toggle('has', !!e.target.value.trim()); });
 addEventListener('resize', () => requestAnimationFrame(fitBookmarks));
-function bmRedraw() { const sc = $('#scr-links'); if (sc) { sc.innerHTML = viewBookmarks(); fitBookmarks(); } const sb = document.querySelector('.snav [data-tab="links"] .meta'); if (sb) sb.textContent = bmData().reduce((t, s) => t + s.links.length, 0) + ' links'; }
+function bmRedraw() { const sc = $('#pg4'); if (sc) { sc.innerHTML = viewBookmarks(); fitBookmarks(); } const sb = document.querySelector('.snav [data-tab="links"] .meta'); if (sb) sb.textContent = bmData().reduce((t, s) => t + s.links.length, 0) + ' links'; }
 document.addEventListener('submit', (e) => {
   if (e.target.id === 'secform') {
     e.preventDefault();

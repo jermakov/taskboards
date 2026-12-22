@@ -641,7 +641,7 @@ html.look-bright .tabs.glass,html.look-bright .qa.glass{border-color:rgb(255 255
 .bmpick button.on{border-color:#007AFF;background:rgb(0 122 255/.08)}
 .bmsave{height:50px;border-radius:14px;background:#007AFF;color:#fff;font:inherit;font-size:17px;font-weight:600;margin-top:6px}
 .bml .bmi{white-space:nowrap}
-@media (min-width:700px){#scr-links .pad{columns:auto;max-width:1240px;padding:22px 24px 36px}#scr-links .pad>*{margin-bottom:0}#scr-links .bmsearch{max-width:420px;margin-bottom:16px}#scr-links .hd{margin-bottom:12px}}
+@media (min-width:700px){#pg4 .pad{columns:auto;max-width:1240px;padding:22px 24px 36px}#pg4 .pad>*{margin-bottom:0}#pg4 .bmsearch{max-width:420px;margin-bottom:16px}#pg4 .hd{margin-bottom:12px}}
 .bmic{background:none!important;width:auto!important;height:auto!important;border-radius:0}
 .bmic.plus{background:none!important;color:#007AFF}
 .bmh{gap:9px}
@@ -662,9 +662,9 @@ html.look-bright .tabs.glass,html.look-bright .qa.glass{border-color:rgb(255 255
 .bmdel{flex:none;height:34px;min-width:34px;border-radius:17px;border:0;background:none;color:rgba(60,60,67,.6);display:flex;align-items:center;justify-content:center;font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .2s,color .2s,padding .2s}
 .bmdel.arm{background:#FF3B30;color:#fff;padding:0 14px}
 .bmempty{padding:20px 16px;margin:0;color:rgba(60,60,67,.6);font-size:15px}
-@media (min-width:700px){#scr-links .bmlist{max-width:720px}}
+@media (min-width:700px){#pg4 .bmlist{max-width:720px}}
 #toast{pointer-events:none}
-@media (min-width:700px){#scr-links .bmpad:has(.bmback){max-width:760px}}
+@media (min-width:700px){#pg4 .bmpad:has(.bmback){max-width:760px}}
 .bmstart{background:#fff;border-radius:20px;padding:18px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px}
 .bmstart b{font-size:17px}
 .bmstart p{margin:0;font-size:15px;color:rgba(60,60,67,.6)}
@@ -687,3 +687,11 @@ html.look-bright .tabs.glass,html.look-bright .qa.glass{border-color:rgb(255 255
 .cal7>span{font-size:10px;color:var(--ink2);text-align:center}
 .cal7 i{height:28px;border-radius:7px;display:flex;align-items:flex-start;justify-content:flex-end;padding:3px 5px}
 .cal7 i small{font-size:10px;line-height:1;color:rgba(0,0,0,.42);font-variant-numeric:tabular-nums}
+/* 1.10 — Bookmarks is page 5 of the pager; on desktop it takes two columns */
+@media (min-width:700px){#scr-home #pg4{grid-column:span 2}#pg4 .bmgrid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}#pg4 .pad{padding:22px 20px 36px}}
+.ktile2.gt2{flex-direction:row;align-items:center;gap:12px}
+.gtx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kgr{position:relative;width:64px;height:64px;flex:none;display:block}
+.kgr svg{display:block}
+.kgr b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.ktiles2:has(.gt2){grid-template-columns:1fr}
