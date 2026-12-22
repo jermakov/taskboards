@@ -114,11 +114,14 @@ async function sync(uid: string, days = 14) {
     if (r.score.spo2_percentage != null) put(d, "spo2", r1(r.score.spo2_percentage));
     if (r.score.skin_temp_celsius != null) put(d, "skin_temp", r1(r.score.skin_temp_celsius));
   }
+  const steps: Record<string, number> = {};
   for (const c of cycles) {
     if (!c.score) continue;
     // a cycle starts when you fall asleep; shift 6 h so a 23:30 bedtime still counts toward the next day
     const d = localDay(new Date(Date.parse(c.start) + 6 * 3600e3).toISOString(), c.timezone_offset);
     put(d, "strain", r1(c.score.strain));
+    // шаги Whoop (поле step_count цикла, с сентября 2026): браслет носится круглосуточно, поэтому они главнее часов
+    if (c.step_count != null && Number.isFinite(Number(c.step_count))) steps[d] = Math.round(Number(c.step_count));
     // total_kcal only for finished cycles, otherwise the day's burn would be partial
     if (c.end && c.score.kilojoule) put(d, "total_kcal", Math.round(c.score.kilojoule / 4.184));
     // running burn for the open cycle (and finished ones), with hours elapsed, so the app can count activity live
@@ -133,11 +136,13 @@ async function sync(uid: string, days = 14) {
     strain: r1(w.score.strain ?? 0), kcal: w.score.kilojoule ? Math.round(w.score.kilojoule / 4.184) : null, avg_hr: w.score.average_heart_rate ?? null,
   }));
   if (wrows.length) await db("kaloria_workouts?on_conflict=user_id,id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(wrows) });
+  const srows = Object.entries(steps).map(([day, n]) => ({ user_id: uid, day, steps: n, steps_src: "whoop", updated_at: new Date().toISOString() }));
+  if (srows.length) await db("kaloria_activity?on_conflict=user_id,day", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(srows) });
   // one row per (day, key): later records win
   const uniq = Object.values(Object.fromEntries(rows.map((x) => [`${x.day}|${x.key}`, x])));
   if (uniq.length) await db("kaloria_metrics?on_conflict=user_id,day,key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(uniq) });
   await upsertRow({ user_id: uid, synced_at: new Date().toISOString(), last_error: null });
-  return { metrics: uniq.length, workouts: wrows.length, days: new Set(uniq.map((x) => x.day)).size };
+  return { metrics: uniq.length, workouts: wrows.length, steps: srows.length, days: new Set(uniq.map((x) => x.day)).size };
 }
 
 Deno.serve(async (req) => {

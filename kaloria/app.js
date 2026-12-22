@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.22.2';
+const VERSION = '1.22.3';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -1514,7 +1514,7 @@ function viewToday() {
     ${recoveryCard()}
     <div class="tiles">
       <button class="tile gtile" data-act="activity" aria-label="Активность: открыть">${goalRing(b.raw, s.active_goal || 700, '#FF9500', 'Активные ккал', fmt)}<span class="gt"><span class="k" style="color:var(--orange)">${I.flame}Активные</span><span class="v num">${fmt(b.raw)}</span><span class="s">из ${fmt(s.active_goal || 700)}<br><span class="nw">${S.activity?.manual_kcal ? 'вручную' : 'Apple Watch'}</span></span></span></button>
-      <button class="tile gtile" data-act="activity" aria-label="Шаги: открыть">${goalRing(Number(S.activity?.steps) || 0, s.steps_goal, '#0093E7', 'Шаги', fmt)}<span class="gt"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">из ${fmt(s.steps_goal)}<br><span class="nw">${S.activity?.manual_steps ? 'вручную' : 'Apple Watch'}</span></span></span></button>
+      <button class="tile gtile" data-act="activity" aria-label="Шаги: открыть">${goalRing(Number(S.activity?.steps) || 0, s.steps_goal, '#0093E7', 'Шаги', fmt)}<span class="gt"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">из ${fmt(s.steps_goal)}<br><span class="nw">${S.activity?.manual_steps ? 'вручную' : S.activity?.steps_src === 'whoop' ? 'Whoop' : 'Apple Watch'}</span></span></span></button>
     </div>
     <button class="syncbtn" data-act="sync"><span class="ic">${I.sync || '⟳'}</span><span class="grow">Синхронизировать Apple Watch<small>${S.activity?.updated_at ? 'обновлено ' + new Date(S.activity.updated_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + (S.day !== dayKey() ? ' · ' + parseDay(S.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '') : 'за этот день данных ещё нет'}</small></span></button>
     <label class="shotbtn" for="devMain">${I.camera}<span>Данные с устройств<small>Скриншоты Whoop, Apple Health, Фитнес, Zepp Life — можно несколько</small></span></label>
@@ -1754,7 +1754,7 @@ async function whoopBoot() {
   try { S.whoop = await whoopCall('status'); } catch (e) { S.whoop = { error: e.message }; if (!S.stack.length) render(); return; }
   const stale = !S.whoop.synced_at || Date.now() - Date.parse(S.whoop.synced_at) > 15 * 60e3;
   if (q === 'ok' || (S.whoop.connected && stale)) {
-    try { if (q !== 'ok') { await whoopCall('sync', { days: 7 }); S.whoop.synced_at = new Date().toISOString(); } await loadExtras(); S.actDay = (await loadActive(S.day, S.day))[S.day] || null; S.bal = undefined; S.habE = undefined; } catch (e) { console.warn('whoop sync', e); }
+    try { if (q !== 'ok') { await whoopCall('sync', { days: 7 }); S.whoop.synced_at = new Date().toISOString(); } await loadExtras(); S.actDay = (await loadActive(S.day, S.day))[S.day] || null; { const r = await sb.from('kaloria_activity').select('*').eq('day', S.day).maybeSingle(); if (r.data) S.activity = r.data; } S.bal = undefined; S.habE = undefined; } catch (e) { console.warn('whoop sync', e); }
   }
   if (!S.stack.length) render();
 }
