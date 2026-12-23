@@ -2151,7 +2151,7 @@ const actions = {
   sync() {
     if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return toast('Синхронизация с Apple Watch запускается на iPhone');
     S.syncAt = Date.now(); // после возврата из Shortcuts приложение само перечитает день
-    location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.shortcut_name || 'Kaloria Sync signed')}`;
+    location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.shortcut_name || 'Activity')}`;
   },
   add(el) { push({ type: 'add', meal: el.dataset.meal, tab: 'recent', q: '', focus: false }); },
   edit(el) {
