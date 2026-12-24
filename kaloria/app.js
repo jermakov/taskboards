@@ -12,7 +12,7 @@ const sb = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { 
 
 /* ================= helpers ================= */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU');
+const fmt = (n) => Math.round(Number(n) || 0).toLocaleString(JK.loc);
 const r1 = (n) => { const v = Math.round((Number(n) || 0) * 10) / 10; return String(v).replace('.', ','); };
 const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -21,10 +21,10 @@ const addDays = (k, n) => { const d = parseDay(k); d.setDate(d.getDate() + n); r
 const $ = (sel, root = document) => root.querySelector(sel);
 
 const MEALS = {
-  breakfast: { name: 'Завтрак', short: 'Завтрак', to: 'в завтрак', l: 'З', bg: 'rgba(255,149,0,.16)', ink: '#C46A00' },
-  lunch:     { name: 'Обед', short: 'Обед', to: 'в обед', l: 'О', bg: 'rgba(52,199,89,.16)', ink: '#1F9D49' },
-  dinner:    { name: 'Ужин', short: 'Ужин', to: 'в ужин', l: 'У', bg: 'rgba(0,122,255,.14)', ink: '#2F6FE0' },
-  snack:     { name: 'Перекусы', short: 'Перекус', to: 'в перекусы', l: 'П', bg: 'rgba(175,82,222,.16)', ink: '#9B4DCA' },
+  breakfast: { name: JT('Завтрак'), short: JT('Завтрак'), to: JT('в завтрак'), l: JT('З'), bg: 'rgba(255,149,0,.16)', ink: '#C46A00' },
+  lunch:     { name: JT('Обед'), short: JT('Обед'), to: JT('в обед'), l: JT('О'), bg: 'rgba(52,199,89,.16)', ink: '#1F9D49' },
+  dinner:    { name: JT('Ужин'), short: JT('Ужин'), to: JT('в ужин'), l: JT('У'), bg: 'rgba(0,122,255,.14)', ink: '#2F6FE0' },
+  snack:     { name: JT('Перекусы'), short: JT('Перекус'), to: JT('в перекусы'), l: JT('П'), bg: 'rgba(175,82,222,.16)', ink: '#9B4DCA' },
 };
 const guessMeal = () => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 21 ? 'dinner' : 'snack'; };
 
@@ -61,7 +61,7 @@ function toast(msg) {
   document.body.appendChild(t);
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2200);
 }
-function fail(err) { console.error(err); toast(err?.message ? `Ошибка: ${err.message}` : 'Что-то пошло не так'); }
+function fail(err) { console.error(err); toast(err?.message ? `${JT('Ошибка')}: ${err.message}` : JT('Что-то пошло не так')); }
 
 /* ================= state ================= */
 const S = {
@@ -163,7 +163,7 @@ async function offByBarcode(code) {
 async function offSearch(q) {
   const fields = 'code,product_name,product_name_ru,product_name_lv,product_name_en,brands,nutriments,serving_quantity';
   const r = await fetch(`${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=25&fields=${fields}`);
-  if (!r.ok) throw new Error('Open Food Facts не отвечает');
+  if (!r.ok) throw new Error(JT('Open Food Facts не отвечает'));
   const j = await r.json();
   return (j.products || []).map((p) => parseOff(p, p.code)).filter(Boolean);
 }
@@ -181,19 +181,19 @@ async function cacheFood(f) {
 const PROTOCOLS = [[14, '14:10'], [16, '16:8'], [18, '18:6'], [20, '20:4'], [23, '23:1']];
 const protoName = (h) => (PROTOCOLS.find((p) => p[0] === h) || [h, `${h}:${24 - h}`])[1];
 const hm = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return `${Math.floor(m / 60)}:${pad(m % 60)}`; };
-const dur = (ms) => { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? `${h} ч ${pad(m % 60)} мин` : `${m} мин`; };
-const clock = (ts) => new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const whenStr = (ts) => { const k = dayKey(new Date(ts)); return (k === dayKey() ? '' : k === addDays(dayKey(), -1) ? 'вчера ' : parseDay(k).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) + ' ') + clock(ts); };
+const dur = (ms) => { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? `${h} ${JT('ч')} ${pad(m % 60)} ${JT('мин')}` : `${m} ${JT('мин')}`; };
+const clock = (ts) => new Date(ts).toLocaleTimeString(JK.loc, { hour: '2-digit', minute: '2-digit' });
+const whenStr = (ts) => { const k = dayKey(new Date(ts)); return (k === dayKey() ? '' : k === addDays(dayKey(), -1) ? (JT('вчера')+' ') : parseDay(k).toLocaleDateString(JK.loc, { day: 'numeric', month: 'short' }) + ' ') + clock(ts); };
 function fastState() {
   const c = S.fast; if (!c) return null;
   const start = new Date(c.started_at).getTime(), el = Date.now() - start, tgt = c.target_h * 3600e3;
   return { start, el, tgt, pct: Math.min(1, el / tgt), endAt: start + tgt, done: el >= tgt, target: c.target_h };
 }
-function fastSub(f) { return f.done ? `Цель ${f.target} ч достигнута · +${dur(f.el - f.tgt)}` : `Осталось ${dur(f.tgt - f.el)} · окончание в ${clock(f.endAt)}`; }
+function fastSub(f) { return f.done ? `${JT('Цель')} ${f.target} ${JT('ч достигнута')} · +${dur(f.el - f.tgt)}` : `${JT('Осталось')} ${dur(f.tgt - f.el)} · ${JT('окончание в')} ${clock(f.endAt)}`; }
 function tickFast() {
   const f = fastState(); if (!f) return;
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  set('fEl', hm(f.el)); set('fSub', fastSub(f)); set('fsEl', hm(f.el)); set('fsLbl', f.done ? 'цель достигнута' : `из ${f.target} ч`);
+  set('fEl', hm(f.el)); set('fSub', fastSub(f)); set('fsEl', hm(f.el)); set('fsLbl', f.done ? JT('цель достигнута') : `${JT('из')} ${f.target} ${JT('ч')}`);
   const bar = document.getElementById('fBar'); if (bar) bar.style.width = (f.pct * 100).toFixed(1) + '%';
   const arc = document.getElementById('fsArc'); if (arc) arc.setAttribute('stroke-dasharray', `${(f.pct * 2 * Math.PI * 92).toFixed(1)} 1000`);
 }
@@ -201,14 +201,14 @@ setInterval(tickFast, 20000);
 function fastCard() {
   if (S.day !== dayKey()) return '';
   const f = fastState(), target = S.settings.fast_target || 16, lm = S.lastMeal;
-  if (f) return `<button class="card fast" data-act="fasting" aria-label="Голодание: открыть таймер">
-      <span class="fh"><span class="k" style="color:var(--indigo)">${I.moon}Голодание · ${protoName(f.target)}</span><span class="s">с ${whenStr(f.start)}</span></span>
+  if (f) return `<button class="card fast" data-act="fasting" aria-label="${JT('Голодание: открыть таймер')}">
+      <span class="fh"><span class="k" style="color:var(--indigo)">${I.moon}${JT('Голодание')} · ${protoName(f.target)}</span><span class="s">${JT('с')} ${whenStr(f.start)}</span></span>
       <span class="fbig num" id="fEl">${hm(f.el)}</span>
       <span class="bar"><i id="fBar" style="width:${(f.pct * 100).toFixed(1)}%;background:${f.done ? 'var(--green)' : 'var(--indigo)'}"></i></span>
       <span class="s" id="fSub">${fastSub(f)}</span></button>`;
-  return `<button class="card fast" data-act="fasting" aria-label="Голодание: открыть">
-      <span class="fh"><span class="k" style="color:var(--indigo)">${I.moon}Голодание · ${protoName(target)}</span>${FA.autoOn() ? `<span class="fgo" style="background:var(--fill2);color:var(--indigo)">в ${clock(nextAutoStart())}</span>` : '<span class="fgo">Начать</span>'}</span>
-      <span class="s">Окно питания открыто${lm ? ` · последний приём пищи в ${clock(lm)}` : ''}${FA.autoOn() ? ` · голодание ${clock(nextAutoStart())}–${clock(nextAutoStart() + (S.settings.fast_target || 16) * 3600e3)}` : ''}</span></button>`;
+  return `<button class="card fast" data-act="fasting" aria-label="${JT('Голодание: открыть')}">
+      <span class="fh"><span class="k" style="color:var(--indigo)">${I.moon}${JT('Голодание')} · ${protoName(target)}</span>${FA.autoOn() ? `<span class="fgo" style="background:var(--fill2);color:var(--indigo)">${JT('в')} ${clock(nextAutoStart())}</span>` : ('<span class="fgo">'+JT('Начать')+'</span>')}</span>
+      <span class="s">${JT('Окно питания открыто')}${lm ? ` · ${JT('последний приём пищи в')} ${clock(lm)}` : ''}${FA.autoOn() ? ` · ${JT('голодание')} ${clock(nextAutoStart())}–${clock(nextAutoStart() + (S.settings.fast_target || 16) * 3600e3)}` : ''}</span></button>`;
 }
 async function startFast(ts) {
   const { data, error } = await sb.from('kaloria_fasts').insert({ user_id: S.user.id, started_at: new Date(ts).toISOString(), target_h: S.settings.fast_target || 16 }).select().single();
@@ -293,25 +293,25 @@ function sheetFasting() {
   const ok = week.filter((x) => x.end - x.start >= x.target * 3600e3).length;
   const avg = week.length ? week.reduce((t, x) => t + (x.end - x.start), 0) / week.length : 0;
   return `<div class="inner">
-    <div class="nav"><button class="link l" data-act="close">Закрыть</button><div class="ttl">Голодание</div><span></span></div>
+    <div class="nav"><button class="link l" data-act="close">${JT('Закрыть')}</button><div class="ttl">${JT('Голодание')}</div><span></span></div>
     <section class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px">
-      <div class="ring" style="width:220px;height:220px"><svg width="220" height="220" viewBox="0 0 220 220" role="img" aria-label="Прогресс голодания">
+      <div class="ring" style="width:220px;height:220px"><svg width="220" height="220" viewBox="0 0 220 220" role="img" aria-label="${JT('Прогресс голодания')}">
         <circle cx="110" cy="110" r="92" fill="none" stroke="var(--fill2)" stroke-width="18"/>
         <circle id="fsArc" cx="110" cy="110" r="92" fill="none" stroke="${f?.done ? 'var(--green)' : 'var(--indigo)'}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${f ? (f.pct * C).toFixed(1) : 0} 1000" transform="rotate(-90 110 110)"/></svg>
-        <div class="c"><span class="big num" id="fsEl" style="font-size:44px">${f ? hm(f.el) : '0:00'}</span><span class="lbl" id="fsLbl">${f ? (f.done ? 'цель достигнута' : `из ${f.target} ч`) : `цель ${target} ч`}</span></div></div>
-      ${f ? `<span class="muted" style="font-size:15px">Окончание в ${clock(f.endAt)}${dayKey(new Date(f.endAt)) !== dayKey() ? ' завтра' : ''}</span>` : ''}
+        <div class="c"><span class="big num" id="fsEl" style="font-size:44px">${f ? hm(f.el) : '0:00'}</span><span class="lbl" id="fsLbl">${f ? (f.done ? JT('цель достигнута') : `${JT('из')} ${f.target} ${JT('ч')}`) : `${JT('цель')} ${target} ${JT('ч')}`}</span></div></div>
+      ${f ? `<span class="muted" style="font-size:15px">${JT('Окончание в')} ${clock(f.endAt)}${dayKey(new Date(f.endAt)) !== dayKey() ? (' '+JT('завтра')) : ''}</span>` : ''}
     </section>
-    ${f ? `<div class="list form"><div class="row"><label for="fStart">Начало</label><input id="fStart" type="datetime-local" data-ch="fstart" value="${toLocal(f.start)}" max="${toLocal(Date.now())}"></div></div>` : ''}
-    ${f ? `<div class="list form"><div class="row"><label for="fEnd">Конец</label><input id="fEnd" type="datetime-local" data-ch="fend" value="${toLocal(f.endAt)}"></div></div>` : `<div class="list form"><div class="row"><label for="fAuto">Старт каждый вечер</label><input id="fAuto" type="time" data-ch="fauto" value="${FA.autoTime()}"></div></div><p class="foot" style="margin:0">${FA.autoOn() ? `Следующее голодание: ${clock(nextAutoStart())} → ${clock(nextAutoStart() + (S.settings.fast_target || 16) * 3600e3)}. Начнётся само.` : 'Автостарт выключен — включи ниже или начни вручную.'}</p>`}
-    <div class="caption">Схема${f ? ' — для следующего голодания' : ''}</div>
+    ${f ? `<div class="list form"><div class="row"><label for="fStart">${JT('Начало')}</label><input id="fStart" type="datetime-local" data-ch="fstart" value="${toLocal(f.start)}" max="${toLocal(Date.now())}"></div></div>` : ''}
+    ${f ? `<div class="list form"><div class="row"><label for="fEnd">${JT('Конец')}</label><input id="fEnd" type="datetime-local" data-ch="fend" value="${toLocal(f.endAt)}"></div></div>` : `<div class="list form"><div class="row"><label for="fAuto">${JT('Старт каждый вечер')}</label><input id="fAuto" type="time" data-ch="fauto" value="${FA.autoTime()}"></div></div><p class="foot" style="margin:0">${FA.autoOn() ? `${JT('Следующее голодание')}: ${clock(nextAutoStart())} → ${clock(nextAutoStart() + (S.settings.fast_target || 16) * 3600e3)}. ${JT('Начнётся само.')}` : JT('Автостарт выключен — включи ниже или начни вручную.')}</p>`}
+    <div class="caption">${JT('Схема')}${f ? (' '+JT('— для следующего голодания')) : ''}</div>
     <div class="chips" style="margin-top:0">${chips}</div>
-    ${f ? `<button class="primary" data-act="fastend">Закончить голодание</button><button class="link red" data-act="fastcancel" style="align-self:center">Отменить без сохранения</button>`
-        : FA.autoOn() ? '<button class="link" data-act="faststart" style="align-self:center">Начать сейчас вручную</button>' : `<button class="primary" data-act="faststart">Начать сейчас</button>${lm ? `<button class="secondary" data-act="faststart" data-at="${lm}">Начать с последнего приёма пищи · ${clock(lm)}</button>` : ''}`}
-    ${hist.length ? `<div class="caption">История</div>
-      <p class="foot" style="margin:0">За 7 дней: ${ok} из ${week.length} до цели · в среднем ${dur(avg)}</p>
-      <div class="list">${hist.map((x) => { const okx = x.end - x.start >= x.target * 3600e3; return `<div class="row"><span class="grow"><span class="t">${new Date(x.end).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="s">${clock(x.start)} → ${clock(x.end)} · ${protoName(x.target)}</span></span><span class="num" style="color:${okx ? 'var(--green)' : 'var(--text2)'}">${dur(x.end - x.start)}</span></div>`; }).join('')}</div>` : ''}
-    <div class="list"><button class="row" data-act="fastauto"><span class="grow"><span class="t">Автостарт в ${FA.autoTime()}</span><span class="s">Каждый вечер сам, до цели. Еда после старта: вечером — отсчёт сдвигается, утром — голодание заканчивается</span></span><b style="color:${FA.autoOn() ? 'var(--green)' : 'var(--text2)'}">${FA.autoOn() ? 'Вкл' : 'Выкл'}</b></button></div>
-    <p class="foot">Вода, чай и чёрный кофе без сахара голодание не прерывают. Автоматическое голодание прерывается едой само. Если голодание начато вручную, Kaloria спросит: начать заново, закончить или не прерывать.</p>
+    ${f ? `<button class="primary" data-act="fastend">${JT('Закончить голодание')}</button><button class="link red" data-act="fastcancel" style="align-self:center">${JT('Отменить без сохранения')}</button>`
+        : FA.autoOn() ? ('<button class="link" data-act="faststart" style="align-self:center">'+JT('Начать сейчас вручную')+'</button>') : `<button class="primary" data-act="faststart">${JT('Начать сейчас')}</button>${lm ? `<button class="secondary" data-act="faststart" data-at="${lm}">${JT('Начать с последнего приёма пищи')} · ${clock(lm)}</button>` : ''}`}
+    ${hist.length ? `<div class="caption">${JT('История')}</div>
+      <p class="foot" style="margin:0">${JT('За 7 дней')}: ${ok} ${JT('из')} ${week.length} ${JT('до цели · в среднем')} ${dur(avg)}</p>
+      <div class="list">${hist.map((x) => { const okx = x.end - x.start >= x.target * 3600e3; return `<div class="row"><span class="grow"><span class="t">${new Date(x.end).toLocaleDateString(JK.loc, { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="s">${clock(x.start)} → ${clock(x.end)} · ${protoName(x.target)}</span></span><span class="num" style="color:${okx ? 'var(--green)' : 'var(--text2)'}">${dur(x.end - x.start)}</span></div>`; }).join('')}</div>` : ''}
+    <div class="list"><button class="row" data-act="fastauto"><span class="grow"><span class="t">${JT('Автостарт в')} ${FA.autoTime()}</span><span class="s">${JT('Каждый вечер сам, до цели. Еда после старта: вечером — отсчёт сдвигается, утром — голодание заканчивается')}</span></span><b style="color:${FA.autoOn() ? 'var(--green)' : 'var(--text2)'}">${FA.autoOn() ? JT('Вкл') : JT('Выкл')}</b></button></div>
+    <p class="foot">${JT('Вода, чай и чёрный кофе без сахара голодание не прерывают. Автоматическое голодание прерывается едой само. Если голодание начато вручную, Kaloria спросит: начать заново, закончить или не прерывать.')}</p>
   </div>`;
 }
 function askFast(food, kcal) {
@@ -322,12 +322,12 @@ function askFast(food, kcal) {
     box.innerHTML = `<div class="askbg" data-ask="cancel"></div>
       <div class="askpanel" role="alertdialog" aria-modal="true" aria-labelledby="askT">
         <div class="askgroup">
-          <div class="askhead"><b id="askT">Идёт голодание · ${hm(f.el)} из ${f.target} ч</b><span>${esc(food)} · ${fmt(kcal)} ккал. Что сделать с голоданием?</span></div>
-          <button data-ask="restart">Прервать и начать заново</button>
-          <button data-ask="end">Закончить — открыть окно питания</button>
-          <button data-ask="keep">Не прерывать — записываю задним числом</button>
+          <div class="askhead"><b id="askT">${JT('Идёт голодание')} · ${hm(f.el)} ${JT('из')} ${f.target} ${JT('ч')}</b><span>${esc(food)} · ${fmt(kcal)} ${JT('ккал. Что сделать с голоданием?')}</span></div>
+          <button data-ask="restart">${JT('Прервать и начать заново')}</button>
+          <button data-ask="end">${JT('Закончить — открыть окно питания')}</button>
+          <button data-ask="keep">${JT('Не прерывать — записываю задним числом')}</button>
         </div>
-        <div class="askgroup"><button data-ask="cancel" class="b">Отмена</button></div>
+        <div class="askgroup"><button data-ask="cancel" class="b">${JT('Отмена')}</button></div>
       </div>`;
     const done = (v) => { box.remove(); resolve(v); };
     box.addEventListener('click', (ev) => { const b = ev.target.closest('[data-ask]'); if (b) { ev.stopPropagation(); ev.preventDefault(); done(b.dataset.ask); } });
@@ -340,8 +340,8 @@ async function addWithFast(food, grams, meal, ts = null, day = S.day) {
   if (day === dayKey() && fastState() && !FA.cur()?.auto && (ts == null || ts > FA.cur().start)) { choice = await askFast(food.name, per(food, grams).kcal); if (choice === 'cancel') return null; }
   const k = await addEntry(food, grams, meal, ts, day);
   let note = '';
-  if (choice === 'restart') { const ms = await endFast(); await startFast(Date.now()); note = ` · голодание заново (было ${dur(ms)})`; }
-  else if (choice === 'end') { const ms = await endFast(); note = ` · голодание закончено: ${dur(ms)}`; }
+  if (choice === 'restart') { const ms = await endFast(); await startFast(Date.now()); note = ` · ${JT('голодание заново (было')} ${dur(ms)})`; }
+  else if (choice === 'end') { const ms = await endFast(); note = ` · ${JT('голодание закончено')}: ${dur(ms)}`; }
   return { k, note };
 }
 
@@ -402,32 +402,32 @@ async function loadMorning() {
 
 /* ---------- morning routine ---------- */
 const EX_BASE = [
-  { id: 'tyson', perLeg: false, mult: 1, names: ['Отжимания Тайсона', 'Тайсон с паузой внизу', 'Тайсон с хлопком'],
-    tips: ['Классически — на кулаках, корпус прямой как доска, быстрый темп вниз-вверх. Болят запястья — делай на ладонях.', 'Внизу задержись на 1 секунду, грудь в 2–3 см от пола.', 'Взрывной толчок, хлопок, мягкое приземление на согнутые руки.'] },
-  { id: 'climber', perLeg: false, mult: 1, names: ['Скалолаз', 'Скалолаз крест-накрест', 'Скалолаз с отжиманием'],
-    tips: ['Упор лёжа, таз не задирай, колено к груди поочерёдно, темп ровный.', 'Колено тянешь к противоположному локтю.', 'Каждые 4 шага — одно отжимание.'] },
-  { id: 'squat', perLeg: false, mult: 1, names: ['Приседания', 'Приседания с паузой', 'Прыжковые приседания'],
-    tips: ['Стопы на ширине плеч, вес на пятках, спина прямая, бёдра до параллели с полом.', 'Внизу пауза 2 секунды, без отбива.', 'Из приседа — прыжок вверх, приземление в присед.'] },
-  { id: 'burpee', perLeg: false, mult: 0.6, names: ['Бёрпи', 'Бёрпи с отжиманием', 'Бёрпи с прыжком колени к груди'],
-    tips: ['Присед, руки на пол, ноги назад в упор, обратно в присед, прыжок вверх.', 'В упоре — одно полное отжимание.', 'Вверху — прыжок с подтягиванием коленей к груди.'] },
-  { id: 'squatknee', perLeg: false, mult: 1, names: ['Присед + колено к локтю', 'Присед + колено к локтю с паузой', 'Прыжковый присед + колено к локтю'],
-    tips: ['Руки за головой. Присед до параллели, на подъёме подними колено к противоположному локтю, корпус скручивается. Чередуй стороны, считай общее количество.', 'Внизу приседа — пауза 2 секунды, касание колено-локоть без рывка.', 'Из приседа — небольшой прыжок, приземлился и сразу колено к локтю.'] },
-  { id: 'kneeclap', perLeg: false, mult: 1, names: ['Подъём колена с хлопком', 'Высокое колено с хлопком', 'Быстрые колени с хлопком'],
-    tips: ['Стоя, подними колено до уровня пояса и хлопни ладонями под ним. Корпус прямой, опорная нога чуть согнута. Считай общее количество, обе ноги вместе.', 'Колено выше пояса, на верхней точке задержка 1 секунду.', 'Темп как при беге на месте, хлопок под каждым коленом.'] },
-  { id: 'sidecrunch', perLeg: false, mult: 1, names: ['Боковой наклон: локоть к колену', 'Боковой наклон с паузой', 'Боковой наклон на одной ноге'],
-    tips: ['Стоя, руки за головой. Подними колено вбок и наклонись к нему, касание локтем той же стороны — работают косые мышцы. Считай общее количество, обе стороны вместе.', 'В точке касания держи 2 секунды.', 'Делай все повторы на одну сторону, не ставя ногу на пол между ними.'] },
-  { id: 'kneepush', perLeg: false, mult: 1, names: ['Колено против рук', 'Колено против рук с удержанием', 'Колено против рук медленно'],
-    tips: ['Стоя, подними колено, ладонями дави на него вниз, а коленом сопротивляйся, затем опусти. Пресс и бедро работают против рук. Считай общее количество, обе ноги вместе.', 'Держи давление 3 секунды на каждый повтор.', 'Подъём и опускание по 3 секунды, руки давят всё время.'] },
-  { id: 'lungeknee', perLeg: false, mult: 1, names: ['Выпад назад + колено вверх', 'Выпад назад + колено вверх с паузой', 'Выпад назад + прыжок с коленом'],
-    tips: ['Шаг назад в выпад, оба колена под 90°, руки работают как при беге. Отталкиваясь задней ногой, выноси её коленом вперёд до пояса. Считай общее количество, обе ноги вместе.', 'Наверху с поднятым коленом задержись на 1 секунду, держи равновесие.', 'Из выпада выпрыгивай вверх с коленом. Мягко приземляйся.'] },
-  { id: 'pushup', perLeg: false, mult: 1, names: ['Отжимания с колен', 'Отжимания классические', 'Отжимания с паузой внизу'],
-    tips: ['Упор на колени и ладони, ладони чуть шире плеч. Корпус прямой от колен до головы, грудь опускай до 5 см от пола, локти под 45° к телу.', 'Упор на носки, тело прямой доской — таз не проваливается и не задирается.', 'Внизу задержись на 2 секунды, затем мощно вверх.'] },
-  { id: 'glutebridge', perLeg: false, mult: 1, names: ['Ягодичный мостик', 'Ягодичный мостик с паузой', 'Ягодичный мостик на одной ноге'],
-    tips: ['Лёжа на спине, стопы у таза на ширине бёдер. Поднимай таз за счёт ягодиц до прямой линии колени–таз–плечи, поясницу не прогибай.', 'Наверху сожми ягодицы и держи 2 секунды.', 'Одна нога вытянута вверх, поднимай таз на опорной. Считай общее количество, обе ноги вместе.'] },
+  { id: 'tyson', perLeg: false, mult: 1, names: [JT('Отжимания Тайсона'), JT('Тайсон с паузой внизу'), JT('Тайсон с хлопком')],
+    tips: [JT('Классически — на кулаках, корпус прямой как доска, быстрый темп вниз-вверх. Болят запястья — делай на ладонях.'), JT('Внизу задержись на 1 секунду, грудь в 2–3 см от пола.'), JT('Взрывной толчок, хлопок, мягкое приземление на согнутые руки.')] },
+  { id: 'climber', perLeg: false, mult: 1, names: [JT('Скалолаз'), JT('Скалолаз крест-накрест'), JT('Скалолаз с отжиманием')],
+    tips: [JT('Упор лёжа, таз не задирай, колено к груди поочерёдно, темп ровный.'), JT('Колено тянешь к противоположному локтю.'), JT('Каждые 4 шага — одно отжимание.')] },
+  { id: 'squat', perLeg: false, mult: 1, names: [JT('Приседания'), JT('Приседания с паузой'), JT('Прыжковые приседания')],
+    tips: [JT('Стопы на ширине плеч, вес на пятках, спина прямая, бёдра до параллели с полом.'), JT('Внизу пауза 2 секунды, без отбива.'), JT('Из приседа — прыжок вверх, приземление в присед.')] },
+  { id: 'burpee', perLeg: false, mult: 0.6, names: [JT('Бёрпи'), JT('Бёрпи с отжиманием'), JT('Бёрпи с прыжком колени к груди')],
+    tips: [JT('Присед, руки на пол, ноги назад в упор, обратно в присед, прыжок вверх.'), JT('В упоре — одно полное отжимание.'), JT('Вверху — прыжок с подтягиванием коленей к груди.')] },
+  { id: 'squatknee', perLeg: false, mult: 1, names: [JT('Присед + колено к локтю'), JT('Присед + колено к локтю с паузой'), JT('Прыжковый присед + колено к локтю')],
+    tips: [JT('Руки за головой. Присед до параллели, на подъёме подними колено к противоположному локтю, корпус скручивается. Чередуй стороны, считай общее количество.'), JT('Внизу приседа — пауза 2 секунды, касание колено-локоть без рывка.'), JT('Из приседа — небольшой прыжок, приземлился и сразу колено к локтю.')] },
+  { id: 'kneeclap', perLeg: false, mult: 1, names: [JT('Подъём колена с хлопком'), JT('Высокое колено с хлопком'), JT('Быстрые колени с хлопком')],
+    tips: [JT('Стоя, подними колено до уровня пояса и хлопни ладонями под ним. Корпус прямой, опорная нога чуть согнута. Считай общее количество, обе ноги вместе.'), JT('Колено выше пояса, на верхней точке задержка 1 секунду.'), JT('Темп как при беге на месте, хлопок под каждым коленом.')] },
+  { id: 'sidecrunch', perLeg: false, mult: 1, names: [JT('Боковой наклон: локоть к колену'), JT('Боковой наклон с паузой'), JT('Боковой наклон на одной ноге')],
+    tips: [JT('Стоя, руки за головой. Подними колено вбок и наклонись к нему, касание локтем той же стороны — работают косые мышцы. Считай общее количество, обе стороны вместе.'), JT('В точке касания держи 2 секунды.'), JT('Делай все повторы на одну сторону, не ставя ногу на пол между ними.')] },
+  { id: 'kneepush', perLeg: false, mult: 1, names: [JT('Колено против рук'), JT('Колено против рук с удержанием'), JT('Колено против рук медленно')],
+    tips: [JT('Стоя, подними колено, ладонями дави на него вниз, а коленом сопротивляйся, затем опусти. Пресс и бедро работают против рук. Считай общее количество, обе ноги вместе.'), JT('Держи давление 3 секунды на каждый повтор.'), JT('Подъём и опускание по 3 секунды, руки давят всё время.')] },
+  { id: 'lungeknee', perLeg: false, mult: 1, names: [JT('Выпад назад + колено вверх'), JT('Выпад назад + колено вверх с паузой'), JT('Выпад назад + прыжок с коленом')],
+    tips: [JT('Шаг назад в выпад, оба колена под 90°, руки работают как при беге. Отталкиваясь задней ногой, выноси её коленом вперёд до пояса. Считай общее количество, обе ноги вместе.'), JT('Наверху с поднятым коленом задержись на 1 секунду, держи равновесие.'), JT('Из выпада выпрыгивай вверх с коленом. Мягко приземляйся.')] },
+  { id: 'pushup', perLeg: false, mult: 1, names: [JT('Отжимания с колен'), JT('Отжимания классические'), JT('Отжимания с паузой внизу')],
+    tips: [JT('Упор на колени и ладони, ладони чуть шире плеч. Корпус прямой от колен до головы, грудь опускай до 5 см от пола, локти под 45° к телу.'), JT('Упор на носки, тело прямой доской — таз не проваливается и не задирается.'), JT('Внизу задержись на 2 секунды, затем мощно вверх.')] },
+  { id: 'glutebridge', perLeg: false, mult: 1, names: [JT('Ягодичный мостик'), JT('Ягодичный мостик с паузой'), JT('Ягодичный мостик на одной ноге')],
+    tips: [JT('Лёжа на спине, стопы у таза на ширине бёдер. Поднимай таз за счёт ягодиц до прямой линии колени–таз–плечи, поясницу не прогибай.'), JT('Наверху сожми ягодицы и держи 2 секунды.'), JT('Одна нога вытянута вверх, поднимай таз на опорной. Считай общее количество, обе ноги вместе.')] },
 ];
 // свои упражнения из описания: хранятся в профиле Утра (M.custom), видны во всех трёх приложениях
 const customEX = (M) => (Array.isArray(M?.custom) ? M.custom : []).filter((c) => c && c.id).map((c) => ({ id: c.id, custom: true, perLeg: false, mult: Number(c.mult) || 1, unit: c.unit === 'sec' ? 'sec' : 'reps',
-  names: c.names?.length ? c.names : [c.name || 'Упражнение'], tips: c.tips?.length ? c.tips : [c.tip || ''] }));
+  names: c.names?.length ? c.names : [c.name || JT('Упражнение')], tips: c.tips?.length ? c.tips : [c.tip || ''] }));
 const exAll = () => [...EX_BASE, ...customEX(S.P?.morning)];
 const DEFAULT_ACTIVE = ['tyson'];
 const activeEX = () => exAll().filter((ex) => (S.P.morning.active || DEFAULT_ACTIVE).includes(ex.id));
@@ -519,8 +519,8 @@ function morningStreak() {
   return n;
 }
 /* ---------- gym: cardio + 6x Alpha ---------- */
-const ALPHA = [['legpress', 'Жим ногами'], ['pulldown', 'Тяга сверху'], ['chest', 'Жим от груди'], ['legpress', 'Жим ногами'], ['row', 'Тяга сидя'], ['shoulder', 'Жим над головой']];
-const CARDIO = [['rower', 'Гребля'], ['run', 'Бег'], ['walk', 'Ходьба'], ['interval', 'Интервалы']];
+const ALPHA = [['legpress', JT('Жим ногами')], ['pulldown', JT('Тяга сверху')], ['chest', JT('Жим от груди')], ['legpress', JT('Жим ногами')], ['row', JT('Тяга сидя')], ['shoulder', JT('Жим над головой')]];
+const CARDIO = [['rower', JT('Гребля')], ['run', JT('Бег')], ['walk', JT('Ходьба')], ['interval', JT('Интервалы')]];
 const CARDIO_DEF = { rower: { min: 10, res: 5 }, run: { min: 20 }, walk: { min: 30 }, interval: { run: 4, walk: 4, reps: 3 } };
 const KG_STEP = 2.5;
 function gymState() { const M = S.P.morning; M.gym ||= { log: {} }; return M.gym; }
@@ -544,52 +544,52 @@ function nextAlpha(k) {
   return last ? addDays(last[0], 3) : null;
 }
 const curGymKey = () => S.gday || dayKey();
-const sportSeg = () => `<div class="seg" style="grid-template-columns:1fr 1fr;height:36px;margin:0 0 14px"><button class="${S.sport !== 'gym' ? 'on' : ''}" data-act="sport" data-v="morning">Утро</button><button class="${S.sport === 'gym' ? 'on' : ''}" data-act="sport" data-v="gym">Спорт</button></div>`;
+const sportSeg = () => `<div class="seg" style="grid-template-columns:1fr 1fr;height:36px;margin:0 0 14px"><button class="${S.sport !== 'gym' ? 'on' : ''}" data-act="sport" data-v="morning">${JT('Утро')}</button><button class="${S.sport === 'gym' ? 'on' : ''}" data-act="sport" data-v="gym">${JT('Спорт')}</button></div>`;
 function viewGym() {
   ensureHabits();
   const today = dayKey(), k = curGymKey(), isToday = k === today, d = gymDay(k, false);
   const C = d?.cardio || {}, mins = Object.entries(C).reduce((t, [ty, c]) => t + cardioMin(ty, c), 0);
   const chips = CARDIO.map(([t, n]) => `<button class="chip ${C[t] ? 'on' : ''}" data-act="gc" data-t="${t}">${n}${C[t] ? ' ✓' : ''}</button>`).join('');
-  const st = (t, f, v, unit, dd, label) => `<div class="gstep"><button class="bt" data-act="gcv" data-t="${t}" data-f="${f}" data-d="${-dd}" aria-label="${label}: меньше">${I.minus}</button><span class="num"><b>${v}</b> ${unit}</span><button class="bt" data-act="gcv" data-t="${t}" data-f="${f}" data-d="${dd}" aria-label="${label}: больше">${I.plus}</button></div>`;
+  const st = (t, f, v, unit, dd, label) => `<div class="gstep"><button class="bt" data-act="gcv" data-t="${t}" data-f="${f}" data-d="${-dd}" aria-label="${label}: ${JT('меньше')}">${I.minus}</button><span class="num"><b>${v}</b> ${unit}</span><button class="bt" data-act="gcv" data-t="${t}" data-f="${f}" data-d="${dd}" aria-label="${label}: ${JT('больше')}">${I.plus}</button></div>`;
   const rows = CARDIO.filter(([t]) => C[t]).map(([t, n]) => {
     const c = C[t];
-    if (t === 'rower') return `<div class="grow2"><div class="gname">${n}</div>${st(t, 'min', c.min, 'мин', 1, 'Минуты')}
-      <div class="gres" role="group" aria-label="Сопротивление ${c.res} из 10">${Array.from({ length: 10 }, (_, i) => `<button class="${i < c.res ? 'on' : ''}" data-act="gres" data-v="${i + 1}" aria-label="Сопротивление ${i + 1}"></button>`).join('')}</div><div class="muted" style="font-size:13px">Сопротивление ${c.res}/10</div></div>`;
-    if (t === 'interval') return `<div class="grow2"><div class="gname">${n} <span class="muted">· ${cardioMin(t, c)} мин</span></div>${st(t, 'run', c.run, 'мин бег', 1, 'Бег')}${st(t, 'walk', c.walk, 'мин шаг', 1, 'Шаг')}${st(t, 'reps', c.reps, 'повт.', 1, 'Повторы')}</div>`;
-    return `<div class="grow2"><div class="gname">${n}</div>${st(t, 'min', c.min, 'мин', 5, 'Минуты')}</div>`;
+    if (t === 'rower') return `<div class="grow2"><div class="gname">${n}</div>${st(t, 'min', c.min, JT('мин'), 1, JT('Минуты'))}
+      <div class="gres" role="group" aria-label="${JT('Сопротивление')} ${c.res} ${JT('из')} 10">${Array.from({ length: 10 }, (_, i) => `<button class="${i < c.res ? 'on' : ''}" data-act="gres" data-v="${i + 1}" aria-label="${JT('Сопротивление')} ${i + 1}"></button>`).join('')}</div><div class="muted" style="font-size:13px">${JT('Сопротивление')} ${c.res}/10</div></div>`;
+    if (t === 'interval') return `<div class="grow2"><div class="gname">${n} <span class="muted">· ${cardioMin(t, c)} ${JT('мин')}</span></div>${st(t, 'run', c.run, JT('мин бег'), 1, JT('Бег'))}${st(t, 'walk', c.walk, JT('мин шаг'), 1, JT('Шаг'))}${st(t, 'reps', c.reps, JT('повт.'), 1, JT('Повторы'))}</div>`;
+    return `<div class="grow2"><div class="gname">${n}</div>${st(t, 'min', c.min, JT('мин'), 5, JT('Минуты'))}</div>`;
   }).join('');
-  const xrows = Object.entries(C).filter(([t]) => isXAct(t)).map(([t, c]) => `<div class="grow2"><div class="gname" style="display:flex;justify-content:space-between;align-items:center">${esc(c.name || t.slice(2))}<button class="link" data-act="gxdel" data-t="${esc(t)}" style="font-size:15px;color:var(--text2)">Убрать</button></div>${st(esc(t), 'min', c.min, 'мин', 5, esc(c.name || ''))}</div>`).join('');
+  const xrows = Object.entries(C).filter(([t]) => isXAct(t)).map(([t, c]) => `<div class="grow2"><div class="gname" style="display:flex;justify-content:space-between;align-items:center">${esc(c.name || t.slice(2))}<button class="link" data-act="gxdel" data-t="${esc(t)}" style="font-size:15px;color:var(--text2)">${JT('Убрать')}</button></div>${st(esc(t), 'min', c.min, JT('мин'), 5, esc(c.name || ''))}</div>`).join('');
   const recent = recentActs(k);
   const alpha = ALPHA.map(([, n], i) => {
     const a = d?.alpha?.[i] || { kg: alphaSuggest(k, i).kg, reps: 0 }, sg = alphaSuggest(k, i);
-    const badge = a.reps >= 14 ? '<span class="gok">14+ ✓</span>' : a.reps > 0 ? '<span class="gok">✓</span>' : sg.up ? `<span class="gup">↑ +5% к ${kg1(sg.from)}</span>` : '';
+    const badge = a.reps >= 14 ? '<span class="gok">14+ ✓</span>' : a.reps > 0 ? '<span class="gok">✓</span>' : sg.up ? `<span class="gup">↑ +5% ${JT('к')} ${kg1(sg.from)}</span>` : '';
     return `<div class="grow2 ${a.reps > 0 ? 'done' : ''}"><div class="gname">${i + 1}. ${n} ${badge}</div>
-      <div class="gpair"><div class="gstep"><button class="bt" data-act="ga" data-i="${i}" data-d="${-KG_STEP}" aria-label="${n}: вес меньше">${I.minus}</button>
-        <span class="num"><input class="gkg" data-ch="gkg" data-i="${i}" type="text" inputmode="decimal" value="${a.kg != null ? String(a.kg).replace('.', ',') : ''}" placeholder="—" aria-label="${n}: вес, кг"> кг</span>
-        <button class="bt" data-act="ga" data-i="${i}" data-d="${KG_STEP}" aria-label="${n}: вес больше">${I.plus}</button></div>
-      <div class="gstep"><button class="bt" data-act="gr" data-i="${i}" data-d="-1" aria-label="${n}: повторов меньше">${I.minus}</button><span class="num"><b>${a.reps || '—'}</b> повт.</span><button class="bt" data-act="gr" data-i="${i}" data-d="1" aria-label="${n}: повторов больше">${I.plus}</button></div></div></div>`;
+      <div class="gpair"><div class="gstep"><button class="bt" data-act="ga" data-i="${i}" data-d="${-KG_STEP}" aria-label="${n}: ${JT('вес меньше')}">${I.minus}</button>
+        <span class="num"><input class="gkg" data-ch="gkg" data-i="${i}" type="text" inputmode="decimal" value="${a.kg != null ? String(a.kg).replace('.', ',') : ''}" placeholder="—" aria-label="${n}: ${JT('вес, кг')}"> ${JT('кг')}</span>
+        <button class="bt" data-act="ga" data-i="${i}" data-d="${KG_STEP}" aria-label="${n}: ${JT('вес больше')}">${I.plus}</button></div>
+      <div class="gstep"><button class="bt" data-act="gr" data-i="${i}" data-d="-1" aria-label="${n}: ${JT('повторов меньше')}">${I.minus}</button><span class="num"><b>${a.reps || '—'}</b> ${JT('повт.')}</span><button class="bt" data-act="gr" data-i="${i}" data-d="1" aria-label="${n}: ${JT('повторов больше')}">${I.plus}</button></div></div></div>`;
   }).join('');
   const nx = nextAlpha(k), done = alphaDone(d);
-  const rest = nx && done === 0 && nx > k ? `<p class="foot" style="margin:8px 0 0;color:var(--orange)">Рано: следующая Alpha не раньше ${esc(parseDay(nx).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }))} — мышцам нужно 2–3 дня.</p>`
-    : nx && done > 0 ? `<p class="foot" style="margin:8px 0 0">Следующая Alpha — не раньше ${esc(parseDay(nx).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }))}.</p>` : '';
+  const rest = nx && done === 0 && nx > k ? `<p class="foot" style="margin:8px 0 0;color:var(--orange)">${JT('Рано: следующая Alpha не раньше')} ${esc(parseDay(nx).toLocaleDateString(JK.loc, { weekday: 'short', day: 'numeric', month: 'short' }))} — ${JT('мышцам нужно 2–3 дня.')}</p>`
+    : nx && done > 0 ? `<p class="foot" style="margin:8px 0 0">${JT('Следующая Alpha — не раньше')} ${esc(parseDay(nx).toLocaleDateString(JK.loc, { weekday: 'short', day: 'numeric', month: 'short' }))}.</p>` : '';
   return `<main class="view">
     ${sportSeg()}
-    <header class="head"><div><div class="eyebrow">${esc(parseDay(k).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>Спорт</h1></div>
-      <div class="btns"><button class="round" data-act="gprev" aria-label="Предыдущий день">${I.left}</button>
-      <button class="round" data-act="gnext" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
-    <section class="card gcard"><div class="ghead"><b>Кардио</b><span class="muted">${mins ? mins + ' мин' : 'выбери вид'}</span></div>
+    <header class="head"><div><div class="eyebrow">${esc(parseDay(k).toLocaleDateString(JK.loc, { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>${JT('Спорт')}</h1></div>
+      <div class="btns"><button class="round" data-act="gprev" aria-label="${JT('Предыдущий день')}">${I.left}</button>
+      <button class="round" data-act="gnext" aria-label="${JT('Следующий день')}" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
+    <section class="card gcard"><div class="ghead"><b>${JT('Кардио')}</b><span class="muted">${mins ? mins + (' '+JT('мин')) : JT('выбери вид')}</span></div>
       <div class="chips gchips">${chips}</div>${rows}${xrows}${whoopWorkouts(k)}</section>
     <section class="card gcard"><div class="ghead"><b>6× Alpha</b><span class="muted">${done}/6</span></div>
-      <p class="foot" style="margin:0 0 6px">1 подход на тренажёр · 10–14 повторов до отказа · 5 с на повтор (3 с вниз) · без отдыха между тренажёрами. 14+ повторов два раза подряд → +5% веса.</p>
+      <p class="foot" style="margin:0 0 6px">1 ${JT('подход на тренажёр · 10–14 повторов до отказа · 5 с на повтор (3 с вниз) · без отдыха между тренажёрами. 14+ повторов два раза подряд → +5% веса.')}</p>
       ${alpha}${rest}</section>
-    <section class="card gcard"><div class="ghead"><b>Добавить занятие</b><span class="muted">словами или голосом</span></div>
-      <label class="sr" for="actText">Чем занимался</label>
-      <textarea id="actText" class="mtext" style="min-height:70px" data-in="acttext" placeholder="Например: час тенниса, 30 минут плавания, йога 20 минут">${esc(S.actText || '')}</textarea>
-      <div class="mrow">${SR ? `<button type="button" class="micbtn" data-act="dictate" data-t="actText" aria-pressed="false">${I.mic}<span>Надиктовать</span></button>` : ''}
-        <button type="button" class="link b" data-act="gxadd" style="margin-left:auto;font-size:17px">Добавить</button></div>
+    <section class="card gcard"><div class="ghead"><b>${JT('Добавить занятие')}</b><span class="muted">${JT('словами или голосом')}</span></div>
+      <label class="sr" for="actText">${JT('Чем занимался')}</label>
+      <textarea id="actText" class="mtext" style="min-height:70px" data-in="acttext" placeholder="${JT('Например: час тенниса, 30 минут плавания, йога 20 минут')}">${esc(S.actText || '')}</textarea>
+      <div class="mrow">${SR ? `<button type="button" class="micbtn" data-act="dictate" data-t="actText" aria-pressed="false">${I.mic}<span>${JT('Надиктовать')}</span></button>` : ''}
+        <button type="button" class="link b" data-act="gxadd" style="margin-left:auto;font-size:17px">${JT('Добавить')}</button></div>
       <div id="actErr"></div>
-      ${recent.length ? `<div class="ghead" style="margin-top:10px"><b>За 30 дней</b><span class="muted">в одно касание</span></div>
-      <div class="list" style="margin:0">${recent.map((r) => `<button class="row" data-act="gxrecent" data-t="${esc(r.t)}"><span class="grow"><span class="t">${esc(r.name)}</span><span class="s">${r.min} мин · ${esc(parseDay(r.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))}</span></span><span style="color:var(--blue);display:flex">${I.plusC}</span></button>`).join('')}</div>` : ''}
+      ${recent.length ? `<div class="ghead" style="margin-top:10px"><b>${JT('За 30 дней')}</b><span class="muted">${JT('в одно касание')}</span></div>
+      <div class="list" style="margin:0">${recent.map((r) => `<button class="row" data-act="gxrecent" data-t="${esc(r.t)}"><span class="grow"><span class="t">${esc(r.name)}</span><span class="s">${r.min} ${JT('мин')} · ${esc(parseDay(r.day).toLocaleDateString(JK.loc, { day: 'numeric', month: 'short' }))}</span></span><span style="color:var(--blue);display:flex">${I.plusC}</span></button>`).join('')}</div>` : ''}
     </section>
   </main>`;
 }
@@ -615,13 +615,13 @@ const gymActions = {
   async gxadd(el) {
     dictStop();
     const text = ($('#actText')?.value || S.actText || '').trim(); S.actText = text;
-    if (text.length < 3) return toast('Опиши, чем занимался');
-    el.disabled = true; el.textContent = 'Разбираю…';
+    if (text.length < 3) return toast(JT('Опиши, чем занимался'));
+    el.disabled = true; el.textContent = JT('Разбираю…');
     const { data, error } = await sb.functions.invoke('kaloria-coach', { body: { mode: 'activity', text } });
-    el.disabled = false; el.textContent = 'Добавить';
+    el.disabled = false; el.textContent = JT('Добавить');
     let msg = '';
-    if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= 'Не получилось разобрать. Попробуй ещё раз.'; }
-    else if (!data?.items?.length) msg = data?.unclear || 'Не понял, что за занятие. Назови вид и сколько минут.';
+    if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= JT('Не получилось разобрать. Попробуй ещё раз.'); }
+    else if (!data?.items?.length) msg = data?.unclear || JT('Не понял, что за занятие. Назови вид и сколько минут.');
     if (msg) { const e2 = $('#actErr'); if (e2) e2.innerHTML = `<p class="foot" style="color:var(--orange);margin:6px 0 0">${esc(msg)}</p>`; return; }
     const k = curGymKey(), d = gymDay(k, true);
     for (const x of data.items) {
@@ -629,11 +629,11 @@ const gymActions = {
       else d.cardio[xKey(x.name)] = { name: x.name, min: x.min };
     }
     S.actText = ''; render(); await saveSport();
-    toast('Добавлено: ' + data.items.map((x) => `${x.name} ${x.min} мин`).join(', '));
+    toast((JT('Добавлено:')+' ') + data.items.map((x) => `${x.name} ${x.min} ${JT('мин')}`).join(', '));
   },
   async gxrecent(el) {
     const k = curGymKey(), r = recentActs(k).find((x) => x.t === el.dataset.t); if (!r) return;
-    gymDay(k, true).cardio[r.t] = JSON.parse(JSON.stringify(r.c)); render(); await saveSport(); toast(`${r.name} · ${r.min} мин`);
+    gymDay(k, true).cardio[r.t] = JSON.parse(JSON.stringify(r.c)); render(); await saveSport(); toast(`${r.name} · ${r.min} ${JT('мин')}`);
   },
   async gxdel(el) { const d = gymDay(curGymKey(), true); delete d.cardio[el.dataset.t]; render(); await saveSport(); },
   sport(el) { S.sport = el.dataset.v; render(); },
@@ -683,69 +683,69 @@ function alcCell(k) {
   const today = dayKey(), manual = S.P.alcohol[k] === true || S.P.alcohol[k] === false;
   if (k === today && !manual) return null;
   const al = alcoholOf(k, S.habE?.[k]), p = portionsOf(al.items);
-  if (al.v === false) return { c: '#97C459', t: 'трезвый' };
+  if (al.v === false) return { c: '#97C459', t: JT('трезвый') };
   // трезвый — зелёный, дальше по числу порций: светло-оранжевый → оранжевый → красный → тёмно-красный
-  if (al.v === true) return { c: p >= 7 ? '#A32D2D' : p >= 5 ? '#E24B4A' : p >= 3 ? '#F08A3C' : '#F8C27E', t: p ? `${p.toFixed(1).replace('.', ',')} порц.` : 'был алкоголь' };
+  if (al.v === true) return { c: p >= 7 ? '#A32D2D' : p >= 5 ? '#E24B4A' : p >= 3 ? '#F08A3C' : '#F8C27E', t: p ? `${p.toFixed(1).replace('.', ',')} ${JT('порц.')}` : JT('был алкоголь') };
   return null;
 }
 // Еда: итог дня против лимита (базовый лимит + учтённая доля Move с Apple Watch в этот день)
 function foodLimit(k) { const s = S.settings; return (s.kcal_limit || 0) + Math.round((S.actH?.[k] || 0) * (s.activity_pct ?? 0) / 100); }
 function foodCell(k) {
   const E = S.habE?.[k], today = dayKey();
-  if (!E?.length) return k < today && Object.keys(S.habE || {}).some((d) => d < k) ? { c: HAB_TINT.food, t: 'не записывал' } : null;
+  if (!E?.length) return k < today && Object.keys(S.habE || {}).some((d) => d < k) ? { c: HAB_TINT.food, t: JT('не записывал') } : null;
   const eaten = Math.round(E.reduce((t, e) => t + (Number(e.kcal) || 0), 0)), lim = foodLimit(k), d = eaten - lim;
-  const tail = `${eaten} из ${lim} ккал`;
-  if (k === today) return d <= 0 ? { c: '#C9E2A6', t: `пока в норме · ${tail}` } : { c: d > 300 ? '#F08A3C' : '#F8C27E', t: `перебор ${d} · ${tail}` };
-  if (eaten < 1000) return { c: 'repeating-linear-gradient(135deg, #C9E2A6 0 3px, transparent 3px 6px)', t: `неполный дневник · ${tail}` };
+  const tail = `${eaten} ${JT('из')} ${lim} ${JT('ккал')}`;
+  if (k === today) return d <= 0 ? { c: '#C9E2A6', t: `${JT('пока в норме')} · ${tail}` } : { c: d > 300 ? '#F08A3C' : '#F8C27E', t: `${JT('перебор')} ${d} · ${tail}` };
+  if (eaten < 1000) return { c: 'repeating-linear-gradient(135deg, #C9E2A6 0 3px, transparent 3px 6px)', t: `${JT('неполный дневник')} · ${tail}` };
   const prot = Math.round(E.reduce((t, e) => t + (Number(e.protein) || 0), 0)), pg = S.settings.protein_g || 0;
-  if (d <= 0 && pg && prot < pg * 0.85) return { c: '#C9E2A6', t: `в лимите, но белка ${prot} из ${pg} г · ${tail}`, ok: true, lowP: true };
-  if (d <= 0) return { c: '#97C459', t: `в норме · белок ${prot} г · ${tail}`, ok: true };
-  return { c: d > 700 ? '#E24B4A' : d > 300 ? '#F08A3C' : '#F8C27E', t: `перебор ${d} · ${tail}`, d };
+  if (d <= 0 && pg && prot < pg * 0.85) return { c: '#C9E2A6', t: `${JT('в лимите, но белка')} ${prot} ${JT('из')} ${pg} ${JT('г')} · ${tail}`, ok: true, lowP: true };
+  if (d <= 0) return { c: '#97C459', t: `${JT('в норме · белок')} ${prot} ${JT('г')} · ${tail}`, ok: true };
+  return { c: d > 700 ? '#E24B4A' : d > 300 ? '#F08A3C' : '#F8C27E', t: `${JT('перебор')} ${d} · ${tail}`, d };
 }
 function gymCell(k) {
   const L = gymState().log, d = L[k], first = [Object.keys(L).sort()[0], Object.keys(S.wk || {}).sort()[0]].filter(Boolean).sort()[0];
   const c = d && Object.keys(d.cardio || {}).length > 0, a = alphaDone(d) > 0;
   const w = (S.wk?.[k] || []).length > 0, mv = (S.actH?.[k] || 0) >= (S.settings.active_goal || 700);
-  if ((c || w) && a) return { c: '#639922', t: 'кардио + Alpha' };
-  if (c || a || w) return { c: '#97C459', t: a ? 'Alpha' : w && !c ? 'тренировка' : 'кардио' };
-  if (mv) return { c: '#97C459', t: 'Move ≥ цели' };
-  return first && k >= first && k < dayKey() ? { c: HAB_TINT.gym, t: 'без тренировки' } : null;
+  if ((c || w) && a) return { c: '#639922', t: JT('кардио + Alpha') };
+  if (c || a || w) return { c: '#97C459', t: a ? 'Alpha' : w && !c ? JT('тренировка') : JT('кардио') };
+  if (mv) return { c: '#97C459', t: JT('Move ≥ цели') };
+  return first && k >= first && k < dayKey() ? { c: HAB_TINT.gym, t: JT('без тренировки') } : null;
 }
 function morCell(k) {
   const M = S.P.morning, d = M.log[k], first = Object.keys(M.log).sort()[0];
-  if (d && dayFull(d)) return { c: '#97C459', t: 'сделано' }; // любое выполнение — зелёное
-  if (d && daySkipped(d)) return { c: 'repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', t: 'пропустил' };
-  if (d && planIds(d).some((id) => d.res?.[id] === 'ok')) return { c: '#C9E2A6', t: 'частично' };
-  return first && k >= first && k < dayKey() ? { c: HAB_TINT.mor, t: 'не было' } : null;
+  if (d && dayFull(d)) return { c: '#97C459', t: JT('сделано') }; // любое выполнение — зелёное
+  if (d && daySkipped(d)) return { c: 'repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', t: JT('пропустил') };
+  if (d && planIds(d).some((id) => d.res?.[id] === 'ok')) return { c: '#C9E2A6', t: JT('частично') };
+  return first && k >= first && k < dayKey() ? { c: HAB_TINT.mor, t: JT('не было') } : null;
 }
 const HABITS = [
-  { id: 'mor', name: 'Утро', color: '#BA7517', icon: 'sun', cell: morCell, ok: (x) => x?.t === 'сделано' },
-  { id: 'gym', name: 'Спорт', color: '#378ADD', icon: 'gym', cell: gymCell, ok: (x) => x && x.c !== HAB_TINT.gym },
-  { id: 'food', name: 'Еда', color: '#3B8C3B', icon: 'food', cell: foodCell, ok: (x) => !!x?.ok },
-  { id: 'alc', name: 'Алкоголь', color: '#A32D2D', icon: 'glass', cell: alcCell, ok: (x) => x?.t === 'трезвый' },
+  { id: 'mor', name: JT('Утро'), color: '#BA7517', icon: 'sun', cell: morCell, ok: (x) => x?.t === JT('сделано') },
+  { id: 'gym', name: JT('Спорт'), color: '#378ADD', icon: 'gym', cell: gymCell, ok: (x) => x && x.c !== HAB_TINT.gym },
+  { id: 'food', name: JT('Еда'), color: '#3B8C3B', icon: 'food', cell: foodCell, ok: (x) => !!x?.ok },
+  { id: 'alc', name: JT('Алкоголь'), color: '#A32D2D', icon: 'glass', cell: alcCell, ok: (x) => x?.t === JT('трезвый') },
 ];
 const habCell = (x, extra = '') => `<i class="hcell${x ? '' : ' hnone'}" style="${x ? `background:${x.c};` : ''}${extra}"${x ? ` title="${esc(x.t)}"` : ''}></i>`;
 function habitsCard() {
   ensureHabits();
   const t = dayKey(), days = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6));
-  const head = days.map((k) => `<span class="${k === t ? 'on' : ''}">${parseDay(k).toLocaleDateString('ru-RU', { weekday: 'short' })}</span>`).join('');
+  const head = days.map((k) => `<span class="${k === t ? 'on' : ''}">${parseDay(k).toLocaleDateString(JK.loc, { weekday: 'short' })}</span>`).join('');
   const rows = HABITS.map((h) => {
     const cells = days.map((k) => h.cell(k));
     const n = cells.filter(h.ok).length;
-    const sum = h.id === 'alc' || h.id === 'food' ? `${n}/${days.filter((k, i) => cells[i] && (h.id !== 'food' || (k !== t && cells[i].c !== HAB_TINT.food && !/неполный/.test(cells[i].t)))).length || 0}` : h.id === 'gym' ? String(n) : `${n}/7`;
+    const sum = h.id === 'alc' || h.id === 'food' ? `${n}/${days.filter((k, i) => cells[i] && (h.id !== 'food' || (k !== t && cells[i].c !== HAB_TINT.food && !/неполный|incomplete/.test(cells[i].t)))).length || 0}` : h.id === 'gym' ? String(n) : `${n}/7`;
     return `<span class="hname">${h.name}</span>${cells.map((x, i) => habCell(x, !x && days[i] === t ? 'outline:1.5px dashed var(--text2);outline-offset:-2px;' : '')).join('')}<b class="num">${sum}</b>`;
   }).join('');
-  return `<button class="card habits" data-act="tab" data-tab="stats" aria-label="Последние 7 дней — открыть аналитику">
-    <div class="hhead"><b>Последние 7 дней</b><span style="color:var(--blue)">Аналитика ›</span></div>
+  return `<button class="card habits" data-act="tab" data-tab="stats" aria-label="${JT('Последние 7 дней — открыть аналитику')}">
+    <div class="hhead"><b>${JT('Последние 7 дней')}</b><span style="color:var(--blue)">${JT('Аналитика')} ›</span></div>
     <div class="hgrid"><span></span>${head}<span></span>${rows}</div>
-    <div class="hfoot muted">Утро: сделано · Спорт: тренировок · Еда: дней в лимите из записанных · Алкоголь: трезвых из отмеченных</div></button>`;
+    <div class="hfoot muted">${JT('Утро: сделано · Спорт: тренировок · Еда: дней в лимите из записанных · Алкоголь: трезвых из отмеченных')}</div></button>`;
 }
 function foodSub() {
   const t = dayKey(); let ok = 0, n = 0, sum = 0, lowP = 0;
-  for (let i = 1; i < HAB_WEEKS * 7; i++) { const k = addDays(t, -i), x = foodCell(k); if (!x || x.c === HAB_TINT.food || /неполный/.test(x.t)) continue; n++; if (x.ok) ok++; if (x.lowP) lowP++; const E = S.habE[k]; sum += E.reduce((a, e) => a + (Number(e.kcal) || 0), 0) - foodLimit(k); }
-  if (!n) return 'Пока мало полных дней в дневнике';
+  for (let i = 1; i < HAB_WEEKS * 7; i++) { const k = addDays(t, -i), x = foodCell(k); if (!x || x.c === HAB_TINT.food || /неполный|incomplete/.test(x.t)) continue; n++; if (x.ok) ok++; if (x.lowP) lowP++; const E = S.habE[k]; sum += E.reduce((a, e) => a + (Number(e.kcal) || 0), 0) - foodLimit(k); }
+  if (!n) return JT('Пока мало полных дней в дневнике');
   const avg = Math.round(sum / n);
-  return `В лимите ${ok} из ${n} полных дней${lowP ? ` (${lowP} — с недобором белка)` : ''} · в среднем ${avg > 0 ? '+' : '−'}${Math.abs(avg)} ккал к лимиту`;
+  return `${JT('В лимите')} ${ok} ${JT('из')} ${n} ${JT('полных дней')}${lowP ? ` (${lowP} — ${JT('с недобором белка)')}` : ''} · ${JT('в среднем')} ${avg > 0 ? '+' : '−'}${Math.abs(avg)} ${JT('ккал к лимиту')}`;
 }
 function habitStats(h) {
   const t = dayKey(); let cur = 0, best = 0, run = 0, total = 0, known = 0;
@@ -761,27 +761,27 @@ function habitsBig() {
   ensureHabits();
   const t = dayKey(), start0 = addDays(t, -7 * (HAB_WEEKS - 1)), start = addDays(start0, -((parseDay(start0).getDay() + 6) % 7));
   const legend = {
-    mor: [['#97C459', 'сделано'], ['#C9E2A6', 'частично'], ['repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', 'пропустил'], [HAB_TINT.mor, 'не было']],
-    gym: [['#639922', 'кардио + Alpha'], ['#97C459', 'тренировка или Move ≥ цели'], [HAB_TINT.gym, 'без тренировки']],
-    food: [['#97C459', 'в лимите'], ['#C9E2A6', 'в лимите, мало белка'], ['#F8C27E', 'до +300'], ['#F08A3C', '+300–700'], ['#E24B4A', 'больше +700'], ['repeating-linear-gradient(135deg, #C9E2A6 0 3px, transparent 3px 6px)', 'неполный'], [HAB_TINT.food, 'не записывал']],
-    alc: [['#97C459', 'трезвый'], ['#F8C27E', '1–2'], ['#F08A3C', '3–4'], ['#E24B4A', '5–6'], ['#A32D2D', '7+ порций']],
+    mor: [['#97C459', JT('сделано')], ['#C9E2A6', JT('частично')], ['repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', JT('пропустил')], [HAB_TINT.mor, JT('не было')]],
+    gym: [['#639922', JT('кардио + Alpha')], ['#97C459', JT('тренировка или Move ≥ цели')], [HAB_TINT.gym, JT('без тренировки')]],
+    food: [['#97C459', JT('в лимите')], ['#C9E2A6', JT('в лимите, мало белка')], ['#F8C27E', JT('до +300')], ['#F08A3C', '+300–700'], ['#E24B4A', JT('больше +700')], ['repeating-linear-gradient(135deg, #C9E2A6 0 3px, transparent 3px 6px)', JT('неполный')], [HAB_TINT.food, JT('не записывал')]],
+    alc: [['#97C459', JT('трезвый')], ['#F8C27E', '1–2'], ['#F08A3C', '3–4'], ['#E24B4A', '5–6'], ['#A32D2D', JT('7+ порций')]],
   };
   return HABITS.map((h) => {
     let cells = '';
     for (let w = 0; w < HAB_WEEKS; w++) for (let d = 0; d < 7; d++) {
       const k = addDays(start, w * 7 + d), n = `<small>${parseDay(k).getDate()}</small>`;
-      const x = h.cell(k), lbl = `${h.name}, ${parseDay(k).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}: ${x?.t || 'нет данных'} — открыть день`;
+      const x = h.cell(k), lbl = `${h.name}, ${parseDay(k).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' })}: ${x?.t || JT('нет данных')} — ${JT('открыть день')}`;
       cells += k > t ? `<i class="hcell fut">${n}</i>` : habCell(x, k === t ? 'outline:1.5px solid var(--text);outline-offset:-1px;' : '')
         .replace('<i class="hcell', `<button type="button" data-act="hday" data-h="${h.id}" data-k="${k}" aria-label="${esc(lbl)}" class="hcell`).replace(/<\/i>$/, n + '</button>');
     }
     const s = habitStats(h);
-    const sub = h.id === 'gym' ? `${s.total} тренировок за ${HAB_WEEKS} недель · ≈${(s.total / HAB_WEEKS).toFixed(1).replace('.', ',')} в неделю`
+    const sub = h.id === 'gym' ? `${s.total} ${JT('тренировок за')} ${HAB_WEEKS} ${JT('недель')} · ≈${(s.total / HAB_WEEKS).toFixed(1).replace('.', ',')} ${JT('в неделю')}`
       : h.id === 'food' ? foodSub()
-      : h.id === 'alc' ? `Трезвая серия ${s.cur} · рекорд ${s.best} · трезвых ${s.total} из ${s.known} отмеченных`
-        : `Серия ${s.cur} · рекорд ${s.best} · всего ${s.total}`;
+      : h.id === 'alc' ? `${JT('Трезвая серия')} ${s.cur} · ${JT('рекорд')} ${s.best} · ${JT('трезвых')} ${s.total} ${JT('из')} ${s.known} ${JT('отмеченных')}`
+        : `${JT('Серия')} ${s.cur} · ${JT('рекорд')} ${s.best} · ${JT('всего')} ${s.total}`;
     return `<section class="card hbig"><div class="hhead"><b style="color:${h.color}">${h.name}</b></div>
       <div class="muted" style="font-size:13px">${sub}</div>
-      <div class="hmap7">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((x) => `<span>${x}</span>`).join('')}${cells}</div>
+      <div class="hmap7">${[JT('пн'), JT('вт'), JT('ср'), JT('чт'), JT('пт'), JT('сб'), JT('вс')].map((x) => `<span>${x}</span>`).join('')}${cells}</div>
       <div class="hleg">${legend[h.id].map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div></section>`;
   }).join('');
 }
@@ -803,83 +803,83 @@ async function loadHabits() {
 function viewMorning() {
   const today = dayKey(), M = S.P.morning; ensureMorning(today);
   const k0 = curMorningKey(), D = morningLog(k0), isToday = k0 === today;
-  const checks = [['water', 'Стакан воды'], ['vitamins', 'Витамины'], ['warmup', 'Разминка 60 с: руки, таз, наклоны']];
+  const checks = [['water', JT('Стакан воды')], ['vitamins', JT('Витамины')], ['warmup', JT('Разминка 60 с: руки, таз, наклоны')]];
   const allDone = dayFull(D), skipped = daySkipped(D);
   const total = Object.values(M.log).filter(dayFull).length;
   const strip = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13)).map((k) => {
     const d = M.log[k], ids = planIds(d), n = ids.filter((id) => d.res?.[id] === 'ok').length, f = ids.filter((id) => d.res?.[id]).length;
     const cls = daySkipped(d) ? 'skip' : ids.length && n === ids.length ? 'full' : f > 0 ? 'part' : '';
-    return `<button class="dstrip ${cls} ${k === today ? 'today' : ''} ${k === k0 ? 'sel' : ''}" data-act="mday" data-k="${k}" aria-label="${parseDay(k).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}"><i></i><small>${parseDay(k).getDate()}</small></button>`;
+    return `<button class="dstrip ${cls} ${k === today ? 'today' : ''} ${k === k0 ? 'sel' : ''}" data-act="mday" data-k="${k}" aria-label="${parseDay(k).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' })}"><i></i><small>${parseDay(k).getDate()}</small></button>`;
   }).join('');
   const exCards = exAll().filter((ex) => D.plan[ex.id]).map((ex) => {
     const pl = D.plan[ex.id], done = D.sets[ex.id] || 0, res = D.res[ex.id];
     const name = ex.names[pl.variant] || ex.names[0];
-    const unit = (ex.unit === 'sec' ? ' сек' : '') + (ex.perLeg ? ' на каждую ногу' : '');
+    const unit = (ex.unit === 'sec' ? (' '+JT('сек')) : '') + (ex.perLeg ? (' '+JT('на каждую ногу')) : '');
     const planTxt = pl.sets > 1 ? `${pl.sets} × ${pl.reps}${unit}` : `${pl.reps}${unit}`;
-    const chips = Array.from({ length: pl.sets }, (_, i) => `<button class="setchip ${i < done ? 'on' : ''}" data-act="mset" data-ex="${ex.id}" data-i="${i}" ${res ? 'disabled' : ''} aria-label="Подход ${i + 1}">${i < done ? I.check : `${pl.reps}`}</button>`).join('');
+    const chips = Array.from({ length: pl.sets }, (_, i) => `<button class="setchip ${i < done ? 'on' : ''}" data-act="mset" data-ex="${ex.id}" data-i="${i}" ${res ? 'disabled' : ''} aria-label="${JT('Подход')} ${i + 1}">${i < done ? I.check : `${pl.reps}`}</button>`).join('');
     return `<section class="excard ${res === 'ok' ? 'ok' : res === 'fail' ? 'fail' : res === 'skip' ? 'skip' : ''}">
-      <div class="exhead"><div style="min-width:0"><b>${name}</b><span class="s">${planTxt} · уровень ${pl.level}${pl.variant ? ' · ступень ' + (pl.variant + 1) : ''}</span></div>
-        <span style="display:flex;gap:2px">${!res ? `<button class="link" data-act="mplan" data-ex="${ex.id}" aria-label="Изменить план: ${name}" style="padding:0 6px;min-height:36px">${S.mplan === ex.id ? 'Готово' : 'Изменить'}</button>` : ''}<button class="link" data-act="mtip" data-ex="${ex.id}" aria-label="Техника: ${name}" style="padding:0 4px;min-height:36px">Техника</button></span></div>
-      ${S.mplan === ex.id && !res ? `<div class="mplan"><div class="mpl"><span>Подходы</span><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="sets" data-d="-1" aria-label="Меньше подходов">${I.minus}</button><b class="num">${pl.sets}</b><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="sets" data-d="1" aria-label="Больше подходов">${I.plus}</button></div>
-        <div class="mpl"><span>Повторы</span><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="reps" data-d="-1" aria-label="Меньше повторов">${I.minus}</button><b class="num">${pl.reps}</b><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="reps" data-d="1" aria-label="Больше повторов">${I.plus}</button></div>
-        <p class="foot" style="margin:0">Меняется только этот день. Уровень и завтрашний план считаются как обычно.</p></div>` : ''}
+      <div class="exhead"><div style="min-width:0"><b>${name}</b><span class="s">${planTxt} · ${JT('уровень')} ${pl.level}${pl.variant ? (' '+JT('· ступень')+' ') + (pl.variant + 1) : ''}</span></div>
+        <span style="display:flex;gap:2px">${!res ? `<button class="link" data-act="mplan" data-ex="${ex.id}" aria-label="${JT('Изменить план')}: ${name}" style="padding:0 6px;min-height:36px">${S.mplan === ex.id ? JT('Готово') : JT('Изменить')}</button>` : ''}<button class="link" data-act="mtip" data-ex="${ex.id}" aria-label="${JT('Техника')}: ${name}" style="padding:0 4px;min-height:36px">${JT('Техника')}</button></span></div>
+      ${S.mplan === ex.id && !res ? `<div class="mplan"><div class="mpl"><span>${JT('Подходы')}</span><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="sets" data-d="-1" aria-label="${JT('Меньше подходов')}">${I.minus}</button><b class="num">${pl.sets}</b><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="sets" data-d="1" aria-label="${JT('Больше подходов')}">${I.plus}</button></div>
+        <div class="mpl"><span>${JT('Повторы')}</span><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="reps" data-d="-1" aria-label="${JT('Меньше повторов')}">${I.minus}</button><b class="num">${pl.reps}</b><button class="round" data-act="mpl" data-ex="${ex.id}" data-f="reps" data-d="1" aria-label="${JT('Больше повторов')}">${I.plus}</button></div>
+        <p class="foot" style="margin:0">${JT('Меняется только этот день. Уровень и завтрашний план считаются как обычно.')}</p></div>` : ''}
       ${S.mtip === ex.id ? `<p class="foot" style="padding:0;margin:0">${esc(ex.tips[pl.variant] || ex.tips[0])}</p>` : ''}
       <div class="setrow">${chips}
-        ${res === 'fail' ? '<span class="muted" style="font-size:13px">Не дожал — тот же уровень</span>' : res === 'skip' ? '<span class="muted" style="font-size:13px">Пропустил — уровень не меняется</span>' : res === 'ok' ? `<span style="font-size:13px;color:var(--green);font-weight:600">Готово — ${isToday ? 'завтра ' : ''}+1</span>` : `<button class="link red" data-act="mfail" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">Не дожал</button><button class="link" data-act="mskip" data-ex="${ex.id}" style="font-size:15px;color:var(--text2)">Пропустил</button>`}
-        ${res ? `<button class="link" data-act="mundo" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">Отменить</button>` : ''}</div>
+        ${res === 'fail' ? ('<span class="muted" style="font-size:13px">'+JT('Не дожал — тот же уровень')+'</span>') : res === 'skip' ? ('<span class="muted" style="font-size:13px">'+JT('Пропустил — уровень не меняется')+'</span>') : res === 'ok' ? `<span style="font-size:13px;color:var(--green);font-weight:600">${JT('Готово')} — ${isToday ? (JT('завтра')+' ') : ''}+1</span>` : `<button class="link red" data-act="mfail" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">${JT('Не дожал')}</button><button class="link" data-act="mskip" data-ex="${ex.id}" style="font-size:15px;color:var(--text2)">${JT('Пропустил')}</button>`}
+        ${res ? `<button class="link" data-act="mundo" data-ex="${ex.id}" style="margin-left:auto;font-size:15px">${JT('Отменить')}</button>` : ''}</div>
     </section>`;
   }).join('');
   return `<main class="view">
     ${sportSeg()}
     ${isToday ? recoveryHint() : ''}
-    <header class="head"><div><div class="eyebrow">${esc(parseDay(k0).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>${isToday ? 'Утро' : k0 === addDays(today, -1) ? 'Вчера' : 'Утро ' + parseDay(k0).getDate()}</h1></div>
-      <div class="btns"><button class="round" data-act="mprev" aria-label="Предыдущий день" ${k0 <= addDays(today, -(HAB_WEEKS * 7 - 1)) ? 'disabled' : ''}>${I.left}</button>
-      <button class="round" data-act="mnext" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
-    ${isToday ? '' : '<p class="foot" style="margin:-6px 0 0">Прошедший день — отмечай задним числом. Если сделал, уровень вырастет сразу, а сегодняшний план пересчитается.</p>'}
+    <header class="head"><div><div class="eyebrow">${esc(parseDay(k0).toLocaleDateString(JK.loc, { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>${isToday ? JT('Утро') : k0 === addDays(today, -1) ? JT('Вчера') : (JT('Утро')+' ') + parseDay(k0).getDate()}</h1></div>
+      <div class="btns"><button class="round" data-act="mprev" aria-label="${JT('Предыдущий день')}" ${k0 <= addDays(today, -(HAB_WEEKS * 7 - 1)) ? 'disabled' : ''}>${I.left}</button>
+      <button class="round" data-act="mnext" aria-label="${JT('Следующий день')}" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
+    ${isToday ? '' : ('<p class="foot" style="margin:-6px 0 0">'+JT('Прошедший день — отмечай задним числом. Если сделал, уровень вырастет сразу, а сегодняшний план пересчитается.')+'</p>')}
     <section class="card" style="display:flex;justify-content:space-between;gap:12px">
-      <div><div class="muted" style="font-size:13px">Подряд</div><b class="num" style="font-size:28px">${morningStreak()}</b><span class="muted"> дн.</span></div>
-      <div><div class="muted" style="font-size:13px">Всего утр</div><b class="num" style="font-size:28px">${total}</b></div>
-      <div style="text-align:right"><div class="muted" style="font-size:13px">Сегодня</div><b style="font-size:17px;color:${D.deload ? 'var(--indigo)' : 'inherit'}">${D.deload ? 'Лёгкий день' : 'Обычный'}</b></div>
+      <div><div class="muted" style="font-size:13px">${JT('Подряд')}</div><b class="num" style="font-size:28px">${morningStreak()}</b><span class="muted"> ${JT('дн.')}</span></div>
+      <div><div class="muted" style="font-size:13px">${JT('Всего утр')}</div><b class="num" style="font-size:28px">${total}</b></div>
+      <div style="text-align:right"><div class="muted" style="font-size:13px">${JT('Сегодня')}</div><b style="font-size:17px;color:${D.deload ? 'var(--indigo)' : 'inherit'}">${D.deload ? JT('Лёгкий день') : JT('Обычный')}</b></div>
     </section>
     <div class="stripwrap">${strip}</div>
-    ${skipped ? '<section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>День пропущен.</b><div class="muted" style="font-size:14px">Уровни не меняются, серия начинается заново.</div></div><button class="link" data-act="munskip">Отменить</button></section>' : ''}
-    ${allDone ? `<section class="card" style="background:var(--green);color:#fff"><b style="font-size:20px">Утро закрыто.</b><div style="font-size:15px;opacity:.95">Завтра план вырастет там, где ты всё сделал. ${D.deload ? 'Сегодня был лёгкий день — уровни не меняются.' : ''}</div></section>` : ''}
+    ${skipped ? ('<section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>'+JT('День пропущен.')+'</b><div class="muted" style="font-size:14px">'+JT('Уровни не меняются, серия начинается заново.')+'</div></div><button class="link" data-act="munskip">'+JT('Отменить')+'</button></section>') : ''}
+    ${allDone ? `<section class="card" style="background:var(--green);color:#fff"><b style="font-size:20px">${JT('Утро закрыто.')}</b><div style="font-size:15px;opacity:.95">${JT('Завтра план вырастет там, где ты всё сделал.')} ${D.deload ? JT('Сегодня был лёгкий день — уровни не меняются.') : ''}</div></section>` : ''}
     <div class="list">${checks.map(([k, l]) => `<button class="row" data-act="mcheck" data-k="${k}"><span class="tick ${D.checks[k] ? 'on' : ''}">${D.checks[k] ? I.check : ''}</span><span class="grow"><span class="t">${l}</span></span></button>`).join('')}</div>
-    ${D.deload ? `<p class="foot">Лёгкий день: 60% объёма (каждый 7-й день). Связкам нужно догнать мышцы — не добавляй сверху.${!Object.keys(D.res || {}).length ? ' <button class="link" data-act="mnodeload" style="font-size:inherit;padding:0">Сделать обычным днём</button>' : ''}</p>` : ''}
+    ${D.deload ? `<p class="foot">${JT('Лёгкий день: 60% объёма (каждый 7-й день). Связкам нужно догнать мышцы — не добавляй сверху.')}${!Object.keys(D.res || {}).length ? (' <button class="link" data-act="mnodeload" style="font-size:inherit;padding:0">'+JT('Сделать обычным днём')+'</button>') : ''}</p>` : ''}
     ${exCards}
-    ${!dayClosed(D) ? '<button class="secondary" data-act="mskipday" style="color:var(--text2)">Пропустил этот день</button>' : ''}
-    <div id="restBox" class="restbox hidden" role="timer"><span>Отдых</span><b class="num">0:45</b><span class="restbar"><i></i></span><button class="link" data-act="mrest0" style="color:#fff">Пропустить</button></div>
-    <div class="caption">Настройки</div>
+    ${!dayClosed(D) ? ('<button class="secondary" data-act="mskipday" style="color:var(--text2)">'+JT('Пропустил этот день')+'</button>') : ''}
+    <div id="restBox" class="restbox hidden" role="timer"><span>${JT('Отдых')}</span><b class="num">0:45</b><span class="restbar"><i></i></span><button class="link" data-act="mrest0" style="color:#fff">${JT('Пропустить')}</button></div>
+    <div class="caption">${JT('Настройки')}</div>
     <div class="list">
-      <button class="row" data-act="mdeload"><span class="grow"><span class="t">Лёгкий день каждый 7-й</span><span class="s">60% объёма, уровни не растут</span></span><span class="tick ${M.deload ? 'on' : ''}">${M.deload ? I.check : ''}</span></button>
-      ${activeEX().map((ex) => `<div class="row"><span class="grow"><span class="t">${ex.names[M.variants[ex.id] || 0]}</span><span class="s">уровень ${M.levels[ex.id] ?? START_LEVEL} · с завтрашнего дня</span></span>
-        <button class="round" data-act="mlvl" data-ex="${ex.id}" data-d="-1" aria-label="Уровень ниже">${I.minus}</button><button class="round" data-act="mlvl" data-ex="${ex.id}" data-d="1" aria-label="Уровень выше">${I.plus}</button>
-        ${activeEX().length > 1 ? `<button class="round" data-act="mtoggle" data-ex="${ex.id}" aria-label="Убрать из рутины" style="color:var(--red)">${I.minus}</button>` : ''}</div>`).join('')}
+      <button class="row" data-act="mdeload"><span class="grow"><span class="t">${JT('Лёгкий день каждый 7-й')}</span><span class="s">60% ${JT('объёма, уровни не растут')}</span></span><span class="tick ${M.deload ? 'on' : ''}">${M.deload ? I.check : ''}</span></button>
+      ${activeEX().map((ex) => `<div class="row"><span class="grow"><span class="t">${ex.names[M.variants[ex.id] || 0]}</span><span class="s">${JT('уровень')} ${M.levels[ex.id] ?? START_LEVEL} · ${JT('с завтрашнего дня')}</span></span>
+        <button class="round" data-act="mlvl" data-ex="${ex.id}" data-d="-1" aria-label="${JT('Уровень ниже')}">${I.minus}</button><button class="round" data-act="mlvl" data-ex="${ex.id}" data-d="1" aria-label="${JT('Уровень выше')}">${I.plus}</button>
+        ${activeEX().length > 1 ? `<button class="round" data-act="mtoggle" data-ex="${ex.id}" aria-label="${JT('Убрать из рутины')}" style="color:var(--red)">${I.minus}</button>` : ''}</div>`).join('')}
     </div>
-    <div class="caption">Добавить упражнение</div>
+    <div class="caption">${JT('Добавить упражнение')}</div>
     <div class="card" style="padding:12px">
-      <label class="sr" for="exText">Опиши упражнение</label>
-      <textarea id="exText" class="mtext" style="min-height:84px" data-in="extext" placeholder="Опиши своими словами: «выпады назад», «планка на локтях», «подъёмы на носки на одной ноге»">${esc(S.exText || '')}</textarea>
-      <div class="mrow">${SR ? `<button type="button" class="micbtn" data-act="dictate" data-t="exText" aria-pressed="false">${I.mic}<span>Надиктовать</span></button>` : ''}
-        <button type="button" class="link b" data-act="exadd" style="margin-left:auto;font-size:17px">Добавить</button></div>
+      <label class="sr" for="exText">${JT('Опиши упражнение')}</label>
+      <textarea id="exText" class="mtext" style="min-height:84px" data-in="extext" placeholder="${JT('Опиши своими словами: «выпады назад», «планка на локтях», «подъёмы на носки на одной ноге»')}">${esc(S.exText || '')}</textarea>
+      <div class="mrow">${SR ? `<button type="button" class="micbtn" data-act="dictate" data-t="exText" aria-pressed="false">${I.mic}<span>${JT('Надиктовать')}</span></button>` : ''}
+        <button type="button" class="link b" data-act="exadd" style="margin-left:auto;font-size:17px">${JT('Добавить')}</button></div>
     </div>
     <div id="exErr"></div>
-    <p class="foot">Kaloria разберёт описание: узнает упражнение из базы или заведёт новое — с техникой и тремя ступенями усложнения. Оно появится в плане с завтрашнего утра, со старта 5 повторов (упражнения на время — 15 секунд). Сделал всё — завтра +1. Не дожал — тот же уровень. «Пропустил» — уровень не меняется, только серия начинается заново. После 20 повторов — 2 подхода, потом 3, потом упражнение усложняется.</p>
+    <p class="foot">Kaloria ${JT('разберёт описание: узнает упражнение из базы или заведёт новое — с техникой и тремя ступенями усложнения. Оно появится в плане с завтрашнего утра, со старта 5 повторов (упражнения на время — 15 секунд). Сделал всё — завтра +1. Не дожал — тот же уровень. «Пропустил» — уровень не меняется, только серия начинается заново. После 20 повторов — 2 подхода, потом 3, потом упражнение усложняется.')}</p>
   </main>`;
 }
 
 /* ---------- health metrics & alcohol ---------- */
 // [key, label, unit, decimals, better: 1 up, -1 down, 0 neutral]
 const METRICS = [
-  ['weight_kg', 'Вес', 'кг', 1, -1], ['body_fat_pct', 'Жир', '%', 1, -1], ['muscle_kg', 'Мышцы', 'кг', 1, 1], ['visceral_fat', 'Висцеральный жир', '', 0, -1],
-  ['water_pct', 'Вода в теле', '%', 1, 1], ['bmi', 'ИМТ', '', 1, -1],
-  ['sleep_h', 'Сон', 'ч', 1, 1], ['sleep_score', 'Качество сна', '%', 0, 1], ['deep_h', 'Глубокий сон', 'ч', 1, 1], ['rem_h', 'REM-сон', 'ч', 1, 1],
-  ['recovery_pct', 'Восстановление', '%', 0, 1], ['hrv', 'HRV', 'мс', 0, 1], ['rhr', 'Пульс покоя', 'уд/мин', 0, -1], ['spo2', 'SpO₂', '%', 0, 1], ['resp_rate', 'Дыхание', '/мин', 1, 0],
-  ['strain', 'Нагрузка Whoop', '', 1, 0], ['steps', 'Шаги', '', 0, 1], ['active_kcal', 'Активные ккал', 'ккал', 0, 1], ['total_kcal', 'Общий расход', 'ккал', 0, 0],
-  ['exercise_min', 'Тренировки', 'мин', 0, 1], ['stand_h', 'Часы с разминкой', 'ч', 0, 1], ['vo2max', 'VO₂max', '', 1, 1],
+  ['weight_kg', JT('Вес'), JT('кг'), 1, -1], ['body_fat_pct', JT('Жир'), '%', 1, -1], ['muscle_kg', JT('Мышцы'), JT('кг'), 1, 1], ['visceral_fat', JT('Висцеральный жир'), '', 0, -1],
+  ['water_pct', JT('Вода в теле'), '%', 1, 1], ['bmi', JT('ИМТ'), '', 1, -1],
+  ['sleep_h', JT('Сон'), JT('ч'), 1, 1], ['sleep_score', JT('Качество сна'), '%', 0, 1], ['deep_h', JT('Глубокий сон'), JT('ч'), 1, 1], ['rem_h', JT('REM-сон'), JT('ч'), 1, 1],
+  ['recovery_pct', JT('Восстановление'), '%', 0, 1], ['hrv', 'HRV', JT('мс'), 0, 1], ['rhr', JT('Пульс покоя'), JT('уд/мин'), 0, -1], ['spo2', 'SpO₂', '%', 0, 1], ['resp_rate', JT('Дыхание'), JT('/мин'), 1, 0],
+  ['strain', JT('Нагрузка Whoop'), '', 1, 0], ['steps', JT('Шаги'), '', 0, 1], ['active_kcal', JT('Активные ккал'), JT('ккал'), 0, 1], ['total_kcal', JT('Общий расход'), JT('ккал'), 0, 0],
+  ['exercise_min', JT('Тренировки'), JT('мин'), 0, 1], ['stand_h', JT('Часы с разминкой'), JT('ч'), 0, 1], ['vo2max', 'VO₂max', '', 1, 1],
 ];
 const MET = Object.fromEntries(METRICS.map((m) => [m[0], m]));
-const SRC = { whoop: 'Whoop', apple_health: 'Apple Health', apple_fitness: 'Фитнес', zepp_life: 'Zepp Life', other: 'скриншот', kaloria: 'Kaloria' };
+const SRC = { whoop: 'Whoop', apple_health: 'Apple Health', apple_fitness: JT('Фитнес'), zepp_life: 'Zepp Life', other: JT('скриншот'), kaloria: 'Kaloria' };
 const ALC_RE = /(^|[^а-яё])(вин(о|а|ный|ные)?|пив[оа]|просекк|шампанск|игрист|коньяк|водк|виски|ром|джин|текил|ликёр|ликер|сидр|мартини|коктейл|бренди|граппа|абсент|сангри|глинтвейн|апероль|кампари|негрони|шприц|кальвадос|саке|портвейн|херес|вермут|мукузани|киндзмараули|хванчкар|саперави|риох|кьянти)|\b(wine|beer|prosecco|champagne|whisk|vodka|rum|gin|tequila|cognac|brandy|aperol|spritz|cider|sake)\b/i;
 const isAlcohol = (name) => ALC_RE.test(String(name).toLowerCase()) && !/винегрет|безалкоголь|0[,.]0|alcohol.?free/i.test(name);
 function alcoholOf(k, entries) {
@@ -898,26 +898,26 @@ function metricVal(k, key, docs) {
 
 
 function sheetDevices(sh) {
-  const list = sh.shots.map((x, i) => `<div class="row"><span class="grow"><span class="t">${esc(x.name)}</span><span class="s">${x.status === 'busy' ? 'Распознаю…' : x.status === 'err' ? esc(x.err) : `${SRC[x.res.source] || 'скриншот'} · ${x.res.notes ? esc(x.res.notes) : 'готово'}`}</span></span>${x.status === 'busy' ? '<div class="spin" style="margin:0;width:18px;height:18px"></div>' : x.status === 'err' ? '<span style="color:var(--orange)">!</span>' : '<span style="color:var(--green)">✓</span>'}</div>`).join('');
+  const list = sh.shots.map((x, i) => `<div class="row"><span class="grow"><span class="t">${esc(x.name)}</span><span class="s">${x.status === 'busy' ? JT('Распознаю…') : x.status === 'err' ? esc(x.err) : `${SRC[x.res.source] || JT('скриншот')} · ${x.res.notes ? esc(x.res.notes) : JT('готово')}`}</span></span>${x.status === 'busy' ? '<div class="spin" style="margin:0;width:18px;height:18px"></div>' : x.status === 'err' ? '<span style="color:var(--orange)">!</span>' : '<span style="color:var(--green)">✓</span>'}</div>`).join('');
   const days = Object.keys(sh.merged).sort().reverse();
   const groups = days.map((d) => {
-    const lbl = d === dayKey() ? 'Сегодня' : d === addDays(dayKey(), -1) ? 'Вчера' : parseDay(d).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
-    const rows = METRICS.filter(([k]) => sh.merged[d][k]).map(([k, label]) => `<div class="row"><span class="grow"><span class="t">${label}</span><span class="s">${SRC[sh.merged[d][k].src] || ''}</span></span><b class="num">${fmtM(k, sh.merged[d][k].v)}</b><button class="addq" data-act="drm" data-d="${d}" data-k="${k}" aria-label="Убрать: ${label}" style="color:var(--text2)">${I.minus}</button></div>`).join('');
+    const lbl = d === dayKey() ? JT('Сегодня') : d === addDays(dayKey(), -1) ? JT('Вчера') : parseDay(d).toLocaleDateString(JK.loc, { weekday: 'short', day: 'numeric', month: 'long' });
+    const rows = METRICS.filter(([k]) => sh.merged[d][k]).map(([k, label]) => `<div class="row"><span class="grow"><span class="t">${label}</span><span class="s">${SRC[sh.merged[d][k].src] || ''}</span></span><b class="num">${fmtM(k, sh.merged[d][k].v)}</b><button class="addq" data-act="drm" data-d="${d}" data-k="${k}" aria-label="${JT('Убрать')}: ${label}" style="color:var(--text2)">${I.minus}</button></div>`).join('');
     return rows ? `<div class="caption">${lbl}</div><div class="list">${rows}</div>` : '';
   }).join('');
   const total = days.reduce((t, d) => t + Object.keys(sh.merged[d]).length, 0);
   const busy = sh.shots.some((x) => x.status === 'busy');
   const warnTotal = days.some((d) => sh.merged[d].total_kcal && !sh.merged[d].active_kcal);
   return `<div class="inner">
-    <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">Данные с устройств</div><span></span></div>
-    <label class="shotbtn" for="devMore">${I.camera}<span>Добавить скриншоты<small>Whoop, Apple Health, Фитнес, Zepp Life</small></span></label>
+    <div class="nav"><button class="link l" data-act="close">${JT('Отмена')}</button><div class="ttl">${JT('Данные с устройств')}</div><span></span></div>
+    <label class="shotbtn" for="devMore">${I.camera}<span>${JT('Добавить скриншоты')}<small>Whoop, Apple Health, ${JT('Фитнес')}, Zepp Life</small></span></label>
     <input id="devMore" class="sr" type="file" accept="image/*" multiple data-ch="dev">
     ${list ? `<div class="list">${list}</div>` : ''}
-    ${warnTotal ? '<div class="shotinfo warn">Где есть только общий расход (как главное число Calories в Whoop), он сохранится как «Общий расход», но в лимит калорий не пойдёт — туда идут только активные.</div>' : ''}
-    ${groups || (busy ? '' : '<div class="empty">Пока ничего не распознано.</div>')}
-    <p class="foot">Проверь цифры и убери лишнее. Сон, восстановление, HRV и пульс покоя относятся к утру, когда ты проснулся.</p>
+    ${warnTotal ? ('<div class="shotinfo warn">'+JT('Где есть только общий расход (как главное число Calories в Whoop), он сохранится как «Общий расход», но в лимит калорий не пойдёт — туда идут только активные.')+'</div>') : ''}
+    ${groups || (busy ? '' : ('<div class="empty">'+JT('Пока ничего не распознано.')+'</div>'))}
+    <p class="foot">${JT('Проверь цифры и убери лишнее. Сон, восстановление, HRV и пульс покоя относятся к утру, когда ты проснулся.')}</p>
   </div>
-  <div class="bottom"><button class="primary" data-act="dsave" ${busy || !total ? 'disabled' : ''}>${busy ? 'Распознаю…' : `Сохранить ${total} ${plural(total, 'показатель', 'показателя', 'показателей')}`}</button></div>`;
+  <div class="bottom"><button class="primary" data-act="dsave" ${busy || !total ? 'disabled' : ''}>${busy ? JT('Распознаю…') : `${JT('Сохранить')} ${total} ${plural(total, JT('показатель'), JT('показателя'), JT('показателей'))}`}</button></div>`;
 }
 function cleanDev(v) {
   const t = dayKey(), lo = addDays(t, -60);
@@ -935,17 +935,17 @@ function cleanDev(v) {
 async function processDevFiles(files) {
   if (top()?.type !== 'devices') push({ type: 'devices', shots: [], merged: {} });
   const sh = top();
-  const items = [...files].map((f) => ({ f, name: f.name || 'скриншот', status: 'busy' }));
+  const items = [...files].map((f) => ({ f, name: f.name || JT('скриншот'), status: 'busy' }));
   sh.shots.push(...items); renderSheet(false);
   for (const it of items) {
     try {
       const image = await shrinkImage(it.f);
       const { data, error } = await sb.functions.invoke('kaloria-estimate', { body: { mode: 'dev', image, today: dayKey() } });
-      if (error) { let m = ''; try { m = (await error.context?.json())?.message; } catch {} throw new Error(m || 'Не получилось распознать'); }
+      if (error) { let m = ''; try { m = (await error.context?.json())?.message; } catch {} throw new Error(m || JT('Не получилось распознать')); }
       const r = cleanDev(data);
-      it.res = r; it.status = r.days.length ? 'ok' : 'err'; if (!r.days.length) it.err = 'Не нашёл показателей на этом скрине';
+      it.res = r; it.status = r.days.length ? 'ok' : 'err'; if (!r.days.length) it.err = JT('Не нашёл показателей на этом скрине');
       for (const d of r.days) { const k = d.date || S.day; sh.merged[k] ||= {}; for (const [key, val] of Object.entries(d.m)) sh.merged[k][key] = { v: val, src: r.source }; }
-    } catch (e) { it.status = 'err'; it.err = e.message || 'Не получилось распознать'; }
+    } catch (e) { it.status = 'err'; it.err = e.message || JT('Не получилось распознать'); }
     delete it.f; if (top() === sh) renderSheet(false);
   }
 }
@@ -953,33 +953,33 @@ async function processDevFiles(files) {
 
 /* ================= missed calories ================= */
 const MEAL_HOUR = { breakfast: [8, 30], lunch: [13, 30], snack: [16, 30], dinner: [19, 30] };
-const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
+const plural = JK.pl;
 function sheetActivity(sh) {
   const day = sh.day || S.day, a = sh.cur || {}, r = sh.res || {};
   const v = (k, fb) => (r[k] != null ? r[k] : fb ?? '');
-  const dayLbl = day === dayKey() ? 'Сегодня' : day === addDays(dayKey(), -1) ? 'Вчера' : parseDay(day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-  const srcName = { whoop: 'Whoop', apple_health: 'Apple Health', apple_fitness: 'Фитнес', other: 'скриншот' }[r.source] || 'скриншот';
+  const dayLbl = day === dayKey() ? JT('Сегодня') : day === addDays(dayKey(), -1) ? JT('Вчера') : parseDay(day).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' });
+  const srcName = { whoop: 'Whoop', apple_health: 'Apple Health', apple_fitness: JT('Фитнес'), other: JT('скриншот') }[r.source] || JT('скриншот');
   let info = '';
-  if (sh.busy) info = '<div class="shotinfo"><div class="spin" style="margin:0"></div><span>Распознаю скриншот…</span></div>';
+  if (sh.busy) info = ('<div class="shotinfo"><div class="spin" style="margin:0"></div><span>'+JT('Распознаю скриншот…')+'</span></div>');
   else if (sh.err) info = `<div class="shotinfo warn">${esc(sh.err)}</div>`;
   else if (sh.res) {
-    const found = [r.active_kcal != null && `активные ${fmt(r.active_kcal)} ккал`, r.steps != null && `шаги ${fmt(r.steps)}`, r.weight_kg != null && `вес ${r1(r.weight_kg)} кг`].filter(Boolean);
-    info = `<div class="shotinfo ok"><b>${srcName}${r.date ? ' · ' + esc(dayLbl) : ''}</b><span>${found.length ? 'Нашёл: ' + found.join(', ') + '. Проверь и сохрани.' : 'Цифр для Kaloria не нашёл.'}</span>${r.notes ? `<span class="muted">${esc(r.notes)}</span>` : ''}</div>`;
-    if (r.active_kcal == null && r.total_kcal != null) info += `<div class="shotinfo warn">На скрине общий расход ${fmt(r.total_kcal)} ккал — это вместе с базовым обменом, в лимит его добавлять нельзя. Нужны именно активные калории: в Whoop — в разделе активности, в Apple Health — «Активная энергия».</div>`;
+    const found = [r.active_kcal != null && `${JT('активные')} ${fmt(r.active_kcal)} ${JT('ккал')}`, r.steps != null && `${JT('шаги')} ${fmt(r.steps)}`, r.weight_kg != null && `${JT('вес')} ${r1(r.weight_kg)} ${JT('кг')}`].filter(Boolean);
+    info = `<div class="shotinfo ok"><b>${srcName}${r.date ? ' · ' + esc(dayLbl) : ''}</b><span>${found.length ? (JT('Нашёл:')+' ') + found.join(', ') + JT('. Проверь и сохрани.') : JT('Цифр для Kaloria не нашёл.')}</span>${r.notes ? `<span class="muted">${esc(r.notes)}</span>` : ''}</div>`;
+    if (r.active_kcal == null && r.total_kcal != null) info += `<div class="shotinfo warn">${JT('На скрине общий расход')} ${fmt(r.total_kcal)} ${JT('ккал — это вместе с базовым обменом, в лимит его добавлять нельзя. Нужны именно активные калории: в Whoop — в разделе активности, в Apple Health — «Активная энергия».')}</div>`;
   }
   return `<form class="inner" data-form="activity">
-    <div class="nav"><button type="button" class="link l" data-act="close">Отмена</button><div class="ttl">Активность<small>${esc(dayLbl)}</small></div><button class="link b r" type="submit">Сохранить</button></div>
-    <label class="shotbtn" for="shotIn">${I.camera}<span>Распознать скриншот<small>Whoop или Apple Health</small></span></label>
+    <div class="nav"><button type="button" class="link l" data-act="close">${JT('Отмена')}</button><div class="ttl">${JT('Активность')}<small>${esc(dayLbl)}</small></div><button class="link b r" type="submit">${JT('Сохранить')}</button></div>
+    <label class="shotbtn" for="shotIn">${I.camera}<span>${JT('Распознать скриншот')}<small>Whoop ${JT('или')} Apple Health</small></span></label>
     <input id="shotIn" class="sr" type="file" accept="image/*" data-ch="shot">
     ${info}
     <div class="list form">
-      <div class="row"><label for="a_k">Активные ккал${a.manual_kcal ? '<small class="mtag">вручную</small>' : ''}</label><input id="a_k" name="kcal" type="text" inputmode="numeric" placeholder="0" value="${v('active_kcal', a.active_kcal != null ? Math.round(a.active_kcal) : '')}"></div>
-      ${a.manual_kcal ? '<button type="button" class="link mreset" data-act="actreset" data-f="kcal">Вернуть данные Apple Watch для калорий</button>' : ''}
-      <div class="row"><label for="a_s">Шаги${a.manual_steps ? '<small class="mtag">вручную</small>' : ''}</label><input id="a_s" name="steps" type="text" inputmode="numeric" placeholder="0" value="${v('steps', a.steps)}"></div>
-      ${a.manual_steps ? '<button type="button" class="link mreset" data-act="actreset" data-f="steps">Вернуть данные Apple Watch для шагов</button>' : ''}
-      <div class="row"><label for="a_w">Вес, кг</label><input id="a_w" name="weight" type="text" inputmode="decimal" placeholder="—" value="${r.weight_kg != null ? r1(r.weight_kg) : (sh.curW != null ? r1(sh.curW) : '')}"></div></div>
-    <button type="button" class="secondary" data-act="sync">Синхронизировать с Apple Health</button>
-    <p class="foot">Исправленное вручную число Apple Watch больше не перезапишет: рядом появится пометка «вручную» и кнопка, чтобы вернуть синхронизацию. В бюджет пойдёт ${S.settings.activity_pct}% от активных калорий.</p>
+      <div class="row"><label for="a_k">${JT('Активные ккал')}${a.manual_kcal ? ('<small class="mtag">'+JT('вручную')+'</small>') : ''}</label><input id="a_k" name="kcal" type="text" inputmode="numeric" placeholder="0" value="${v('active_kcal', a.active_kcal != null ? Math.round(a.active_kcal) : '')}"></div>
+      ${a.manual_kcal ? ('<button type="button" class="link mreset" data-act="actreset" data-f="kcal">'+JT('Вернуть данные Apple Watch для калорий')+'</button>') : ''}
+      <div class="row"><label for="a_s">${JT('Шаги')}${a.manual_steps ? ('<small class="mtag">'+JT('вручную')+'</small>') : ''}</label><input id="a_s" name="steps" type="text" inputmode="numeric" placeholder="0" value="${v('steps', a.steps)}"></div>
+      ${a.manual_steps ? ('<button type="button" class="link mreset" data-act="actreset" data-f="steps">'+JT('Вернуть данные Apple Watch для шагов')+'</button>') : ''}
+      <div class="row"><label for="a_w">${JT('Вес, кг')}</label><input id="a_w" name="weight" type="text" inputmode="decimal" placeholder="—" value="${r.weight_kg != null ? r1(r.weight_kg) : (sh.curW != null ? r1(sh.curW) : '')}"></div></div>
+    <button type="button" class="secondary" data-act="sync">${JT('Синхронизировать с')} Apple Health</button>
+    <p class="foot">${JT('Исправленное вручную число Apple Watch больше не перезапишет: рядом появится пометка «вручную» и кнопка, чтобы вернуть синхронизацию. В бюджет пойдёт')} ${S.settings.activity_pct}% ${JT('от активных калорий.')}</p>
   </form>`;
 }
 async function openActivity(day = S.day) {
@@ -1006,31 +1006,31 @@ function dictate(id = 'mText') {
   if (dict) return dictStop();
   const ta = $('#' + id); if (!ta || !SR) return;
   const sh = top(), base = ta.value.trim() ? ta.value.replace(/\s*$/, ' ') : '';
-  const r = new SR(); r.lang = 'ru-RU'; r.interimResults = true; r.continuous = true;
+  const r = new SR(); r.lang = JK.loc; r.interimResults = true; r.continuous = true;
   r.onresult = (e) => { let t = ''; for (const x of e.results) t += x[0].transcript; const el = $('#' + id); if (!el) return; el.value = base + t.trim();
     if (id === 'mText') { if (top() === sh && sh) sh.text = el.value; } else S[id] = el.value; };
-  const btn = () => { const b = $(`[data-act="dictate"][data-t="${id}"]`); if (b) { b.classList.toggle('on', !!dict); b.setAttribute('aria-pressed', String(!!dict)); b.lastElementChild.textContent = dict ? 'Слушаю… нажми, чтобы остановить' : 'Надиктовать'; } };
+  const btn = () => { const b = $(`[data-act="dictate"][data-t="${id}"]`); if (b) { b.classList.toggle('on', !!dict); b.setAttribute('aria-pressed', String(!!dict)); b.lastElementChild.textContent = dict ? JT('Слушаю… нажми, чтобы остановить') : JT('Надиктовать'); } };
   r.onend = () => { if (dict === r) dict = null; btn(); };
-  r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Нет доступа к микрофону — разреши его или надиктуй с клавиатуры' : 'Диктовка не сработала — нажми микрофон на клавиатуре'); };
-  try { r.start(); dict = r; btn(); } catch { toast('Диктовка недоступна — нажми микрофон на клавиатуре'); }
+  r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? JT('Нет доступа к микрофону — разреши его или надиктуй с клавиатуры') : JT('Диктовка не сработала — нажми микрофон на клавиатуре')); };
+  try { r.start(); dict = r; btn(); } catch { toast(JT('Диктовка недоступна — нажми микрофон на клавиатуре')); }
 }
 function sheetMissed(sh) {
   if (sh.stage === 'result') return sheetMissedResult(sh);
   return `<div class="inner">
-    <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">${sh.meal ? ((sh.photos || []).length ? 'По фото · ' : 'Словами · ') + MEALS[sh.meal].name : 'Пропущенные калории'}<small>${dayTitle()}</small></div><span></span></div>
-    <p class="foot" style="margin:0">${sh.meal ? `Опиши или надиктуй, что ел ${MEALS[sh.meal].to}.` : 'Опиши, что ел.'} Количество — как помнишь: штуки, тарелки, ложки. Граммы и калории Kaloria оценит по средним значениям.</p>
+    <div class="nav"><button class="link l" data-act="close">${JT('Отмена')}</button><div class="ttl">${sh.meal ? ((sh.photos || []).length ? (JT('По фото ·')+' ') : (JT('Словами ·')+' ')) + MEALS[sh.meal].name : JT('Пропущенные калории')}<small>${dayTitle()}</small></div><span></span></div>
+    <p class="foot" style="margin:0">${sh.meal ? `${JT('Опиши или надиктуй, что ел')} ${MEALS[sh.meal].to}.` : JT('Опиши, что ел.')} ${JT('Количество — как помнишь: штуки, тарелки, ложки. Граммы и калории Kaloria оценит по средним значениям.')}</p>
     <div class="card" style="padding:12px">
-      <label class="sr" for="mText">Что ты ел</label>
-      <textarea id="mText" class="mtext" data-in="mtext" placeholder="Например: на завтрак два круассана и капучино, на обед тарелка борща со сметаной и кусок хлеба, на ужин макароны с сыром">${esc(sh.text || '')}</textarea>
-      <div class="mrow">${SR ? `<button type="button" class="micbtn${dict ? ' on' : ''}" data-act="dictate" data-t="mText" aria-pressed="${!!dict}">${I.mic}<span>${dict ? 'Слушаю… нажми, чтобы остановить' : 'Надиктовать'}</span></button>` : '<span style="font-size:13px;color:var(--text2)">Чтобы надиктовать, нажми микрофон на клавиатуре iPhone.</span>'}</div>
+      <label class="sr" for="mText">${JT('Что ты ел')}</label>
+      <textarea id="mText" class="mtext" data-in="mtext" placeholder="${JT('Например: на завтрак два круассана и капучино, на обед тарелка борща со сметаной и кусок хлеба, на ужин макароны с сыром')}">${esc(sh.text || '')}</textarea>
+      <div class="mrow">${SR ? `<button type="button" class="micbtn${dict ? ' on' : ''}" data-act="dictate" data-t="mText" aria-pressed="${!!dict}">${I.mic}<span>${dict ? JT('Слушаю… нажми, чтобы остановить') : JT('Надиктовать')}</span></button>` : ('<span style="font-size:13px;color:var(--text2)">'+JT('Чтобы надиктовать, нажми микрофон на клавиатуре iPhone.')+'</span>')}</div>
     </div>
-    <div class="mphotos">${(sh.photos || []).map((p, i) => `<span class="mph"><img src="data:image/jpeg;base64,${p}" alt="Фото еды ${i + 1}"><button data-act="mphdel" data-i="${i}" aria-label="Убрать фото ${i + 1}">×</button></span>`).join('')}
-      ${(sh.photos || []).length < 4 ? `<label class="mphadd" for="mPhoto">${I.camera}<span>${(sh.photos || []).length ? 'Ещё фото' : 'Добавить фото еды'}</span></label>` : ''}</div>
+    <div class="mphotos">${(sh.photos || []).map((p, i) => `<span class="mph"><img src="data:image/jpeg;base64,${p}" alt="${JT('Фото еды')} ${i + 1}"><button data-act="mphdel" data-i="${i}" aria-label="${JT('Убрать фото')} ${i + 1}">×</button></span>`).join('')}
+      ${(sh.photos || []).length < 4 ? `<label class="mphadd" for="mPhoto">${I.camera}<span>${(sh.photos || []).length ? JT('Ещё фото') : JT('Добавить фото еды')}</span></label>` : ''}</div>
     <input id="mPhoto" class="sr" type="file" accept="image/*" multiple data-ch="mphoto">
-    <p class="foot" style="margin:0">Можно только фото, только текст или вместе: текст уточняет фото — «это половина порции», «соус отдельно».</p>
+    <p class="foot" style="margin:0">${JT('Можно только фото, только текст или вместе: текст уточняет фото — «это половина порции», «соус отдельно».')}</p>
     <div id="mErr"></div>
   </div>
-  <div class="bottom"><button class="primary" data-act="estimate">Посчитать</button></div>`;
+  <div class="bottom"><button class="primary" data-act="estimate">${JT('Посчитать')}</button></div>`;
 }
 function sheetMissedResult(sh) {
   const total = sh.items.reduce((t, x) => t + x.kcal * x.grams / 100, 0);
@@ -1039,19 +1039,19 @@ function sheetMissedResult(sh) {
     if (!rows.length) return '';
     return `<div class="caption">${m.name}</div><div class="list">${rows.map(({ x, i }) => `<div class="row" style="align-items:flex-start;padding-right:4px">
       <span class="grow"><span class="t" style="white-space:normal">${esc(x.name)}</span><span class="s" style="white-space:normal">${esc(x.assumption || '')}</span></span>
-      <span class="gedit"><label class="sr" for="mg${i}">Граммы: ${esc(x.name)}</label><input id="mg${i}" type="text" inputmode="numeric" value="${Math.round(x.grams)}" data-in="mgrams" data-i="${i}"><span>г</span></span>
+      <span class="gedit"><label class="sr" for="mg${i}">${JT('Граммы')}: ${esc(x.name)}</label><input id="mg${i}" type="text" inputmode="numeric" value="${Math.round(x.grams)}" data-in="mgrams" data-i="${i}"><span>${JT('г')}</span></span>
       <b class="num" id="mk${i}" style="min-width:44px;text-align:right;padding-top:8px">${fmt(x.kcal * x.grams / 100)}</b>
-      <button class="addq" data-act="mdel" data-i="${i}" aria-label="Убрать: ${esc(x.name)}" style="color:var(--text2)">${I.minus}</button></div>`).join('')}</div>`;
+      <button class="addq" data-act="mdel" data-i="${i}" aria-label="${JT('Убрать')}: ${esc(x.name)}" style="color:var(--text2)">${I.minus}</button></div>`).join('')}</div>`;
   }).join('');
   return `<div class="inner">
-    <div class="nav"><button class="link l" data-act="mback" style="display:flex;align-items:center;gap:2px">${I.left}Описание</button><div class="ttl">Проверь оценку<small>${dayTitle()}</small></div><span></span></div>
+    <div class="nav"><button class="link l" data-act="mback" style="display:flex;align-items:center;gap:2px">${I.left}${JT('Описание')}</button><div class="ttl">${JT('Проверь оценку')}<small>${dayTitle()}</small></div><span></span></div>
     ${(sh.date ||= S.day, dayPicker(sh, 'mdate'))}
     ${sh.unclear ? `<p class="foot" style="margin:0;color:var(--orange)">${esc(sh.unclear)}</p>` : ''}
-    ${sh.items.length ? groups : '<div class="empty">Все позиции убраны.</div>'}
-    <p class="foot">Оценка по средним рецептам и порциям, точность ±20–30%. Поправь граммы, если помнишь лучше. В дневнике такие записи помечены «≈».</p>
+    ${sh.items.length ? groups : ('<div class="empty">'+JT('Все позиции убраны.')+'</div>')}
+    <p class="foot">${JT('Оценка по средним рецептам и порциям, точность ±20–30%. Поправь граммы, если помнишь лучше. В дневнике такие записи помечены «≈».')}</p>
   </div>
-  <div class="bottom"><span class="muted num" id="mTotal" style="font-size:13px;text-align:center">Итого ≈ ${fmt(total)} ккал</span>
-    <button class="primary" data-act="madd" ${sh.items.length ? '' : 'disabled'}>Добавить ${sh.items.length} ${plural(sh.items.length, 'запись', 'записи', 'записей')}</button></div>`;
+  <div class="bottom"><span class="muted num" id="mTotal" style="font-size:13px;text-align:center">${JT('Итого')} ≈ ${fmt(total)} ${JT('ккал')}</span>
+    <button class="primary" data-act="madd" ${sh.items.length ? '' : 'disabled'}>${JT('Добавить')} ${sh.items.length} ${plural(sh.items.length, JT('запись'), JT('записи'), JT('записей'))}</button></div>`;
 }
 
 function fmtM(key, v) { const m = MET[key]; if (v == null || !Number.isFinite(v)) return '—'; return (m[3] ? r1(Math.round(v * 10 ** m[3]) / 10 ** m[3]) : fmt(v)) + (m[2] ? ' ' + m[2] : ''); }
@@ -1076,19 +1076,19 @@ function deltaCell(key, c, p) {
 function weeklyBlock() {
   const w = weekStats();
   const row = (label, c, p, cell) => `<div class="mrow3"><span>${label}</span><span class="num">${c}</span><span class="num muted">${p}</span><span>${cell}</span></div>`;
-  const alcRow = row('Дни с алкоголем', w.alcC.length ? `${w.alcC.filter(Boolean).length} из ${w.alcC.length}` : '—', w.alcP.length ? `${w.alcP.filter(Boolean).length} из ${w.alcP.length}` : '—',
+  const alcRow = row(JT('Дни с алкоголем'), w.alcC.length ? `${w.alcC.filter(Boolean).length} ${JT('из')} ${w.alcC.length}` : '—', w.alcP.length ? `${w.alcP.filter(Boolean).length} ${JT('из')} ${w.alcP.length}` : '—',
     w.alcC.length && w.alcP.length ? (() => { const d = w.alcC.filter(Boolean).length - w.alcP.filter(Boolean).length; return `<b class="num" style="color:${d === 0 ? 'var(--text2)' : d < 0 ? 'var(--green)' : 'var(--red)'}">${d === 0 ? '≈' : (d > 0 ? '+' : '−') + Math.abs(d)}</b>`; })() : '<span class="muted">—</span>');
   const mornN = (a, b) => { let n = 0; for (let i = a; i <= b; i++) { const d = S.P.morning.log[addDays(dayKey(), -i)]; if (dayFull(d)) n++; } return n; };
   const mc = mornN(0, 6), mp = mornN(7, 13);
-  const mornRow = row('Утренние тренировки', `${mc} из 7`, `${mp} из 7`, `<b class="num" style="color:${mc === mp ? 'var(--text2)' : mc > mp ? 'var(--green)' : 'var(--red)'}">${mc === mp ? '≈' : (mc > mp ? '+' : '−') + Math.abs(mc - mp)}</b>`);
-  const eatRow = row('Съедено, ккал/день', w.eatC ? fmt(w.eatC.a) : '—', w.eatP ? fmt(w.eatP.a) : '—', deltaCell('__eat', w.eatC, w.eatP));
+  const mornRow = row(JT('Утренние тренировки'), `${mc} ${JT('из')} 7`, `${mp} ${JT('из')} 7`, `<b class="num" style="color:${mc === mp ? 'var(--text2)' : mc > mp ? 'var(--green)' : 'var(--red)'}">${mc === mp ? '≈' : (mc > mp ? '+' : '−') + Math.abs(mc - mp)}</b>`);
+  const eatRow = row(JT('Съедено, ккал/день'), w.eatC ? fmt(w.eatC.a) : '—', w.eatP ? fmt(w.eatP.a) : '—', deltaCell('__eat', w.eatC, w.eatP));
   const rows = w.rows.map((r) => row(MET[r.key][1], r.c ? fmtM(r.key, r.c.a) : '—', r.p ? fmtM(r.key, r.p.a) : '—', deltaCell(r.key, r.c, r.p))).join('');
   const empty = !w.rows.length;
-  return `<div class="sec"><h2>Неделя к неделе</h2><span class="muted" style="font-size:13px">7 дн. vs прошлые 7</span></div>
+  return `<div class="sec"><h2>${JT('Неделя к неделе')}</h2><span class="muted" style="font-size:13px">7 ${JT('дн. vs прошлые')} 7</span></div>
     <section class="card" style="padding:6px 14px">
-      <div class="mrow3 head"><span></span><span>Эта</span><span>Прошлая</span><span>Δ</span></div>
+      <div class="mrow3 head"><span></span><span>${JT('Эта')}</span><span>${JT('Прошлая')}</span><span>Δ</span></div>
       ${mornRow}${eatRow}${alcRow}${rows}
-      ${empty ? '<p class="foot" style="padding:10px 0">Загрузи скриншоты Whoop, Apple Health или Zepp Life — здесь появятся сон, пульс, HRV, вес, состав тела и остальное.</p>' : ''}
+      ${empty ? ('<p class="foot" style="padding:10px 0">'+JT('Загрузи скриншоты Whoop, Apple Health или Zepp Life — здесь появятся сон, пульс, HRV, вес, состав тела и остальное.')+'</p>') : ''}
     </section>`;
 }
 function alcoholStats() {
@@ -1112,25 +1112,25 @@ function alcoholBlock() {
   const enough = (a, b) => (a?.length || 0) >= 3 && (b?.length || 0) >= 3;
   const line = (label, ya, na, fmtv, dir) => {
     const y = mean(ya), n = mean(na), ok = enough(ya, na);
-    let diff = '<span class="muted">мало данных</span>';
+    let diff = ('<span class="muted">'+JT('мало данных')+'</span>');
     if (ok) { const d = y - n, bad = dir === 0 ? null : (d > 0) !== (dir > 0); diff = `<b class="num" style="color:${Math.abs(d) < 1e-9 ? 'var(--text2)' : bad ? 'var(--red)' : 'var(--green)'}">${d > 0 ? '+' : '−'}${fmtv(Math.abs(d))}</b>`; }
     return `<div class="mrow3"><span>${label}</span><span class="num">${y != null ? fmtv(y) : '—'}<small class="muted"> ${ya?.length || 0}</small></span><span class="num">${n != null ? fmtv(n) : '—'}<small class="muted"> ${na?.length || 0}</small></span><span>${diff}</span></div>`;
   };
-  const rows = st.NEXT.map((m) => line(MET[m][1] + ' (утро после)', st.g.yes[m], st.g.no[m], (v) => fmtM(m, v), MET[m][4])).join('')
-    + line('Вес за ночь', st.wd.yes, st.wd.no, (v) => r1(v) + ' кг', -1)
-    + line('Съедено в этот день', st.eat.yes, st.eat.no, (v) => fmt(v) + ' ккал', -1);
-  return `<div class="sec"><h2>Алкоголь</h2><span class="muted" style="font-size:13px">60 дней</span></div>
+  const rows = st.NEXT.map((m) => line(MET[m][1] + (' '+JT('(утро после)')), st.g.yes[m], st.g.no[m], (v) => fmtM(m, v), MET[m][4])).join('')
+    + line(JT('Вес за ночь'), st.wd.yes, st.wd.no, (v) => r1(v) + (' '+JT('кг')), -1)
+    + line(JT('Съедено в этот день'), st.eat.yes, st.eat.no, (v) => fmt(v) + (' '+JT('ккал')), -1);
+  return `<div class="sec"><h2>${JT('Алкоголь')}</h2><span class="muted" style="font-size:13px">60 ${JT('дней')}</span></div>
     <section class="card" style="padding:6px 14px">
-      <div class="mrow3 head"><span>Дней: ${st.cnt.yes} с / ${st.cnt.no} без</span><span>С алк.</span><span>Без</span><span>Δ</span></div>
+      <div class="mrow3 head"><span>${JT('Дней')}: ${st.cnt.yes} ${JT('с')} / ${st.cnt.no} ${JT('без')}</span><span>${JT('С алк.')}</span><span>${JT('Без')}</span><span>Δ</span></div>
       ${rows}
     </section>
-    <p class="foot">День с алкоголем Kaloria отмечает сама по записям (вино, пиво, крепкое…) — или вручную на «Сегодня». Сон, HRV и пульс берутся за утро после. Разница считается, когда в каждой группе есть хотя бы 3 дня; маленькие цифры рядом — сколько дней в группе. Это сравнение, а не доказательство: в такие дни меняется и всё остальное — еда, время отбоя, стресс.</p>`;
+    <p class="foot">${JT('День с алкоголем Kaloria отмечает сама по записям (вино, пиво, крепкое…) — или вручную на «Сегодня». Сон, HRV и пульс берутся за утро после. Разница считается, когда в каждой группе есть хотя бы 3 дня; маленькие цифры рядом — сколько дней в группе. Это сравнение, а не доказательство: в такие дни меняется и всё остальное — еда, время отбоя, стресс.')}</p>`;
 }
 function reviewBlock() {
   const r = S.stats.review;
-  return `<section class="card review"><div class="k" style="display:flex;align-items:center;gap:8px;color:var(--indigo);font-weight:600">${I.spark}Разбор от Kaloria</div>
-    ${r?.busy ? '<div class="spin" style="margin:10px auto"></div>' : r?.text ? `<div class="rtext">${esc(r.text)}</div>` : r?.err ? `<p class="foot" style="color:var(--orange);padding:0">${esc(r.err)}</p>` : '<p class="foot" style="padding:0">Claude посмотрит на неделю целиком: калории, активность, сон, восстановление, вес и алкоголь — и скажет, что реально меняется и что с этим делать.</p>'}
-    <button class="secondary" data-act="review" ${r?.busy ? 'disabled' : ''}>${r?.text ? 'Обновить разбор' : 'Сделать разбор недели'}</button></section>`;
+  return `<section class="card review"><div class="k" style="display:flex;align-items:center;gap:8px;color:var(--indigo);font-weight:600">${I.spark}${JT('Разбор от')} Kaloria</div>
+    ${r?.busy ? '<div class="spin" style="margin:10px auto"></div>' : r?.text ? `<div class="rtext">${esc(r.text)}</div>` : r?.err ? `<p class="foot" style="color:var(--orange);padding:0">${esc(r.err)}</p>` : ('<p class="foot" style="padding:0">Claude '+JT('посмотрит на неделю целиком: калории, активность, сон, восстановление, вес и алкоголь — и скажет, что реально меняется и что с этим делать.')+'</p>')}
+    <button class="secondary" data-act="review" ${r?.busy ? 'disabled' : ''}>${r?.text ? JT('Обновить разбор') : JT('Сделать разбор недели')}</button></section>`;
 }
 async function makeReview() {
   const w = weekStats(), a = alcoholStats(), s = settings();
@@ -1141,7 +1141,7 @@ async function makeReview() {
     alcohol_vs_not_60d: Object.fromEntries([...a.NEXT.map((m) => [m + '_next_morning', [a.mean(a.g.yes[m]), a.g.yes[m]?.length || 0, a.mean(a.g.no[m]), a.g.no[m]?.length || 0]]), ['weight_change_overnight', [a.mean(a.wd.yes), a.wd.yes.length, a.mean(a.wd.no), a.wd.no.length]], ['eaten_kcal', [a.mean(a.eat.yes), a.eat.yes.length, a.mean(a.eat.no), a.eat.no.length]]]),
   };
   const { data: out, error } = await sb.functions.invoke('kaloria-estimate', { body: { mode: 'review', data } });
-  if (error) { let m = ''; try { m = (await error.context?.json())?.message; } catch {} throw new Error(m || 'Не получилось сделать разбор.'); }
+  if (error) { let m = ''; try { m = (await error.context?.json())?.message; } catch {} throw new Error(m || JT('Не получилось сделать разбор.')); }
   return String(out?.text || '').trim();
 }
 
@@ -1151,15 +1151,16 @@ function render() {
   if (!configured) return renderSetup();
   if (!S.user) return renderLogin();
   loginTheme(false);
+  if (S.settings && S.day === dayKey() && S.tab === 'today') JK.status('kaloria', `${fmt(budget().remaining)} ${JT('ккал')}`);
   const views = { today: viewToday, morning: () => (S.sport === 'gym' ? viewGym() : viewMorning()), stats: viewStats, weight: viewWeight, profile: viewProfile };
   $app.innerHTML = views[S.tab]() + tabbar();
 }
 function tabbar() {
   const t = (id, label) => `<button data-act="tab" data-tab="${id}" class="${S.tab === id ? 'on' : ''}" ${S.tab === id ? 'aria-current="page"' : ''}>${I[id === 'profile' ? 'user' : id === 'morning' ? 'sun' : id]}<span>${label}</span></button>`;
-  return `<nav class="tabbar">${t('today', 'Сегодня')}${t('morning', 'Спорт')}${t('stats', 'Анализ')}${t('weight', 'Вес')}${t('profile', 'Профиль')}</nav>`;
+  return `<nav class="tabbar">${t('today', JT('Сегодня'))}${t('morning', JT('Спорт'))}${t('stats', JT('Анализ'))}${t('weight', JT('Вес'))}${t('profile', JT('Профиль'))}</nav>`;
 }
 function renderSetup() {
-  $app.innerHTML = `<div class="login"><h1>Почти готово</h1><p class="muted">Открой <b>config.js</b> и вставь URL и anon key своего проекта Supabase. Подробно — в README.</p></div>`;
+  $app.innerHTML = `<div class="login"><h1>${JT('Почти готово')}</h1><p class="muted">${JT('Открой')} <b>config.js</b> ${JT('и вставь URL и anon key своего проекта Supabase. Подробно — в README.')}</p></div>`;
 }
 // Jermakov Stack: иконка и глиф — из пакета (icons/icon.svg, glyph.svg), не перерисовывать
 const ICON_SVG = '<svg class="jicon" viewBox="0 0 100 100" role="img" aria-label="Kaloria"><rect width="100" height="100" fill="#2F4459"/><defs><linearGradient id="jk-kal" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="84"><stop offset="0" stop-color="#1CC8FF"/><stop offset="1" stop-color="#22D3A6"/></linearGradient></defs><circle cx="50" cy="50" r="30" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="14"/><path d="M69.28 27.02 A30 30 0 1 0 69.28 72.98" fill="none" stroke="url(#jk-kal)" stroke-width="14" stroke-linecap="round"/><circle cx="67.68" cy="73.58" r="7.4" fill="rgba(0,0,0,0.14)"/><circle cx="69.88" cy="72.98" r="7.4" fill="#3BF1CB"/><text x="50" y="61" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, \'SF Pro Display\', Inter, system-ui, sans-serif" font-weight="800" font-size="30" fill="url(#jk-kal)">K</text></svg>';
@@ -1177,32 +1178,32 @@ function renderLogin() {
     ${ICON_SVG}
     <h1>Kaloria</h1>
     <label class="sr" for="em">Email</label><input id="em" type="email" name="email" placeholder="Email" autocomplete="username" required>
-    <label class="sr" for="pw">Пароль</label><input id="pw" type="password" name="password" placeholder="Пароль" autocomplete="current-password" required>
-    <button type="submit">Войти</button></form></main>`;
+    <label class="sr" for="pw">${JT('Пароль')}</label><input id="pw" type="password" name="password" placeholder="${JT('Пароль')}" autocomplete="current-password" required>
+    <button type="submit">${JT('Войти')}</button></form></main>`;
 }
 
 function dayTitle() {
   const t = dayKey();
-  if (S.day === t) return 'Сегодня';
-  if (S.day === addDays(t, -1)) return 'Вчера';
-  return parseDay(S.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  if (S.day === t) return JT('Сегодня');
+  if (S.day === addDays(t, -1)) return JT('Вчера');
+  return parseDay(S.day).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' });
 }
 function alcoholCard() {
   const al = alcoholOf(S.day, S.entries), m = S.P.alcohol[S.day];
   const names = al.items.map((e) => e.name.replace(/\s*\(.*?\)/, '')).slice(0, 3).join(', ');
   const kc = al.items.reduce((t, e) => t + Number(e.kcal), 0);
-  const state = al.v == null ? 'Нет записей за день' : al.v ? `Был: ${esc(names || 'отмечено вручную')}${kc ? ` · ${fmt(kc)} ккал` : ''}` : 'Не было';
+  const state = al.v == null ? JT('Нет записей за день') : al.v ? `${JT('Был')}: ${esc(names || JT('отмечено вручную'))}${kc ? ` · ${fmt(kc)} ${JT('ккал')}` : ''}` : JT('Не было');
   return `<section class="card" style="display:flex;flex-direction:column;gap:10px;padding:14px 16px">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-weight:600">Алкоголь</b><span class="muted" style="font-size:13px;text-align:right">${state}${m == null && al.v != null ? ' · авто' : ''}</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-weight:600">${JT('Алкоголь')}</b><span class="muted" style="font-size:13px;text-align:right">${state}${m == null && al.v != null ? (' '+JT('· авто')) : ''}</span></div>
     <div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <button class="${m === false ? 'on' : ''}" data-act="alc" data-v="no">Не было</button>
-      <button class="${m == null ? 'on' : ''}" data-act="alc" data-v="auto">Авто</button>
-      <button class="${m === true ? 'on' : ''}" data-act="alc" data-v="yes">Был</button></div></section>`;
+      <button class="${m === false ? 'on' : ''}" data-act="alc" data-v="no">${JT('Не было')}</button>
+      <button class="${m == null ? 'on' : ''}" data-act="alc" data-v="auto">${JT('Авто')}</button>
+      <button class="${m === true ? 'on' : ''}" data-act="alc" data-v="yes">${JT('Был')}</button></div></section>`;
 }
 /* ---------- cumulative balance since the diary started ---------- */
 const KCAL_PER_KG = 7700;
 const sgn = (n, f) => (n > 0 ? '+' : n < 0 ? '−' : '') + f(Math.abs(n));
-const kg1 = (x) => x.toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const kg1 = (x) => x.toLocaleString(JK.loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 function calcBalance({ eaten, act, total, weights, limit, pct, today, restKcal = null }) {
   const logged = Object.keys(eaten).filter((k) => eaten[k] > 0 && k < today).sort();
   if (!logged.length) return null;
@@ -1239,28 +1240,28 @@ function balanceCard() {
   const B = S.bal; if (!B) return '';
   const col = (n) => (n > 0 ? 'var(--red)' : n < 0 ? (B.imputed.length ? 'var(--orange)' : 'var(--green)') : 'var(--text)');
   const colW = (n) => (n > 0 ? 'var(--red)' : n < 0 ? 'var(--green)' : 'var(--text)');
-  const since = parseDay(B.start).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  const since = parseDay(B.start).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' });
   let verdict = '';
   if (B.wd != null) {
     const gap = B.wd - B.kg;
     verdict = Math.abs(gap) < 0.5
-      ? 'Весы сходятся с калориями — учёт честный.'
+      ? JT('Весы сходятся с калориями — учёт честный.')
       : gap > 0
-        ? `Весы на ${kg1(gap)} кг выше расчёта: вода и соль после застолий или недоучтённая еда.`
-        : `Весы на ${kg1(-gap)} кг ниже расчёта: ушла вода или расход выше, чем считают часы.`;
+        ? `${JT('Весы на')} ${kg1(gap)} ${JT('кг выше расчёта: вода и соль после застолий или недоучтённая еда.')}`
+        : `${JT('Весы на')} ${kg1(-gap)} ${JT('кг ниже расчёта: ушла вода или расход выше, чем считают часы.')}`;
   }
-  const src = [B.measured ? `${B.measured} дн. — Apple Watch` : '', B.estimated ? `${B.estimated} дн. — покой ${fmt(B.restEst)} (Миффлин) + активные Apple Watch` : '', B.fallback ? `${B.fallback} дн. — по норме` : ''].filter(Boolean).join(', ');
+  const src = [B.measured ? `${B.measured} ${JT('дн.')} — Apple Watch` : '', B.estimated ? `${B.estimated} ${JT('дн. — покой')} ${fmt(B.restEst)} (${JT('Миффлин) + активные')} Apple Watch` : '', B.fallback ? `${B.fallback} ${JT('дн. — по норме')}` : ''].filter(Boolean).join(', ');
   return `<section class="card bal">
     ${goalBlock()}
-    <div class="balhead"><b>Баланс с ${esc(since)}</b><span class="muted">${B.n} дн., без сегодня</span></div>
+    <div class="balhead"><b>${JT('Баланс с')} ${esc(since)}</b><span class="muted">${B.n} ${JT('дн., без сегодня')}</span></div>
     <div class="balgrid">
-      <div><span class="muted">К норме</span><b class="num" style="color:${col(B.norm)}">${sgn(Math.round(B.norm), fmt)}</b><small>${B.norm > 0 ? 'переел, ккал' : 'недоел, ккал'}</small></div>
-      <div><span class="muted">К расходу</span><b class="num" style="color:${col(B.energy)}">${sgn(B.kg, kg1)} кг</b><small>${sgn(Math.round(B.energy), fmt)} ккал</small></div>
-      <div><span class="muted">Весы</span><b class="num" style="color:${B.wd == null ? 'var(--text2)' : colW(B.wd)}">${B.wd == null ? '—' : sgn(B.wd, kg1) + ' кг'}</b><small>${B.w1 ? `${kg1(B.w0[1])} → ${kg1(B.w1[1])}` : B.w0 ? `${kg1(B.w0[1])} — нужен ещё замер` : 'внеси вес'}</small></div>
+      <div><span class="muted">${JT('К норме')}</span><b class="num" style="color:${col(B.norm)}">${sgn(Math.round(B.norm), fmt)}</b><small>${B.norm > 0 ? JT('переел, ккал') : JT('недоел, ккал')}</small></div>
+      <div><span class="muted">${JT('К расходу')}</span><b class="num" style="color:${col(B.energy)}">${sgn(B.kg, kg1)} ${JT('кг')}</b><small>${sgn(Math.round(B.energy), fmt)} ${JT('ккал')}</small></div>
+      <div><span class="muted">${JT('Весы')}</span><b class="num" style="color:${B.wd == null ? 'var(--text2)' : colW(B.wd)}">${B.wd == null ? '—' : sgn(B.wd, kg1) + (' '+JT('кг'))}</b><small>${B.w1 ? `${kg1(B.w0[1])} → ${kg1(B.w1[1])}` : B.w0 ? `${kg1(B.w0[1])} — ${JT('нужен ещё замер')}` : JT('внеси вес')}</small></div>
     </div>
     ${verdict ? `<p class="balv">${verdict}</p>` : ''}
-    ${B.imputed.length ? `<p class="balv" style="color:var(--orange)">≈ ${B.imputed.length} дн. посчитаны по среднему — ${fmt(B.avg)} ккал: ${B.imputed.map((k) => parseDay(k).getDate()).join(', ')}. Поэтому цифры оранжевые, а не зелёные.</p>` : ''}
-    <p class="foot" style="margin:8px 0 0">«К норме» — против лимита ${fmt(B.limitShown)} + активность. «К расходу» — против реального расхода тела, переведено в кг: 1 кг жира ≈ 7 700 ккал. Расход: ${src}. Вес гуляет на 1–2 кг от воды и соли — смотри тренд от 2 недель.</p>
+    ${B.imputed.length ? `<p class="balv" style="color:var(--orange)">≈ ${B.imputed.length} ${JT('дн. посчитаны по среднему')} — ${fmt(B.avg)} ${JT('ккал')}: ${B.imputed.map((k) => parseDay(k).getDate()).join(', ')}. ${JT('Поэтому цифры оранжевые, а не зелёные.')}</p>` : ''}
+    <p class="foot" style="margin:8px 0 0">${JT('«К норме» — против лимита')} ${fmt(B.limitShown)} + ${JT('активность. «К расходу» — против реального расхода тела, переведено в кг: 1 кг жира ≈ 7 700 ккал. Расход')}: ${src}. ${JT('Вес гуляет на 1–2 кг от воды и соли — смотри тренд от 2 недель.')}</p>
   </section>`;
 }
 async function loadBalance() {
@@ -1303,16 +1304,16 @@ function goalPlan() {
 }
 function goalBlock() {
   const g = goalPlan(), s = S.settings;
-  if (!g) return s.goal_kg ? '' : `<button class="link b" data-act="tab" data-tab="weight" style="font-size:15px;margin:6px 0 0">Поставить цель по весу ›</button>`;
-  const date = parseDay(s.goal_date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-  if (g.toLose <= 0) return `<div class="goalb"><b>Цель ${kg1(Number(s.goal_kg))} кг достигнута</b><span class="muted">Поставь новую во вкладке «Вес».</span></div>`;
-  if (g.days <= 0) return `<div class="goalb"><b>Срок цели прошёл</b><span class="muted">До ${kg1(Number(s.goal_kg))} кг осталось ${kg1(g.toLose)} кг. Поставь новую дату во вкладке «Вес».</span></div>`;
+  if (!g) return s.goal_kg ? '' : `<button class="link b" data-act="tab" data-tab="weight" style="font-size:15px;margin:6px 0 0">${JT('Поставить цель по весу')} ›</button>`;
+  const date = parseDay(s.goal_date).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' });
+  if (g.toLose <= 0) return `<div class="goalb"><b>${JT('Цель')} ${kg1(Number(s.goal_kg))} ${JT('кг достигнута')}</b><span class="muted">${JT('Поставь новую во вкладке «Вес».')}</span></div>`;
+  if (g.days <= 0) return `<div class="goalb"><b>${JT('Срок цели прошёл')}</b><span class="muted">${JT('До')} ${kg1(Number(s.goal_kg))} ${JT('кг осталось')} ${kg1(g.toLose)} ${JT('кг. Поставь новую дату во вкладке «Вес».')}</span></div>`;
   const tile = (l, v, sub, c = '') => `<div><span class="muted">${l}</span><b class="num"${c ? ` style="color:${c}"` : ''}>${v}</b><small>${sub}</small></div>`;
-  return `<div class="goalb"><div class="balhead"><b>Цель ${kg1(Number(s.goal_kg))} кг к ${esc(date)}</b><span class="muted">${g.days} дн.</span></div>
-    <div class="balgrid">${tile('Осталось', `−${kg1(g.toLose)} кг`, `${fmt(Math.round(g.need))} ккал`)}${tile('Дефицит в день', `−${fmt(Math.round(g.perDay))}`, `ккал при расходе ~${fmt(g.burn)}`, g.tooFast ? 'var(--red)' : '')}${tile('Есть в день', `${fmt(g.intake)}`, 'ккал всего', g.tooFast ? 'var(--red)' : 'var(--green)')}</div>
-    ${g.tooFast ? `<p class="balv" style="color:var(--red)">Это ниже базового обмена (${fmt(g.rest)} ккал) — к этой дате только ценой мышц. Реально без вреда — к ${esc(parseDay(g.safeDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }))} (−750 ккал в день).</p>`
-      : `<p class="balv">С текущим лимитом ${fmt(s.kcal_limit)} к ${esc(date)} будет ≈ ${kg1(g.proj)} кг${g.proj > Number(s.goal_kg) + 0.3 ? ' — не успеваешь' : ' — успеваешь'}.</p>
-      ${Math.abs(g.limitRec - s.kcal_limit) >= 50 ? `<button class="link b" data-act="calibapply" data-v="${g.limitRec}" style="font-size:15px">Поставить лимит ${fmt(g.limitRec)} ккал ›</button>` : ''}`}
+  return `<div class="goalb"><div class="balhead"><b>${JT('Цель')} ${kg1(Number(s.goal_kg))} ${JT('кг к')} ${esc(date)}</b><span class="muted">${g.days} ${JT('дн.')}</span></div>
+    <div class="balgrid">${tile(JT('Осталось'), `−${kg1(g.toLose)} ${JT('кг')}`, `${fmt(Math.round(g.need))} ${JT('ккал')}`)}${tile(JT('Дефицит в день'), `−${fmt(Math.round(g.perDay))}`, `${JT('ккал при расходе')} ~${fmt(g.burn)}`, g.tooFast ? 'var(--red)' : '')}${tile(JT('Есть в день'), `${fmt(g.intake)}`, JT('ккал всего'), g.tooFast ? 'var(--red)' : 'var(--green)')}</div>
+    ${g.tooFast ? `<p class="balv" style="color:var(--red)">${JT('Это ниже базового обмена')} (${fmt(g.rest)} ${JT('ккал) — к этой дате только ценой мышц. Реально без вреда — к')} ${esc(parseDay(g.safeDate).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' }))} (−750 ${JT('ккал в день).')}</p>`
+      : `<p class="balv">${JT('С текущим лимитом')} ${fmt(s.kcal_limit)} ${JT('к')} ${esc(date)} ${JT('будет')} ≈ ${kg1(g.proj)} ${JT('кг')}${g.proj > Number(s.goal_kg) + 0.3 ? (' '+JT('— не успеваешь')) : (' '+JT('— успеваешь'))}.</p>
+      ${Math.abs(g.limitRec - s.kcal_limit) >= 50 ? `<button class="link b" data-act="calibapply" data-v="${g.limitRec}" style="font-size:15px">${JT('Поставить лимит')} ${fmt(g.limitRec)} ${JT('ккал')} ›</button>` : ''}`}
   </div>`;
 }
 /* ---------- Whoop-driven: recovery card, bedtime, biomarkers, correlations ---------- */
@@ -1325,9 +1326,9 @@ const recColor = (r) => (r >= 67 ? 'var(--green)' : r >= 34 ? '#E5A800' : 'var(-
 const hhmmH = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 function recoveryAdvice(r, sleep) {
   if (r == null) return '';
-  if (r < 34) return 'Тело не восстановилось. Alpha сегодня не делай, Утро — облегчённое, вечером без алкоголя и спать раньше.';
-  if (r < 67) return `Обычный день. Тренируйся в привычном объёме, без рекордов${sleep != null && sleep < 6.5 ? ' — сна было мало, ляг сегодня раньше' : ''}.`;
-  return 'Хорошее восстановление — день для Alpha, интервалов или рекорда в Утре.';
+  if (r < 34) return JT('Тело не восстановилось. Alpha сегодня не делай, Утро — облегчённое, вечером без алкоголя и спать раньше.');
+  if (r < 67) return `${JT('Обычный день. Тренируйся в привычном объёме, без рекордов')}${sleep != null && sleep < 6.5 ? (' '+JT('— сна было мало, ляг сегодня раньше')) : ''}.`;
+  return JT('Хорошее восстановление — день для Alpha, интервалов или рекорда в Утре.');
 }
 function bedtime(k) {
   const need = mv(k, 'sleep_need_h'); if (need == null) return null;
@@ -1340,7 +1341,7 @@ function bedtime(k) {
 function syncLabel() {
   const t = S.whoop?.synced_at; if (!t) return 'Whoop';
   const d = new Date(t), today = dayKey(d) === dayKey();
-  return `Whoop · ${today ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) + ' '}${d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+  return `Whoop · ${today ? '' : d.toLocaleDateString(JK.loc, { day: 'numeric', month: 'short' }) + ' '}${d.toLocaleTimeString(JK.loc, { hour: '2-digit', minute: '2-digit' })}`;
 }
 function recoveryCard() {
   const k = S.day, r = mv(k, 'recovery_pct'); if (r == null || !S.P) return '';
@@ -1349,25 +1350,25 @@ function recoveryCard() {
     if (v == null) return '';
     const b = baseline(key, k), d = b != null ? v - b : null;
     const good = d == null || Math.abs(d) < (key === 'sleep_h' ? 0.25 : 1) ? null : (d > 0) === goodUp;
-    return `<div class="rrow"><span class="muted">${label}</span><b class="num" style="color:${good == null ? 'var(--text)' : good ? 'var(--green)' : 'var(--red)'}">${fmtv(v)}</b>${b != null ? `<small class="muted num">норма ${fmtv(b)}</small>` : ''}</div>`;
+    return `<div class="rrow"><span class="muted">${label}</span><b class="num" style="color:${good == null ? 'var(--text)' : good ? 'var(--green)' : 'var(--red)'}">${fmtv(v)}</b>${b != null ? `<small class="muted num">${JT('норма')} ${fmtv(b)}</small>` : ''}</div>`;
   };
   const sleep = mv(k, 'sleep_h'), bt = k === dayKey() && new Date().getHours() >= 17 ? bedtime(k) : null;
   return `<section class="card recov">
-    <div class="rhead"><b style="color:${col}">Восстановление</b><span class="muted">${esc(syncLabel())}</span></div>
-    <div class="rbody"><div class="ring" style="width:104px;height:104px"><svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="Восстановление ${r}%">
+    <div class="rhead"><b style="color:${col}">${JT('Восстановление')}</b><span class="muted">${esc(syncLabel())}</span></div>
+    <div class="rbody"><div class="ring" style="width:104px;height:104px"><svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="${JT('Восстановление')} ${r}%">
       <circle cx="52" cy="52" r="44" fill="none" stroke="var(--fill2)" stroke-width="10"/>
       <circle cx="52" cy="52" r="44" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(r / 100 * C).toFixed(1)} 1000" transform="rotate(-90 52 52)"/></svg>
       <div class="c"><span class="num" style="font-size:26px;font-weight:700">${r}%</span></div></div>
-      <div class="rrows">${row('HRV', mv(k, 'hrv'), (x) => Math.round(x) + ' мс', 'hrv', true)}${row('Пульс покоя', mv(k, 'rhr'), (x) => Math.round(x), 'rhr', false)}${row('Сон', sleep, hhmmH, 'sleep_h', true)}${row('Нагрузка вчера', mv(addDays(k, -1), 'strain'), (x) => x.toFixed(1).replace('.', ','), 'strain', true)}</div></div>
+      <div class="rrows">${row('HRV', mv(k, 'hrv'), (x) => Math.round(x) + (' '+JT('мс')), 'hrv', true)}${row(JT('Пульс покоя'), mv(k, 'rhr'), (x) => Math.round(x), 'rhr', false)}${row(JT('Сон'), sleep, hhmmH, 'sleep_h', true)}${row(JT('Нагрузка вчера'), mv(addDays(k, -1), 'strain'), (x) => x.toFixed(1).replace('.', ','), 'strain', true)}</div></div>
     <p class="radv">${recoveryAdvice(r, sleep)}</p>
     ${strainCoach(k)}
-    ${bt ? `<p class="rbed">🌙 Ляг до <b>${bt.at}</b> — тебе нужно ${hhmmH(bt.need)} сна.</p>` : ''}
+    ${bt ? `<p class="rbed">🌙 ${JT('Ляг до')} <b>${bt.at}</b> — ${JT('тебе нужно')} ${hhmmH(bt.need)} ${JT('сна.')}</p>` : ''}
   </section>`;
 }
 function strainTarget(r) { return Math.max(6, Math.min(18, Math.round((6 + r * 0.12) * 2) / 2)); }
 function goalRing(cur, goal, color, label, fmtv) {
   const C = 2 * Math.PI * 30, f = goal > 0 ? Math.min(1, cur / goal) : 0, done = goal > 0 && cur >= goal;
-  return `<div class="ring" style="width:72px;height:72px;flex:none"><svg width="72" height="72" viewBox="0 0 72 72" role="img" aria-label="${label}: ${fmtv(cur)} из ${fmtv(goal)}">
+  return `<div class="ring" style="width:72px;height:72px;flex:none"><svg width="72" height="72" viewBox="0 0 72 72" role="img" aria-label="${label}: ${fmtv(cur)} ${JT('из')} ${fmtv(goal)}">
     <circle cx="36" cy="36" r="30" fill="none" stroke="var(--fill2)" stroke-width="7"/>
     ${cur > 0 ? `<circle cx="36" cy="36" r="30" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(f * C).toFixed(1)} 1000" transform="rotate(-90 36 36)"/>` : ''}
     <circle cx="36" cy="6" r="4" fill="var(--card)" stroke="${color}" stroke-width="2"/></svg>
@@ -1378,32 +1379,32 @@ function strainCoach(k) {
   const r = mv(k, 'recovery_pct'); if (r == null) return '';
   const own = S.strainGoal > 0, cur = mv(k, 'strain') ?? 0, tgt = own ? S.strainGoal : strainTarget(r), gap = Math.round((tgt - cur) * 10) / 10;
   const f1 = (x) => x.toFixed(1).replace('.', ',');
-  const hard = cur >= 14 ? ' Выше 14 каждая единица даётся тяжелее — шкала логарифмическая.' : '';
+  const hard = cur >= 14 ? (' '+JT('Выше 14 каждая единица даётся тяжелее — шкала логарифмическая.')) : '';
   let tips;
-  if (gap <= 0.3) tips = ['Цель на сегодня выполнена.', 'Дальше — только прогулка и сон: восстановление сейчас важнее лишней нагрузки.'];
-  else if (r < 34) tips = ['Восстановление красное — набирай только лёгким: прогулка 30–40 минут.', 'Alpha и интервалы сегодня пропусти.'];
-  else if (gap <= 2) tips = ['Быстрая прогулка 30–40 минут — примерно +1,5–2.', 'Или Утро/Alpha (~15 минут) — примерно +1,5–2.'];
-  else if (gap <= 4) tips = ['Гребля 25–30 минут, сопротивление 6–7 — примерно +3–4.', 'Или интервалы бег 4 / шаг 4 × 3 — примерно +3–4.'];
-  else tips = ['Alpha + гребля 20 минут — примерно +5.', 'Или бег 40–45 минут в разговорном темпе — примерно +5–6.'];
+  if (gap <= 0.3) tips = [JT('Цель на сегодня выполнена.'), JT('Дальше — только прогулка и сон: восстановление сейчас важнее лишней нагрузки.')];
+  else if (r < 34) tips = [JT('Восстановление красное — набирай только лёгким: прогулка 30–40 минут.'), JT('Alpha и интервалы сегодня пропусти.')];
+  else if (gap <= 2) tips = [JT('Быстрая прогулка 30–40 минут — примерно +1,5–2.'), JT('Или Утро/Alpha (~15 минут) — примерно +1,5–2.')];
+  else if (gap <= 4) tips = [JT('Гребля 25–30 минут, сопротивление 6–7 — примерно +3–4.'), JT('Или интервалы бег 4 / шаг 4 × 3 — примерно +3–4.')];
+  else tips = [JT('Alpha + гребля 20 минут — примерно +5.'), JT('Или бег 40–45 минут в разговорном темпе — примерно +5–6.')];
   const C = 2 * Math.PI * 36, frac = (x) => Math.min(1, x / 21), ang = frac(tgt) * 360 - 90;
   const tx = 44 + 36 * Math.cos(ang * Math.PI / 180), ty = 44 + 36 * Math.sin(ang * Math.PI / 180);
   const blue = '#0093E7';
-  return `<div class="strain"><div class="sring"><div class="ring" style="width:88px;height:88px"><svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="Нагрузка ${f1(cur)} из 21, цель ${f1(tgt)}">
+  return `<div class="strain"><div class="sring"><div class="ring" style="width:88px;height:88px"><svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="${JT('Нагрузка')} ${f1(cur)} ${JT('из 21, цель')} ${f1(tgt)}">
       <circle cx="44" cy="44" r="36" fill="none" stroke="var(--fill2)" stroke-width="8"/>
       <circle cx="44" cy="44" r="36" fill="none" stroke="${blue}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(frac(cur) * C).toFixed(1)} 1000" transform="rotate(-90 44 44)"/>
       <circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="5" fill="var(--card)" stroke="${blue}" stroke-width="2.5"/></svg>
-      <div class="c"><span class="num" style="font-size:22px;font-weight:700;color:${blue}">${f1(cur)}</span><small class="muted" style="font-size:10px">нагрузка</small></div></div>
-    <div class="sinfo"><div class="sh"><b>Цель ${f1(tgt)} <small class="muted" style="font-weight:500">· ${own ? '≈ ' + (S.settings?.active_goal || 700) + ' ккал' : 'Whoop'}</small></b><span class="muted num">${gap > 0.3 ? 'осталось ' + f1(gap) : 'выполнено'}</span></div>
+      <div class="c"><span class="num" style="font-size:22px;font-weight:700;color:${blue}">${f1(cur)}</span><small class="muted" style="font-size:10px">${JT('нагрузка')}</small></div></div>
+    <div class="sinfo"><div class="sh"><b>${JT('Цель')} ${f1(tgt)} <small class="muted" style="font-weight:500">· ${own ? '≈ ' + (S.settings?.active_goal || 700) + (' '+JT('ккал')) : 'Whoop'}</small></b><span class="muted num">${gap > 0.3 ? (JT('осталось')+' ') + f1(gap) : JT('выполнено')}</span></div>
     <ul class="stips">${tips.map((x) => `<li>${x}</li>`).join('')}</ul></div></div>
-    <p class="foot" style="margin:6px 0 0">Шкала как в Whoop: 0–21, кружок — цель. ${own ? `Цель — стрейн, который ты обычно набираешь за ${S.settings?.active_goal || 700} активных ккал (медиана за 30 дней, пересчитывается сама).` : 'Цель — оценка Kaloria по восстановлению: красное → до 10, жёлтое → 10–14, зелёное → 14–18.'}${hard}</p></div>`;
+    <p class="foot" style="margin:6px 0 0">${JT('Шкала как в Whoop: 0–21, кружок — цель.')} ${own ? `${JT('Цель — стрейн, который ты обычно набираешь за')} ${S.settings?.active_goal || 700} ${JT('активных ккал (медиана за 30 дней, пересчитывается сама).')}` : JT('Цель — оценка Kaloria по восстановлению: красное → до 10, жёлтое → 10–14, зелёное → 14–18.')}${hard}</p></div>`;
 }
 function recoveryHint() {
   const r = mv(dayKey(), 'recovery_pct');
-  return r != null && r < 34 ? `<p class="balv" style="color:var(--red);margin:0">Восстановление ${r}% — сегодня сделай облегчённо: тот же план, но без добивания до отказа. Прогресс не пропадёт.</p>` : '';
+  return r != null && r < 34 ? `<p class="balv" style="color:var(--red);margin:0">${JT('Восстановление')} ${r}% — ${JT('сегодня сделай облегчённо: тот же план, но без добивания до отказа. Прогресс не пропадёт.')}</p>` : '';
 }
 /* biomarkers */
-const BIOM = [['recovery_pct', 'Восстановление', (x) => Math.round(x) + '%', true], ['hrv', 'HRV', (x) => Math.round(x) + ' мс', true], ['rhr', 'Пульс покоя', (x) => Math.round(x), false],
-  ['sleep_h', 'Сон', hhmmH, true], ['strain', 'Нагрузка', (x) => x.toFixed(1).replace('.', ','), null], ['spo2', 'SpO₂', (x) => x.toFixed(1).replace('.', ',') + '%', true], ['skin_temp', 'Температура кожи', (x) => x.toFixed(1).replace('.', ',') + '°', null]];
+const BIOM = [['recovery_pct', JT('Восстановление'), (x) => Math.round(x) + '%', true], ['hrv', 'HRV', (x) => Math.round(x) + (' '+JT('мс')), true], ['rhr', JT('Пульс покоя'), (x) => Math.round(x), false],
+  ['sleep_h', JT('Сон'), hhmmH, true], ['strain', JT('Нагрузка'), (x) => x.toFixed(1).replace('.', ','), null], ['spo2', 'SpO₂', (x) => x.toFixed(1).replace('.', ',') + '%', true], ['skin_temp', JT('Температура кожи'), (x) => x.toFixed(1).replace('.', ',') + '°', null]];
 function sparkSvg(vals, color) {
   const pts = vals.map((v, i) => [i, v]).filter((p) => p[1] != null); if (pts.length < 2) return '';
   const ys = pts.map((p) => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), sp = hi - lo || 1, W = 120, H = 34, n = vals.length - 1;
@@ -1419,15 +1420,15 @@ function biomarkers() {
     const last = have[have.length - 1];
     const r7 = vals.slice(-7).filter((v) => v != null), r23 = vals.slice(0, -7).filter((v) => v != null);
     const a7 = r7.length ? r7.reduce((a, b) => a + b, 0) / r7.length : null, a23 = r23.length >= 3 ? r23.reduce((a, b) => a + b, 0) / r23.length : null;
-    let trend = 'нужно больше дней', col = 'var(--text2)';
+    let trend = JT('нужно больше дней'), col = 'var(--text2)';
     if (a7 != null && a23 != null) {
       const d = (a7 - a23) / (Math.abs(a23) || 1);
-      if (Math.abs(d) < 0.03) trend = '→ стабильно';
-      else { trend = d > 0 ? '↑ растёт' : '↓ снижается'; if (goodUp != null) col = (d > 0) === goodUp ? 'var(--green)' : 'var(--red)'; }
+      if (Math.abs(d) < 0.03) trend = JT('→ стабильно');
+      else { trend = d > 0 ? JT('↑ растёт') : JT('↓ снижается'); if (goodUp != null) col = (d > 0) === goodUp ? 'var(--green)' : 'var(--red)'; }
     }
     return `<div class="brow"><div><div class="bname">${name}</div><div class="btrend"><span style="color:${col}">${trend}</span> · <b class="num">${f(last)}</b></div></div>${sparkSvg(vals, col === 'var(--text2)' ? 'var(--text2)' : col)}</div>`;
   }).join('');
-  return rows ? `<section class="card"><div class="hhead"><b>Биомаркеры · 30 дней</b><span class="muted">${esc(syncLabel())}</span></div>${rows}</section>` : '';
+  return rows ? `<section class="card"><div class="hhead"><b>${JT('Биомаркеры · 30 дней')}</b><span class="muted">${esc(syncLabel())}</span></div>${rows}</section>` : '';
 }
 /* correlations: what the evening does to the next morning */
 function corrData() {
@@ -1441,7 +1442,7 @@ function corrData() {
     const lateMeal = lastAt ? new Date(lastAt).getHours() >= 21 || new Date(lastAt).getHours() < 4 : null;
     const fast = F.find((f) => dayKey(new Date(f.start)) === k);
     const fastH = fast ? ((fast.end || Date.now()) - fast.start) / 3600e3 : null;
-    out.push({ k, rec, hrv, sl, deep, alc: a ? a.t !== 'трезвый' : null, late: lateMeal, short: fastH == null ? null : fastH < 16, hard: mv(k, 'strain') == null ? null : mv(k, 'strain') >= 10 });
+    out.push({ k, rec, hrv, sl, deep, alc: a ? a.t !== JT('трезвый') : null, late: lateMeal, short: fastH == null ? null : fastH < 16, hard: mv(k, 'strain') == null ? null : mv(k, 'strain') >= 10 });
   }
   return out;
 }
@@ -1450,24 +1451,24 @@ function correlations() {
   const avg = (arr, f) => { const v = arr.map(f).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const pair = (title, flag, yes, no) => {
     const A = D.filter((d) => d[flag] === true), B = D.filter((d) => d[flag] === false);
-    if (A.length < 2 || B.length < 2) return `<div class="corr"><div class="ct">${title}</div><div class="muted" style="font-size:13px">Мало данных: ${A.length} против ${B.length} — нужно хотя бы по 2 утра.</div></div>`;
-    const bars = [['Восстановление', (d) => d.rec, (x) => Math.round(x) + '%', 100], ['HRV', (d) => d.hrv, (x) => Math.round(x) + ' мс', null], ['Сон', (d) => d.sl, hhmmH, null]].map(([n, f, fm, mx]) => {
+    if (A.length < 2 || B.length < 2) return `<div class="corr"><div class="ct">${title}</div><div class="muted" style="font-size:13px">${JT('Мало данных')}: ${A.length} ${JT('против')} ${B.length} — ${JT('нужно хотя бы по 2 утра.')}</div></div>`;
+    const bars = [[JT('Восстановление'), (d) => d.rec, (x) => Math.round(x) + '%', 100], ['HRV', (d) => d.hrv, (x) => Math.round(x) + (' '+JT('мс')), null], [JT('Сон'), (d) => d.sl, hhmmH, null]].map(([n, f, fm, mx]) => {
       const a = avg(A, f), b = avg(B, f); if (a == null || b == null) return '';
       const m = mx || Math.max(a, b) * 1.15;
       return `<div class="cm">${n}</div><div class="cb"><i style="width:${(b / m * 100).toFixed(0)}%;background:var(--green)"></i><span class="num">${fm(b)}</span></div><div class="cb"><i style="width:${(a / m * 100).toFixed(0)}%;background:var(--text2)"></i><span class="num">${fm(a)}</span></div>`;
     }).join('');
     return `<div class="corr"><div class="ct">${title}</div><div class="cleg"><span><i style="background:var(--green)"></i>${no} (${B.length})</span><span><i style="background:var(--text2)"></i>${yes} (${A.length})</span></div><div class="cgrid">${bars}</div></div>`;
   };
-  return `<section class="card"><div class="hhead"><b>Что вечер делает с утром</b></div>
-    <p class="foot" style="margin:0 0 6px">Утренние цифры Whoop после вечеров двух типов. Это корреляция, не доказательство — смотри на разницу при 5+ днях в каждой группе.</p>
-    ${pair('Алкоголь', 'alc', 'после алкоголя', 'трезвые вечера')}${pair('Поздняя еда (после 21:00)', 'late', 'ел поздно', 'до 21:00')}${pair('Голодание 16+ часов', 'short', 'меньше 16 ч', '16+ ч')}${pair('Тяжёлый день (нагрузка 10+)', 'hard', 'нагрузка 10+', 'меньше 10')}</section>`;
+  return `<section class="card"><div class="hhead"><b>${JT('Что вечер делает с утром')}</b></div>
+    <p class="foot" style="margin:0 0 6px">${JT('Утренние цифры Whoop после вечеров двух типов. Это корреляция, не доказательство — смотри на разницу при 5+ днях в каждой группе.')}</p>
+    ${pair(JT('Алкоголь'), 'alc', JT('после алкоголя'), JT('трезвые вечера'))}${pair(JT('Поздняя еда (после 21:00)'), 'late', JT('ел поздно'), JT('до 21:00'))}${pair(JT('Голодание 16+ часов'), 'short', JT('меньше 16 ч'), JT('16+ ч'))}${pair(JT('Тяжёлый день (нагрузка 10+)'), 'hard', JT('нагрузка 10+'), JT('меньше 10'))}</section>`;
 }
 /* Whoop workouts in the gym */
-const WK_MAP = [[/row/i, 'Гребля'], [/run|jog/i, 'Бег'], [/walk|hik/i, 'Ходьба'], [/cycl|bik|spin/i, 'Велосипед'], [/weight|strength|functional|power/i, 'Силовая'], [/yoga|stretch|pilates/i, 'Растяжка']];
-const wkName = (sp) => (WK_MAP.find(([re]) => re.test(sp || '')) || [null, sp ? sp.replace(/[_-]/g, ' ') : 'Тренировка'])[1];
+const WK_MAP = [[/row/i, JT('Гребля')], [/run|jog/i, JT('Бег')], [/walk|hik/i, JT('Ходьба')], [/cycl|bik|spin/i, JT('Велосипед')], [/weight|strength|functional|power/i, JT('Силовая')], [/yoga|stretch|pilates/i, JT('Растяжка')]];
+const wkName = (sp) => (WK_MAP.find(([re]) => re.test(sp || '')) || [null, sp ? sp.replace(/[_-]/g, ' ') : JT('Тренировка')])[1];
 function whoopWorkouts(k) {
   const L = S.wk?.[k] || []; if (!L.length) return '';
-  return `<div class="grow2"><div class="gname">Из Whoop <span class="muted" style="font-weight:400">· записано само</span></div>${L.map((w) => `<div class="wkrow"><span>${esc(wkName(w.sport))}</span><span class="muted num">${Math.round(w.minutes)} мин${w.strain != null ? ` · нагрузка ${Number(w.strain).toFixed(1).replace('.', ',')}` : ''}${w.kcal ? ` · ${Math.round(w.kcal)} ккал` : ''}</span></div>`).join('')}</div>`;
+  return `<div class="grow2"><div class="gname">${JT('Из')} Whoop <span class="muted" style="font-weight:400">· ${JT('записано само')}</span></div>${L.map((w) => `<div class="wkrow"><span>${esc(wkName(w.sport))}</span><span class="muted num">${Math.round(w.minutes)} ${JT('мин')}${w.strain != null ? ` · ${JT('нагрузка')} ${Number(w.strain).toFixed(1).replace('.', ',')}` : ''}${w.kcal ? ` · ${Math.round(w.kcal)} ${JT('ккал')}` : ''}</span></div>`).join('')}</div>`;
 }
 function viewToday() {
   const b = budget(), s = S.settings;
@@ -1477,58 +1478,58 @@ function viewToday() {
   const C = 2 * Math.PI * 64, pct = Math.min(1, total ? b.eaten / total : 0);
   const ring = over ? 'var(--red)' : (imp != null) ? 'var(--orange)' : 'var(--green)';
   const bar = (v, goal, color) => `<div class="bar"><i style="width:${Math.min(100, goal ? v / goal * 100 : 0)}%;background:${color}"></i></div>`;
-  const mac = (name, v, goal, color) => `<div><span class="muted">${name}</span>${bar(v, goal, color)}<b class="num">${fmt(v)} / ${goal} г</b></div>`;
-  const synced = S.activity ? `Apple Health · ${new Date(S.activity.updated_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Нажми — синхронизировать';
-  const wd = parseDay(S.day).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+  const mac = (name, v, goal, color) => `<div><span class="muted">${name}</span>${bar(v, goal, color)}<b class="num">${fmt(v)} / ${goal} ${JT('г')}</b></div>`;
+  const synced = S.activity ? `Apple Health · ${new Date(S.activity.updated_at).toLocaleTimeString(JK.loc, { hour: '2-digit', minute: '2-digit' })}` : JT('Нажми — синхронизировать');
+  const wd = parseDay(S.day).toLocaleDateString(JK.loc, { weekday: 'long', day: 'numeric', month: 'long' });
   const isToday = S.day === dayKey();
   const meals = Object.entries(MEALS).map(([k, m]) => {
     const list = S.entries.filter((e) => e.meal === k);
     const kc = list.reduce((t, e) => t + Number(e.kcal), 0);
-    const summary = list.length ? list.map((e) => e.name).join(', ') : 'Пока пусто';
+    const summary = list.length ? list.map((e) => e.name).join(', ') : JT('Пока пусто');
     return `<section class="meal">
       <div class="mh"><div class="badge" style="background:${m.bg};color:${m.ink}">${m.l}</div>
         <div class="grow" style="flex:1;min-width:0"><b style="font-weight:600">${m.name}</b><span class="s" style="font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block">${esc(summary)}</span></div>
         <span class="num" style="font-weight:600;font-size:15px">${list.length ? fmt(kc) : '—'}</span>
-        <button class="plus" data-act="add" data-meal="${k}" aria-label="Добавить: ${m.name}"><span>${I.plusW}</span></button></div>
-      ${list.map((e) => `<button class="row" data-act="edit" data-id="${e.id}"><span class="grow"><span class="t">${e.est ? '≈ ' : ''}${esc(e.name)}</span><span class="s num">${fmt(e.grams)} г${e.est ? ' · оценка' : ''}</span></span><span class="num muted">${fmt(e.kcal)}</span></button>`).join('')}
+        <button class="plus" data-act="add" data-meal="${k}" aria-label="${JT('Добавить')}: ${m.name}"><span>${I.plusW}</span></button></div>
+      ${list.map((e) => `<button class="row" data-act="edit" data-id="${e.id}"><span class="grow"><span class="t">${e.est ? '≈ ' : ''}${esc(e.name)}</span><span class="s num">${fmt(e.grams)} ${JT('г')}${e.est ? (' '+JT('· оценка')) : ''}</span></span><span class="num muted">${fmt(e.kcal)}</span></button>`).join('')}
     </section>`;
   }).join('');
   return `<main class="view">
     <header class="head"><div><div class="eyebrow">${esc(wd)}</div><h1>${dayTitle()}</h1></div>
-      <div class="btns"><button class="round" data-act="prev" aria-label="Предыдущий день">${I.left}</button>
-      <button class="todaybtn" data-act="gotoday" ${isToday ? 'disabled' : ''}>Сегодня</button>
-      <button class="round" data-act="next" aria-label="Следующий день" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
+      <div class="btns"><button class="round" data-act="prev" aria-label="${JT('Предыдущий день')}">${I.left}</button>
+      <button class="todaybtn" data-act="gotoday" ${isToday ? 'disabled' : ''}>${JT('Сегодня')}</button>
+      <button class="round" data-act="next" aria-label="${JT('Следующий день')}" ${isToday ? 'disabled' : ''}>${I.right}</button></div></header>
     <section class="card">
       <div class="summary">
-        <div class="ring"><svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="Съедено ${Math.round(pct * 100)}% бюджета">
+        <div class="ring"><svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="${JT('Съедено')} ${Math.round(pct * 100)}% ${JT('бюджета')}">
           <circle cx="75" cy="75" r="64" fill="none" stroke="var(--green-soft)" stroke-width="16"/>
           <circle cx="75" cy="75" r="64" fill="none" stroke="${ring}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 75 75)"/></svg>
-          <div class="c"><span class="big num">${imp != null ? '≈' : ''}${fmt(Math.abs(b.remaining))}</span><span class="lbl">${over ? 'сверх нормы' : 'осталось'}</span></div></div>
+          <div class="c"><span class="big num">${imp != null ? '≈' : ''}${fmt(Math.abs(b.remaining))}</span><span class="lbl">${over ? JT('сверх нормы') : JT('осталось')}</span></div></div>
         <div class="eq">
-          <div><span>Лимит</span><b class="num">${fmt(b.limit)}</b></div><hr>
-          <div><span>Активность · Apple Watch · ${s.activity_pct}%</span><b class="num" style="color:var(--orange)">+ ${fmt(b.act)}</b></div><hr>
-          <div><span>Съедено</span><b class="num">− ${imp != null ? '≈ ' : ''}${fmt(b.eaten)}</b></div>
+          <div><span>${JT('Лимит')}</span><b class="num">${fmt(b.limit)}</b></div><hr>
+          <div><span>${JT('Активность')} · Apple Watch · ${s.activity_pct}%</span><b class="num" style="color:var(--orange)">+ ${fmt(b.act)}</b></div><hr>
+          <div><span>${JT('Съедено')}</span><b class="num">− ${imp != null ? '≈ ' : ''}${fmt(b.eaten)}</b></div>
         </div>
       </div>
-      <div class="macros">${mac('Белки', b.p, s.protein_g, 'var(--p)')}${mac('Жиры', b.f, s.fat_g, 'var(--f)')}${mac('Углеводы', b.c, s.carbs_g, 'var(--c)')}</div>
+      <div class="macros">${mac(JT('Белки'), b.p, s.protein_g, 'var(--p)')}${mac(JT('Жиры'), b.f, s.fat_g, 'var(--f)')}${mac(JT('Углеводы'), b.c, s.carbs_g, 'var(--c)')}</div>
     </section>
     ${fastCard()}
     ${recoveryCard()}
     <div class="tiles">
-      <button class="tile gtile" data-act="activity" aria-label="Активность: открыть">${goalRing(b.raw, s.active_goal || 700, '#FF9500', 'Активные ккал', fmt)}<span class="gt"><span class="k" style="color:var(--orange)">${I.flame}Активные</span><span class="v num">${fmt(b.raw)}</span><span class="s">из ${fmt(s.active_goal || 700)}<br><span class="nw">${S.activity?.manual_kcal ? 'вручную' : 'Apple Watch'}</span></span></span></button>
-      <button class="tile gtile" data-act="activity" aria-label="Шаги: открыть">${goalRing(Number(S.activity?.steps) || 0, s.steps_goal, '#0093E7', 'Шаги', fmt)}<span class="gt"><span class="k" style="color:var(--blue)">${I.steps}Шаги</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">из ${fmt(s.steps_goal)}<br><span class="nw">${S.activity?.manual_steps ? 'вручную' : S.activity?.steps_src === 'whoop' ? 'Whoop' : 'Apple Watch'}</span></span></span></button>
+      <button class="tile gtile" data-act="activity" aria-label="${JT('Активность: открыть')}">${goalRing(b.raw, s.active_goal || 700, '#FF9500', JT('Активные ккал'), fmt)}<span class="gt"><span class="k" style="color:var(--orange)">${I.flame}${JT('Активные')}</span><span class="v num">${fmt(b.raw)}</span><span class="s">${JT('из')} ${fmt(s.active_goal || 700)}<br><span class="nw">${S.activity?.manual_kcal ? JT('вручную') : 'Apple Watch'}</span></span></span></button>
+      <button class="tile gtile" data-act="activity" aria-label="${JT('Шаги: открыть')}">${goalRing(Number(S.activity?.steps) || 0, s.steps_goal, '#0093E7', JT('Шаги'), fmt)}<span class="gt"><span class="k" style="color:var(--blue)">${I.steps}${JT('Шаги')}</span><span class="v num">${S.activity?.steps != null ? fmt(S.activity.steps) : '—'}</span><span class="s">${JT('из')} ${fmt(s.steps_goal)}<br><span class="nw">${S.activity?.manual_steps ? JT('вручную') : S.activity?.steps_src === 'whoop' ? 'Whoop' : 'Apple Watch'}</span></span></span></button>
     </div>
-    <button class="syncbtn" data-act="sync"><span class="ic">${I.sync || '⟳'}</span><span class="grow">Синхронизировать Apple Watch<small>${S.activity?.updated_at ? 'обновлено ' + new Date(S.activity.updated_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + (S.day !== dayKey() ? ' · ' + parseDay(S.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '') : 'за этот день данных ещё нет'}</small></span></button>
-    <label class="shotbtn" for="devMain">${I.camera}<span>Данные с устройств<small>Скриншоты Whoop, Apple Health, Фитнес, Zepp Life — можно несколько</small></span></label>
+    <button class="syncbtn" data-act="sync"><span class="ic">${I.sync || '⟳'}</span><span class="grow">${JT('Синхронизировать')} Apple Watch<small>${S.activity?.updated_at ? (JT('обновлено')+' ') + new Date(S.activity.updated_at).toLocaleTimeString(JK.loc, { hour: '2-digit', minute: '2-digit' }) + (S.day !== dayKey() ? ' · ' + parseDay(S.day).toLocaleDateString(JK.loc, { day: 'numeric', month: 'short' }) : '') : JT('за этот день данных ещё нет')}</small></span></button>
+    <label class="shotbtn" for="devMain">${I.camera}<span>${JT('Данные с устройств')}<small>${JT('Скриншоты Whoop, Apple Health, Фитнес, Zepp Life — можно несколько')}</small></span></label>
     <input id="devMain" class="sr" type="file" accept="image/*" multiple data-ch="dev">
-    ${(imp != null) ? `<p class="balv" style="color:var(--orange);margin:-4px 4px 0">День записан не полностью — кольцо и баланс считают его по среднему, ${fmt(S.bal.avg)} ккал. Записано: ${fmt(ate)}.</p>` : ''}
-    <div class="sec"><h2>Аналитика</h2></div>
+    ${(imp != null) ? `<p class="balv" style="color:var(--orange);margin:-4px 4px 0">${JT('День записан не полностью — кольцо и баланс считают его по среднему')}, ${fmt(S.bal.avg)} ${JT('ккал. Записано')}: ${fmt(ate)}.</p>` : ''}
+    <div class="sec"><h2>${JT('Аналитика')}</h2></div>
     ${habitsCard()}
     ${balanceCard()}
-    <div class="sec"><h2>Питание</h2><span class="muted num" style="font-size:15px">${fmt(ate)} ккал</span></div>
+    <div class="sec"><h2>${JT('Питание')}</h2><span class="muted num" style="font-size:15px">${fmt(ate)} ${JT('ккал')}</span></div>
     ${meals}
     ${S.P ? alcoholCard() : ''}
-    <button class="card missed" data-act="missed"><span class="k">${I.spark}Пропущенные калории</span><span class="s">Забыл записать? Опиши словами, что ел — Kaloria оценит граммы и калории.</span></button>
+    <button class="card missed" data-act="missed"><span class="k">${I.spark}${JT('Пропущенные калории')}</span><span class="s">${JT('Забыл записать? Опиши словами, что ел — Kaloria оценит граммы и калории.')}</span></button>
   </main>`;
 }
 
@@ -1572,22 +1573,22 @@ function calibCard() {
   let body;
   if (C.burn) {
     const wk = C.slope * 7;
-    body = `${row('Реальный расход', fmt(C.burn) + ' ккал', `ел в среднем ${fmt(C.E)}, вес ${wk > 0 ? '+' : ''}${kg1(wk)} кг/нед`)}
-      ${row('Активность в бюджете', '+ ' + fmt(C.A), `в среднем, ${s.activity_pct}% от активных`)}
-      ${row(`Лимит под дефицит ${fmt(s.deficit_kcal ?? 500)}`, fmt(C.sug) + ' ккал', `сейчас ${fmt(s.kcal_limit)}`)}
-      ${C.sug !== s.kcal_limit ? `<button class="primary" data-act="calibapply" data-v="${C.sug}" style="height:44px;margin-top:6px">Поставить лимит ${fmt(C.sug)}</button>` : '<p class="balv" style="color:var(--green)">Лимит совпадает с расчётом.</p>'}
-      ${C.pre ? '<p class="foot" style="margin:6px 0 0;color:var(--orange)">Предварительно: данных меньше 14 дней, цифра может уплыть на ±300.</p>' : ''}`;
+    body = `${row(JT('Реальный расход'), fmt(C.burn) + (' '+JT('ккал')), `${JT('ел в среднем')} ${fmt(C.E)}, ${JT('вес')} ${wk > 0 ? '+' : ''}${kg1(wk)} ${JT('кг/нед')}`)}
+      ${row(JT('Активность в бюджете'), '+ ' + fmt(C.A), `${JT('в среднем')}, ${s.activity_pct}% ${JT('от активных')}`)}
+      ${row(`${JT('Лимит под дефицит')} ${fmt(s.deficit_kcal ?? 500)}`, fmt(C.sug) + (' '+JT('ккал')), `${JT('сейчас')} ${fmt(s.kcal_limit)}`)}
+      ${C.sug !== s.kcal_limit ? `<button class="primary" data-act="calibapply" data-v="${C.sug}" style="height:44px;margin-top:6px">${JT('Поставить лимит')} ${fmt(C.sug)}</button>` : ('<p class="balv" style="color:var(--green)">'+JT('Лимит совпадает с расчётом.')+'</p>')}
+      ${C.pre ? ('<p class="foot" style="margin:6px 0 0;color:var(--orange)">'+JT('Предварительно: данных меньше 14 дней, цифра может уплыть на ±300.')+'</p>') : ''}`;
   } else {
-    body = `<p class="foot" style="margin:0 0 8px">Расход посчитается по факту: сколько ты ел минус сколько ушло с весов. Нужно 14 полных дней еды и 6 взвешиваний за 2+ недели.</p>
-      <div class="cprog"><span>Полные дни еды</span><b class="num">${C.full}/14</b></div>${bar(C.full, 14)}
-      <div class="cprog"><span>Взвешивания</span><b class="num">${C.weighs}/6</b></div>${bar(C.weighs, 6)}
-      ${C.short ? `<p class="balv" style="color:var(--orange)">${C.short} дн. записаны неполностью (меньше ${fmt(Math.max(1100, s.kcal_limit * 0.7))} ккал) — в расчёт не идут.</p>` : ''}`;
+    body = `<p class="foot" style="margin:0 0 8px">${JT('Расход посчитается по факту: сколько ты ел минус сколько ушло с весов. Нужно 14 полных дней еды и 6 взвешиваний за 2+ недели.')}</p>
+      <div class="cprog"><span>${JT('Полные дни еды')}</span><b class="num">${C.full}/14</b></div>${bar(C.full, 14)}
+      <div class="cprog"><span>${JT('Взвешивания')}</span><b class="num">${C.weighs}/6</b></div>${bar(C.weighs, 6)}
+      ${C.short ? `<p class="balv" style="color:var(--orange)">${C.short} ${JT('дн. записаны неполностью (меньше')} ${fmt(Math.max(1100, s.kcal_limit * 0.7))} ${JT('ккал) — в расчёт не идут.')}</p>` : ''}`;
   }
-  return `<section class="card calib"><div class="balhead"><b>Калибровка лимита</b><span class="muted">28 дней</span></div>
+  return `<section class="card calib"><div class="balhead"><b>${JT('Калибровка лимита')}</b><span class="muted">28 ${JT('дней')}</span></div>
     ${body}
-    <div class="cref">${row('Базовый обмен (Миффлин)', C.bmr ? fmt(C.bmr) : '—', C.bmr ? `${s.height_cm} см, ${s.age} лет, ${kg1(C.kg)} кг` : 'укажи рост и возраст в профиле')}
-      ${row('Ожидаемый расход', tdee, 'базовый × 1,35–1,55 при твоей активности')}</div>
-    ${C.bmr && s.kcal_limit < C.bmr ? `<p class="balv" style="color:var(--orange)">Лимит ${fmt(s.kcal_limit)} ниже базового обмена ${fmt(C.bmr)}. Без активности это дефицит ~${fmt(Math.round(C.bmr * 1.35 - s.kcal_limit))} ккал — быстро, но с риском потерять мышцы. Белок ${fmt(s.protein_g)} г держи обязательно.</p>` : ''}
+    <div class="cref">${row(JT('Базовый обмен (Миффлин)'), C.bmr ? fmt(C.bmr) : '—', C.bmr ? `${s.height_cm} ${JT('см')}, ${s.age} ${JT('лет')}, ${kg1(C.kg)} ${JT('кг')}` : JT('укажи рост и возраст в профиле'))}
+      ${row(JT('Ожидаемый расход'), tdee, JT('базовый × 1,35–1,55 при твоей активности'))}</div>
+    ${C.bmr && s.kcal_limit < C.bmr ? `<p class="balv" style="color:var(--orange)">${JT('Лимит')} ${fmt(s.kcal_limit)} ${JT('ниже базового обмена')} ${fmt(C.bmr)}. ${JT('Без активности это дефицит')} ~${fmt(Math.round(C.bmr * 1.35 - s.kcal_limit))} ${JT('ккал — быстро, но с риском потерять мышцы. Белок')} ${fmt(s.protein_g)} ${JT('г держи обязательно.')}</p>` : ''}
   </section>`;
 }
 
@@ -1618,21 +1619,21 @@ function awCard() {
   const W = 320, H = 150, P = 28, xs = A.pts.map((p) => p.x), ys = A.pts.map((p) => p.y);
   const xM = Math.max(400, ...xs) * 1.1, yM = Math.max(800, ...ys) * 1.1;
   const X = (v) => P + (v / xM) * (W - P - 8), Y = (v) => H - P + 6 - (v / yM) * (H - P - 6);
-  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Активные калории Apple против расхода Whoop по дням">
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${JT('Активные калории Apple против расхода Whoop по дням')}">
     <line x1="${P}" y1="${H - P + 6}" x2="${W - 8}" y2="${H - P + 6}" stroke="var(--sep, #ccc)"/><line x1="${P}" y1="6" x2="${P}" y2="${H - P + 6}" stroke="var(--sep, #ccc)"/>
-    <text x="${W - 8}" y="${H - 6}" text-anchor="end" font-size="10" fill="var(--text2)">Whoop: расход − покой, ккал</text>
-    <text x="${P + 4}" y="14" font-size="10" fill="var(--text2)">Apple, ккал</text>
+    <text x="${W - 8}" y="${H - 6}" text-anchor="end" font-size="10" fill="var(--text2)">Whoop: ${JT('расход − покой, ккал')}</text>
+    <text x="${P + 4}" y="14" font-size="10" fill="var(--text2)">Apple, ${JT('ккал')}</text>
     ${f && n >= 3 ? `<line x1="${X(0)}" y1="${Y(Math.max(0, f.b))}" x2="${X(xM)}" y2="${Y(Math.max(0, f.b + f.k * xM))}" stroke="#0093E7" stroke-width="1.5" stroke-dasharray="4 3" opacity=".7"/>` : ''}
     ${A.pts.map((p) => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" fill="#FF9500" opacity=".85"><title>${p.d}: Apple ${fmt(p.y)}, Whoop ${fmt(p.x)}</title></circle>`).join('')}</svg>`;
   let verdict;
-  if (n < N) verdict = `<p class="foot" style="margin:6px 0 0">Мало данных: <b>${n} из ${N}</b> полных дней с Apple и Whoop. Нужна синхронизация Apple до конца дня (автозапуск в 23:55): через пару недель здесь появится связь.</p>`;
+  if (n < N) verdict = `<p class="foot" style="margin:6px 0 0">${JT('Мало данных')}: <b>${n} ${JT('из')} ${N}</b> ${JT('полных дней с Apple и Whoop. Нужна синхронизация Apple до конца дня (автозапуск в 23:55): через пару недель здесь появится связь.')}</p>`;
   else {
-    const r = f?.r ?? 0, lvl = r >= 0.7 ? ['сильная', 'var(--green)'] : r >= 0.4 ? ['средняя', 'var(--orange)'] : ['слабая', 'var(--red)'];
-    verdict = `<p class="balv" style="color:${lvl[1]};margin:6px 0 0">Связь ${lvl[0]}: r = ${r.toFixed(2).replace('.', ',')} по ${n} дням.</p>
-      <p class="foot" style="margin:4px 0 0">${r >= 0.7 ? `Apple ≈ ${f.k.toFixed(2).replace('.', ',')} × Whoop ${f.b >= 0 ? '+' : '−'} ${fmt(Math.abs(f.b))}. Whoop можно подставлять, когда Apple не прислал данные.` : 'Whoop не заменит Apple для калорий: Apple остаётся главным, Whoop — для восстановления и нагрузки.'}</p>`;
+    const r = f?.r ?? 0, lvl = r >= 0.7 ? [JT('сильная'), 'var(--green)'] : r >= 0.4 ? [JT('средняя'), 'var(--orange)'] : [JT('слабая'), 'var(--red)'];
+    verdict = `<p class="balv" style="color:${lvl[1]};margin:6px 0 0">${JT('Связь')} ${lvl[0]}: r = ${r.toFixed(2).replace('.', ',')} ${JT('по')} ${n} ${JT('дням.')}</p>
+      <p class="foot" style="margin:4px 0 0">${r >= 0.7 ? `Apple ≈ ${f.k.toFixed(2).replace('.', ',')} × Whoop ${f.b >= 0 ? '+' : '−'} ${fmt(Math.abs(f.b))}. Whoop ${JT('можно подставлять, когда Apple не прислал данные.')}` : JT('Whoop не заменит Apple для калорий: Apple остаётся главным, Whoop — для восстановления и нагрузки.')}</p>`;
   }
-  return `<section class="card"><div class="balhead" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Apple против Whoop</b><span class="muted">60 дней</span></div>${svg}${verdict}
-    <p class="foot" style="margin:4px 0 0">Точка — день. По горизонтали расход Whoop минус покой ${fmt(A.rest)} (Миффлин), по вертикали активные калории Apple Watch.</p></section>`;
+  return `<section class="card"><div class="balhead" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Apple ${JT('против')} Whoop</b><span class="muted">60 ${JT('дней')}</span></div>${svg}${verdict}
+    <p class="foot" style="margin:4px 0 0">${JT('Точка — день. По горизонтали расход Whoop минус покой')} ${fmt(A.rest)} (${JT('Миффлин), по вертикали активные калории Apple Watch.')}</p></section>`;
 }
 
 /* ---------- stats ---------- */
@@ -1659,8 +1660,8 @@ async function loadStats() {
 }
 function viewStats() {
   const days = S.stats.days;
-  const seg = `<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-act="range" data-n="7" class="${S.stats.range === 7 ? 'on' : ''}">7 дней</button><button data-act="range" data-n="30" class="${S.stats.range === 30 ? 'on' : ''}">30 дней</button></div>`;
-  if (!days) return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${calibCard()}${awCard()}${biomarkers()}${correlations()}${seg}<div class="spin"></div></main>`;
+  const seg = `<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-act="range" data-n="7" class="${S.stats.range === 7 ? 'on' : ''}">7 ${JT('дней')}</button><button data-act="range" data-n="30" class="${S.stats.range === 30 ? 'on' : ''}">30 ${JT('дней')}</button></div>`;
+  if (!days) return `<main class="view"><header class="head"><h1>${JT('Анализ')}</h1></header>${habitsBig()}${calibCard()}${awCard()}${biomarkers()}${correlations()}${seg}<div class="spin"></div></main>`;
   const logged = days.filter((d) => d.eaten > 0);
   const avg = (arr, f) => arr.length ? arr.reduce((t, d) => t + f(d), 0) / arr.length : 0;
   const balance = logged.reduce((t, d) => t + (d.budget - d.eaten), 0);
@@ -1671,23 +1672,23 @@ function viewStats() {
     const cls = d.eaten === 0 ? 'empty' : d.eaten > d.budget ? 'over' : '';
     return `<i class="${cls}" style="height:${d.eaten ? Math.max(2, d.eaten / max * 100) : 2}%"></i>`;
   }).join('');
-  const lbls = days.map((d, i) => `<small>${showLbl(i) ? (S.stats.range === 7 ? parseDay(d.k).toLocaleDateString('ru-RU', { weekday: 'short' }) : parseDay(d.k).getDate()) : ''}</small>`).join('');
-  return `<main class="view"><header class="head"><h1>Анализ</h1></header>${habitsBig()}${calibCard()}${awCard()}${biomarkers()}${correlations()}
+  const lbls = days.map((d, i) => `<small>${showLbl(i) ? (S.stats.range === 7 ? parseDay(d.k).toLocaleDateString(JK.loc, { weekday: 'short' }) : parseDay(d.k).getDate()) : ''}</small>`).join('');
+  return `<main class="view"><header class="head"><h1>${JT('Анализ')}</h1></header>${habitsBig()}${calibCard()}${awCard()}${biomarkers()}${correlations()}
     ${weeklyBlock()}
     ${alcoholBlock()}
     ${reviewBlock()}
-    <div class="sec" style="margin-top:4px"><h2>Калории</h2></div>
+    <div class="sec" style="margin-top:4px"><h2>${JT('Калории')}</h2></div>
     ${seg}
-    <section class="card"><div class="bars" role="img" aria-label="Калории по дням"><div class="budget" style="bottom:${(S.settings.kcal_limit / max * 100).toFixed(1)}%"></div>${bars}</div>
+    <section class="card"><div class="bars" role="img" aria-label="${JT('Калории по дням')}"><div class="budget" style="bottom:${(S.settings.kcal_limit / max * 100).toFixed(1)}%"></div>${bars}</div>
       <div class="lbls">${lbls}</div>
-      <p class="foot" style="padding:8px 0 0">Пунктир — базовый лимит ${fmt(S.settings.kcal_limit)}. Красный — день сверх бюджета с учётом активности.</p></section>
+      <p class="foot" style="padding:8px 0 0">${JT('Пунктир — базовый лимит')} ${fmt(S.settings.kcal_limit)}. ${JT('Красный — день сверх бюджета с учётом активности.')}</p></section>
     <div class="statgrid">
-      <div class="tile"><span class="s">Среднее потребление</span><span class="v num">${fmt(avg(logged, (d) => d.eaten))}</span><span class="s">ккал/день</span></div>
-      <div class="tile"><span class="s">Средний баланс</span><span class="v num" style="color:${balance >= 0 ? 'var(--green)' : 'var(--red)'}">${balance >= 0 ? '−' : '+'}${fmt(Math.abs(logged.length ? balance / logged.length : 0))}</span><span class="s">ккал/день к бюджету</span></div>
-      <div class="tile"><span class="s">Дней в бюджете</span><span class="v num">${inNorm} из ${logged.length}</span><span class="s">с записями</span></div>
-      <div class="tile"><span class="s">Белок в среднем</span><span class="v num">${fmt(avg(logged, (d) => d.protein))} г</span><span class="s">цель ${S.settings.protein_g} г</span></div>
+      <div class="tile"><span class="s">${JT('Среднее потребление')}</span><span class="v num">${fmt(avg(logged, (d) => d.eaten))}</span><span class="s">${JT('ккал/день')}</span></div>
+      <div class="tile"><span class="s">${JT('Средний баланс')}</span><span class="v num" style="color:${balance >= 0 ? 'var(--green)' : 'var(--red)'}">${balance >= 0 ? '−' : '+'}${fmt(Math.abs(logged.length ? balance / logged.length : 0))}</span><span class="s">${JT('ккал/день к бюджету')}</span></div>
+      <div class="tile"><span class="s">${JT('Дней в бюджете')}</span><span class="v num">${inNorm} ${JT('из')} ${logged.length}</span><span class="s">${JT('с записями')}</span></div>
+      <div class="tile"><span class="s">${JT('Белок в среднем')}</span><span class="v num">${fmt(avg(logged, (d) => d.protein))} ${JT('г')}</span><span class="s">${JT('цель')} ${S.settings.protein_g} ${JT('г')}</span></div>
     </div>
-    <p class="foot">Суммарный дефицит ${fmt(Math.max(0, balance))} ккал ≈ ${r1(Math.max(0, balance) / 7700)} кг жира в теории. Реальность покажет вкладка «Вес».</p></main>`;
+    <p class="foot">${JT('Суммарный дефицит')} ${fmt(Math.max(0, balance))} ${JT('ккал')} ≈ ${r1(Math.max(0, balance) / 7700)} ${JT('кг жира в теории. Реальность покажет вкладка «Вес».')}</p></main>`;
 }
 
 /* ---------- weight ---------- */
@@ -1704,38 +1705,38 @@ function viewWeight() {
   const weekAgo = w.find((x) => x.day <= addDays(dayKey(), -7));
   const diff = last && weekAgo ? Number(last.kg) - Number(weekAgo.kg) : null;
   const pts = w.slice(0, 60).reverse();
-  let chart = '<div class="empty">Добавь первое взвешивание</div>';
+  let chart = ('<div class="empty">'+JT('Добавь первое взвешивание')+'</div>');
   if (pts.length > 1) {
     const ks = pts.map((p) => Number(p.kg)), mn = Math.min(...ks) - 0.5, mx = Math.max(...ks) + 0.5;
     const t0 = parseDay(pts[0].day).getTime(), t1 = parseDay(pts.at(-1).day).getTime() || t0 + 1;
     const xy = pts.map((p) => [8 + (parseDay(p.day).getTime() - t0) / Math.max(1, t1 - t0) * 324, 8 + (1 - (Number(p.kg) - mn) / (mx - mn)) * 124]);
-    chart = `<svg viewBox="0 0 340 140" width="100%" role="img" aria-label="График веса"><polyline points="${xy.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${xy.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--blue)"/>`).join('')}</svg>
-      <div style="display:flex;justify-content:space-between;font-size:12px" class="muted num"><span>${r1(mx - 0.5)} кг макс.</span><span>${r1(mn + 0.5)} кг мин.</span></div>`;
+    chart = `<svg viewBox="0 0 340 140" width="100%" role="img" aria-label="${JT('График веса')}"><polyline points="${xy.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${xy.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--blue)"/>`).join('')}</svg>
+      <div style="display:flex;justify-content:space-between;font-size:12px" class="muted num"><span>${r1(mx - 0.5)} ${JT('кг макс.')}</span><span>${r1(mn + 0.5)} ${JT('кг мин.')}</span></div>`;
   }
   const wa = S.waist || [], wl = wa[0], wa30 = wa.find((x) => x.day <= addDays(dayKey(), -28));
   const wdiff = wl && wa30 ? wl.cm - wa30.cm : null;
   const today = dayKey(), wT = w.find((x) => x.day === today), waT = wa.find((x) => x.day === today);
   const hist = [...new Set([...w.slice(0, 14).map((x) => x.day), ...wa.slice(0, 14).map((x) => x.day)])].sort().reverse().slice(0, 14);
-  return `<main class="view"><header class="head"><h1>Вес</h1></header>
+  return `<main class="view"><header class="head"><h1>${JT('Вес')}</h1></header>
     <section class="card" style="display:flex;justify-content:space-between;align-items:flex-end">
-      <div><div class="muted" style="font-size:13px">Последний</div><div class="num" style="font-size:34px;font-weight:700">${last ? r1(last.kg) : '—'} <span class="muted" style="font-size:20px">кг</span></div></div>
-      <div style="text-align:right"><div class="muted" style="font-size:13px">За 7 дней</div><div class="num" style="font-size:20px;font-weight:600;color:${diff == null ? 'inherit' : diff <= 0 ? 'var(--green)' : 'var(--red)'}">${diff == null ? '—' : (diff > 0 ? '+' : '') + r1(diff) + ' кг'}</div></div></section>
+      <div><div class="muted" style="font-size:13px">${JT('Последний')}</div><div class="num" style="font-size:34px;font-weight:700">${last ? r1(last.kg) : '—'} <span class="muted" style="font-size:20px">${JT('кг')}</span></div></div>
+      <div style="text-align:right"><div class="muted" style="font-size:13px">${JT('За 7 дней')}</div><div class="num" style="font-size:20px;font-weight:600;color:${diff == null ? 'inherit' : diff <= 0 ? 'var(--green)' : 'var(--red)'}">${diff == null ? '—' : (diff > 0 ? '+' : '') + r1(diff) + (' '+JT('кг'))}</div></div></section>
     <section class="card" style="display:flex;justify-content:space-between;align-items:flex-end">
-      <div><div class="muted" style="font-size:13px">Талия</div><div class="num" style="font-size:28px;font-weight:700">${wl ? r1(wl.cm) : '—'} <span class="muted" style="font-size:18px">см</span></div>${wl ? `<div class="muted" style="font-size:12px">${parseDay(wl.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>` : ''}</div>
-      <div style="text-align:right"><div class="muted" style="font-size:13px">За 4 недели</div><div class="num" style="font-size:20px;font-weight:600;color:${wdiff == null ? 'inherit' : wdiff <= 0 ? 'var(--green)' : 'var(--red)'}">${wdiff == null ? '—' : (wdiff > 0 ? '+' : '') + r1(wdiff) + ' см'}</div></div></section>
-    <form class="list form" data-form="weight"><div class="row"><label for="wkg">Вес сегодня, кг</label><input id="wkg" name="kg" type="text" inputmode="decimal" autocomplete="off" placeholder="${last ? r1(last.kg).replace(',', '.') : '80.0'}" value="${wT ? String(wT.kg) : ''}"></div>
-      <div class="row"><label for="wcm">Талия, см</label><input id="wcm" name="waist" type="text" inputmode="decimal" autocomplete="off" placeholder="${wl ? r1(wl.cm).replace(',', '.') : '90'}" value="${waT ? String(waT.cm) : ''}"></div>
-      <div class="row"><span></span><button class="link b" type="submit">Сохранить</button></div></form>
+      <div><div class="muted" style="font-size:13px">${JT('Талия')}</div><div class="num" style="font-size:28px;font-weight:700">${wl ? r1(wl.cm) : '—'} <span class="muted" style="font-size:18px">${JT('см')}</span></div>${wl ? `<div class="muted" style="font-size:12px">${parseDay(wl.day).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' })}</div>` : ''}</div>
+      <div style="text-align:right"><div class="muted" style="font-size:13px">${JT('За 4 недели')}</div><div class="num" style="font-size:20px;font-weight:600;color:${wdiff == null ? 'inherit' : wdiff <= 0 ? 'var(--green)' : 'var(--red)'}">${wdiff == null ? '—' : (wdiff > 0 ? '+' : '') + r1(wdiff) + (' '+JT('см'))}</div></div></section>
+    <form class="list form" data-form="weight"><div class="row"><label for="wkg">${JT('Вес сегодня, кг')}</label><input id="wkg" name="kg" type="text" inputmode="decimal" autocomplete="off" placeholder="${last ? r1(last.kg).replace(',', '.') : '80.0'}" value="${wT ? String(wT.kg) : ''}"></div>
+      <div class="row"><label for="wcm">${JT('Талия, см')}</label><input id="wcm" name="waist" type="text" inputmode="decimal" autocomplete="off" placeholder="${wl ? r1(wl.cm).replace(',', '.') : '90'}" value="${waT ? String(waT.cm) : ''}"></div>
+      <div class="row"><span></span><button class="link b" type="submit">${JT('Сохранить')}</button></div></form>
     <section class="card">${chart}</section>
-    <div class="caption">Цели</div>
+    <div class="caption">${JT('Цели')}</div>
     <div class="list form">
-      <div class="row"><label for="s_goal_kg">Целевой вес</label><input id="s_goal_kg" data-ch="setting" name="goal_kg" type="text" inputmode="decimal" value="${S.settings.goal_kg ?? ''}" placeholder="85"><span class="muted">кг</span></div>
-      <div class="row"><label for="s_goal_date">К дате</label><input id="s_goal_date" data-ch="setting" name="goal_date" type="date" value="${S.settings.goal_date ?? ''}" min="${addDays(dayKey(), 1)}"></div>
-      ${[['protein_g', 'Белки'], ['fat_g', 'Жиры'], ['carbs_g', 'Углеводы']].map(([n, l]) => `<div class="row"><label for="s_${n}">${l}</label><input id="s_${n}" data-ch="setting" name="${n}" type="number" inputmode="numeric" value="${S.settings[n] ?? ''}"><span class="muted">г/день</span></div>`).join('')}
+      <div class="row"><label for="s_goal_kg">${JT('Целевой вес')}</label><input id="s_goal_kg" data-ch="setting" name="goal_kg" type="text" inputmode="decimal" value="${S.settings.goal_kg ?? ''}" placeholder="85"><span class="muted">${JT('кг')}</span></div>
+      <div class="row"><label for="s_goal_date">${JT('К дате')}</label><input id="s_goal_date" data-ch="setting" name="goal_date" type="date" value="${S.settings.goal_date ?? ''}" min="${addDays(dayKey(), 1)}"></div>
+      ${[['protein_g', JT('Белки')], ['fat_g', JT('Жиры')], ['carbs_g', JT('Углеводы')]].map(([n, l]) => `<div class="row"><label for="s_${n}">${l}</label><input id="s_${n}" data-ch="setting" name="${n}" type="number" inputmode="numeric" value="${S.settings[n] ?? ''}"><span class="muted">${JT('г/день')}</span></div>`).join('')}
     </div>
-    ${(() => { const g = S.bal ? goalPlan() : null; return g && g.toLose > 0 && g.days > 0 ? `<p class="foot" style="margin:4px 4px 0">До цели −${kg1(g.toLose)} кг за ${g.days} дн. — это ${kg1(g.toLose / g.days * 7)} кг в неделю, есть ≈ ${fmt(g.intake)} ккал в день. Подробно — на главной.</p>` : '<p class="foot" style="margin:4px 4px 0">План по дням — на главной, в карточке баланса.</p>'; })()}
-    <p class="foot" style="margin:0 4px">Талию мерь раз в неделю, утром натощак, на уровне пупка, на выдохе. Она показывает уход жира честнее весов: вес скачет от воды, талия — нет.</p>
-    ${hist.length ? `<div class="caption">История</div><div class="list">${hist.map((d) => { const a = w.find((x) => x.day === d), b = wa.find((x) => x.day === d); return `<div class="row"><span class="grow"><span class="t">${parseDay(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })}</span></span><span class="num">${[a ? r1(a.kg) + ' кг' : '', b ? r1(b.cm) + ' см' : ''].filter(Boolean).join(' · ')}</span></div>`; }).join('')}</div>` : ''}
+    ${(() => { const g = S.bal ? goalPlan() : null; return g && g.toLose > 0 && g.days > 0 ? `<p class="foot" style="margin:4px 4px 0">${JT('До цели')} −${kg1(g.toLose)} ${JT('кг за')} ${g.days} ${JT('дн. — это')} ${kg1(g.toLose / g.days * 7)} ${JT('кг в неделю, есть')} ≈ ${fmt(g.intake)} ${JT('ккал в день. Подробно — на главной.')}</p>` : ('<p class="foot" style="margin:4px 4px 0">'+JT('План по дням — на главной, в карточке баланса.')+'</p>'); })()}
+    <p class="foot" style="margin:0 4px">${JT('Талию мерь раз в неделю, утром натощак, на уровне пупка, на выдохе. Она показывает уход жира честнее весов: вес скачет от воды, талия — нет.')}</p>
+    ${hist.length ? `<div class="caption">${JT('История')}</div><div class="list">${hist.map((d) => { const a = w.find((x) => x.day === d), b = wa.find((x) => x.day === d); return `<div class="row"><span class="grow"><span class="t">${parseDay(d).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long', weekday: 'short' })}</span></span><span class="num">${[a ? r1(a.kg) + (' '+JT('кг')) : '', b ? r1(b.cm) + (' '+JT('см')) : ''].filter(Boolean).join(' · ')}</span></div>`; }).join('')}</div>` : ''}
   </main>`;
 }
 
@@ -1752,7 +1753,7 @@ async function whoopCall(action, extra = {}) {
 }
 async function whoopBoot() {
   const q = new URLSearchParams(location.search).get('whoop');
-  if (q) { history.replaceState(null, '', location.pathname); toast({ ok: 'Whoop подключён — данные подтянуты', denied: 'Подключение Whoop отменено', expired: 'Ссылка устарела — нажми «Подключить» ещё раз', badclient: 'Whoop не принял Client Secret — проверь WHOOP_CLIENT_SECRET в Supabase', error: 'Не получилось подключить Whoop' }[q] || 'Whoop'); }
+  if (q) { history.replaceState(null, '', location.pathname); toast({ ok: JT('Whoop подключён — данные подтянуты'), denied: JT('Подключение Whoop отменено'), expired: JT('Ссылка устарела — нажми «Подключить» ещё раз'), badclient: JT('Whoop не принял Client Secret — проверь WHOOP_CLIENT_SECRET в Supabase'), error: JT('Не получилось подключить Whoop') }[q] || 'Whoop'); }
   try { S.whoop = await whoopCall('status'); } catch (e) { S.whoop = { error: e.message }; if (!S.stack.length) render(); return; }
   const stale = !S.whoop.synced_at || Date.now() - Date.parse(S.whoop.synced_at) > 15 * 60e3;
   if (q === 'ok' || (S.whoop.connected && stale)) {
@@ -1763,42 +1764,42 @@ async function whoopBoot() {
 const whoopReauth = (m) => /истёк|Whoop token 4\d\d|invalid_grant|invalid_request/.test(m || '');
 function whoopRow() {
   const W = S.whoop;
-  if (!W) return `<div class="row"><span class="grow"><span class="t">Whoop</span><span class="s">Проверяю подключение…</span></span></div>`;
+  if (!W) return `<div class="row"><span class="grow"><span class="t">Whoop</span><span class="s">${JT('Проверяю подключение…')}</span></span></div>`;
   if (W.error) return `<div class="row"><span class="grow"><span class="t">Whoop</span><span class="s">${esc(W.error)}</span></span></div>`;
-  if (!W.connected) return `<button class="row" data-act="whoopconnect"><span class="grow"><span class="t">Whoop</span><span class="s">Восстановление, сон, HRV, нагрузка — автоматически</span></span><b style="color:var(--blue)">Подключить</b></button>`;
-  if (whoopReauth(W.last_error)) return `<button class="row" data-act="whoopconnect"><span class="grow"><span class="t">Whoop · доступ истёк</span><span class="s">Whoop перестал принимать ключ доступа${W.synced_at ? ', данные до ' + esc(new Date(W.synced_at).toLocaleString('ru-RU', { day: 'numeric', month: 'short' })) : ''}. Войди в Whoop ещё раз — история сохранится.</span></span><b style="color:var(--blue)">Переподключить</b></button>
-    <button class="row" data-act="whoopoff"><span class="grow"><span class="t" style="color:var(--red)">Отключить Whoop</span></span></button>`;
-  const when = W.synced_at ? new Date(W.synced_at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ещё не было';
-  return `<button class="row" data-act="whoopsync"><span class="grow"><span class="t">Whoop · подключён</span><span class="s">Синхронизация: ${esc(when)}${W.last_error ? ' · ошибка: ' + esc(W.last_error) : ''}</span></span><b style="color:var(--blue)">Обновить</b></button>
-    <button class="row" data-act="whoopoff"><span class="grow"><span class="t" style="color:var(--red)">Отключить Whoop</span></span></button>`;
+  if (!W.connected) return `<button class="row" data-act="whoopconnect"><span class="grow"><span class="t">Whoop</span><span class="s">${JT('Восстановление, сон, HRV, нагрузка — автоматически')}</span></span><b style="color:var(--blue)">${JT('Подключить')}</b></button>`;
+  if (whoopReauth(W.last_error)) return `<button class="row" data-act="whoopconnect"><span class="grow"><span class="t">Whoop · ${JT('доступ истёк')}</span><span class="s">Whoop ${JT('перестал принимать ключ доступа')}${W.synced_at ? (JT(', данные до')+' ') + esc(new Date(W.synced_at).toLocaleString(JK.loc, { day: 'numeric', month: 'short' })) : ''}. ${JT('Войди в Whoop ещё раз — история сохранится.')}</span></span><b style="color:var(--blue)">${JT('Переподключить')}</b></button>
+    <button class="row" data-act="whoopoff"><span class="grow"><span class="t" style="color:var(--red)">${JT('Отключить')} Whoop</span></span></button>`;
+  const when = W.synced_at ? new Date(W.synced_at).toLocaleString(JK.loc, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : JT('ещё не было');
+  return `<button class="row" data-act="whoopsync"><span class="grow"><span class="t">Whoop · ${JT('подключён')}</span><span class="s">${JT('Синхронизация')}: ${esc(when)}${W.last_error ? (' '+JT('· ошибка:')+' ') + esc(W.last_error) : ''}</span></span><b style="color:var(--blue)">${JT('Обновить')}</b></button>
+    <button class="row" data-act="whoopoff"><span class="grow"><span class="t" style="color:var(--red)">${JT('Отключить')} Whoop</span></span></button>`;
 }
 function viewProfile() {
   const s = S.settings;
   const num = (name, label, v, unit) => `<div class="row"><label for="s_${name}">${label}</label><input id="s_${name}" data-ch="setting" name="${name}" type="number" inputmode="numeric" value="${v}"><span class="muted">${unit}</span></div>`;
-  const copyRow = (label, value, key) => `<div class="row"><span class="grow"><span class="t">${label}</span><span class="s">${esc(value)}</span></span><button class="link b" data-act="copy" data-key="${key}">Копировать</button></div>`;
-  return `<main class="view"><header class="head"><h1>Профиль</h1></header>
-    <div class="caption">Устройства</div>
+  const copyRow = (label, value, key) => `<div class="row"><span class="grow"><span class="t">${label}</span><span class="s">${esc(value)}</span></span><button class="link b" data-act="copy" data-key="${key}">${JT('Копировать')}</button></div>`;
+  return `<main class="view"><header class="head"><h1>${JT('Профиль')}</h1></header>
+    <div class="caption">${JT('Устройства')}</div>
     <div class="list">${whoopRow()}</div>
-    <div class="caption">Тело</div>
-    <div class="list form">${num('height_cm', 'Рост', s.height_cm ?? '', 'см')}${num('age', 'Возраст', s.age ?? '', 'лет')}${num('deficit_kcal', 'Дефицит', s.deficit_kcal ?? 500, 'ккал/день')}</div>
-    <p class="foot" style="margin:4px 4px 0">Для калибровки лимита в «Анализе». Дефицит 500 ≈ −0,5 кг в неделю.</p>
-    <div class="caption">Цели на день</div>
-    <div class="list form">${num('kcal_limit', 'Лимит калорий', s.kcal_limit, 'ккал')}${num('active_goal', 'Активные калории', s.active_goal ?? 400, 'ккал')}${num('steps_goal', 'Шаги', s.steps_goal, '')}</div>
-    <p class="foot" style="margin:4px 4px 0">Белки, жиры, углеводы и цель по весу — во вкладке «Вес».</p>
-    <div class="caption">Уведомления</div>
+    <div class="caption">${JT('Тело')}</div>
+    <div class="list form">${num('height_cm', JT('Рост'), s.height_cm ?? '', JT('см'))}${num('age', JT('Возраст'), s.age ?? '', JT('лет'))}${num('deficit_kcal', JT('Дефицит'), s.deficit_kcal ?? 500, JT('ккал/день'))}</div>
+    <p class="foot" style="margin:4px 4px 0">${JT('Для калибровки лимита в «Анализе». Дефицит 500 ≈ −0,5 кг в неделю.')}</p>
+    <div class="caption">${JT('Цели на день')}</div>
+    <div class="list form">${num('kcal_limit', JT('Лимит калорий'), s.kcal_limit, JT('ккал'))}${num('active_goal', JT('Активные калории'), s.active_goal ?? 400, JT('ккал'))}${num('steps_goal', JT('Шаги'), s.steps_goal, '')}</div>
+    <p class="foot" style="margin:4px 4px 0">${JT('Белки, жиры, углеводы и цель по весу — во вкладке «Вес».')}</p>
+    <div class="caption">${JT('Уведомления')}</div>
     <div class="list">${notifyRows()}</div>
-    <div class="caption">Учёт активности</div>
+    <div class="caption">${JT('Учёт активности')}</div>
     <div class="card" style="display:flex;flex-direction:column;gap:8px">
-      <div style="display:flex;justify-content:space-between"><label for="s_pct">Возвращать сожжённое</label><b class="num" id="pctv">${s.activity_pct}%</b></div>
+      <div style="display:flex;justify-content:space-between"><label for="s_pct">${JT('Возвращать сожжённое')}</label><b class="num" id="pctv">${s.activity_pct}%</b></div>
       <input id="s_pct" type="range" min="0" max="100" step="5" value="${s.activity_pct}" data-in="pct" data-ch="setting" name="activity_pct">
-      <span class="muted" style="font-size:13px">Часы завышают расход. 50–70% — разумный запас.</span></div>
-    <div class="caption">Apple Health · «Команды»</div>
+      <span class="muted" style="font-size:13px">${JT('Часы завышают расход. 50–70% — разумный запас.')}</span></div>
+    <div class="caption">Apple Health · ${JT('«Команды»')}</div>
     <div class="list form">
-      <div class="row"><label for="s_sc">Имя команды</label><input id="s_sc" data-ch="setting" name="shortcut_name" type="text" value="${esc(s.shortcut_name)}"></div>
-      ${S.token ? copyRow('Токен', S.token.slice(0, 10) + '…', 'token') + copyRow('Адрес', SUPABASE_URL + '/rest/v1/rpc/kaloria_ingest_activity', 'url') + copyRow('Ключ apikey', SUPABASE_ANON_KEY.slice(0, 16) + '…', 'anon') : ''}
-      <div class="row"><button class="link b" data-act="token">${S.token ? 'Создать новый токен' : 'Создать токен'}</button></div></div>
-    <p class="foot">Эти три значения вставь в «Команду». Новый токен отключает старый.</p>
-    <div class="list"><button class="row" data-act="logout"><span class="t" style="color:var(--red)">Выйти</span></button></div>
+      <div class="row"><label for="s_sc">${JT('Имя команды')}</label><input id="s_sc" data-ch="setting" name="shortcut_name" type="text" value="${esc(s.shortcut_name)}"></div>
+      ${S.token ? copyRow(JT('Токен'), S.token.slice(0, 10) + '…', 'token') + copyRow(JT('Адрес'), SUPABASE_URL + '/rest/v1/rpc/kaloria_ingest_activity', 'url') + copyRow(JT('Ключ apikey'), SUPABASE_ANON_KEY.slice(0, 16) + '…', 'anon') : ''}
+      <div class="row"><button class="link b" data-act="token">${S.token ? JT('Создать новый токен') : JT('Создать токен')}</button></div></div>
+    <p class="foot">${JT('Эти три значения вставь в «Команду». Новый токен отключает старый.')}</p>
+    <div class="list"><button class="row" data-act="logout"><span class="t" style="color:var(--red)">${JT('Выйти')}</span></button></div>
     <p class="foot">${esc(S.user.email)} · Kaloria ${VERSION}</p></main>`;
 }
 
@@ -1826,12 +1827,12 @@ function sheetAdd(sh) {
   const kc = S.entries.filter((e) => e.meal === sh.meal).reduce((t, e) => t + Number(e.kcal), 0);
   const tab = (id, l) => `<button role="tab" aria-selected="${sh.tab === id}" class="${sh.tab === id ? 'on' : ''}" data-act="addtab" data-tab="${id}">${l}</button>`;
   return `<div class="inner">
-    <div class="nav"><button class="link l" data-act="close">Отмена</button><div class="ttl">${MEALS[sh.meal].name}<small class="num">${fmt(kc)} ккал добавлено</small></div><button class="link b r" data-act="close">Готово</button></div>
-    <div class="search"><label>${I.search}<span class="sr">Поиск продукта</span><input id="q" type="search" placeholder="${sh.tab === 'days' ? 'Поиск за 30 дней' : 'Продукт или блюдо'}" value="${esc(sh.q)}" data-in="q" autocomplete="off" enterkeyhint="search"></label>
-      <button class="scanbtn" data-act="describe" aria-label="Описать словами или надиктовать">${I.mic}</button>
-      <label class="scanbtn" for="addPhoto" role="button" aria-label="Оценить еду по фото">${I.camera}</label><input id="addPhoto" class="sr" type="file" accept="image/*" multiple data-ch="addphoto">
-      <button class="scanbtn" data-act="scan" aria-label="Сканировать штрихкод">${I.barcode}</button></div>
-    <div class="seg ${sh.q && sh.tab !== 'days' ? 'hidden' : ''}" id="addseg" role="tablist" style="grid-template-columns:repeat(4,minmax(0,1fr))">${tab('recent', 'Недавние')}${tab('days', '30 дней')}${tab('fav', 'Избранное')}${tab('mine', 'Мои')}</div>
+    <div class="nav"><button class="link l" data-act="close">${JT('Отмена')}</button><div class="ttl">${MEALS[sh.meal].name}<small class="num">${fmt(kc)} ${JT('ккал добавлено')}</small></div><button class="link b r" data-act="close">${JT('Готово')}</button></div>
+    <div class="search"><label>${I.search}<span class="sr">${JT('Поиск продукта')}</span><input id="q" type="search" placeholder="${sh.tab === 'days' ? JT('Поиск за 30 дней') : JT('Продукт или блюдо')}" value="${esc(sh.q)}" data-in="q" autocomplete="off" enterkeyhint="search"></label>
+      <button class="scanbtn" data-act="describe" aria-label="${JT('Описать словами или надиктовать')}">${I.mic}</button>
+      <label class="scanbtn" for="addPhoto" role="button" aria-label="${JT('Оценить еду по фото')}">${I.camera}</label><input id="addPhoto" class="sr" type="file" accept="image/*" multiple data-ch="addphoto">
+      <button class="scanbtn" data-act="scan" aria-label="${JT('Сканировать штрихкод')}">${I.barcode}</button></div>
+    <div class="seg ${sh.q && sh.tab !== 'days' ? 'hidden' : ''}" id="addseg" role="tablist" style="grid-template-columns:repeat(4,minmax(0,1fr))">${tab('recent', JT('Недавние'))}${tab('days', JT('30 дней'))}${tab('fav', JT('Избранное'))}${tab('mine', JT('Мои'))}</div>
     <div id="addList"></div></div>`;
 }
 let qTimer;
@@ -1839,7 +1840,7 @@ async function renderAddList() {
   const sh = top(); if (!sh || sh.type !== 'add') return;
   const box = $('#addList'); if (!box) return;
   $('#addseg')?.classList.toggle('hidden', !!sh.q && sh.tab !== 'days');
-  const qi = $('#q'); if (qi) qi.placeholder = sh.tab === 'days' ? 'Поиск за 30 дней' : 'Продукт или блюдо';
+  const qi = $('#q'); if (qi) qi.placeholder = sh.tab === 'days' ? JT('Поиск за 30 дней') : JT('Продукт или блюдо');
   box.innerHTML = '<div class="spin"></div>';
   try {
     let foods = [], caption = '', footer = '';
@@ -1852,9 +1853,9 @@ async function renderAddList() {
       if (error) throw error;
       foods = data.filter((e) => Number(e.grams) > 0).map((e) => { const g = Number(e.grams); return {
         id: e.food_id, name: e.name, kcal: e.kcal / g * 100, protein: e.protein / g * 100, fat: e.fat / g * 100, carbs: e.carbs / g * 100,
-        _lastGrams: g, _day: e.day, _meta: `${MEALS[e.meal]?.name || ''} · ${fmt(g)} г` }; });
-      if (q && foods.length) caption = `Найдено за 30 дней: ${foods.length}`;
-      if (q) footer = `<button class="secondary" data-act="daysbase" style="margin-top:12px">Искать «${esc(q)}» во всей базе</button>`;
+        _lastGrams: g, _day: e.day, _meta: `${MEALS[e.meal]?.name || ''} · ${fmt(g)} ${JT('г')}` }; });
+      if (q && foods.length) caption = `${JT('Найдено за 30 дней')}: ${foods.length}`;
+      if (q) footer = `<button class="secondary" data-act="daysbase" style="margin-top:12px">${JT('Искать')} «${esc(q)}» ${JT('во всей базе')}</button>`;
     } else if (q) {
       let req = sb.from('kaloria_foods').select('*');
       for (const w of q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4)) {
@@ -1862,8 +1863,8 @@ async function renderAddList() {
       }
       const { data, error } = await req.order('source', { ascending: false }).order('name').limit(40);
       if (error) throw error;
-      foods = data; caption = data.length ? 'В твоей базе' : '';
-      footer = sh.off ? '' : `<button class="secondary" data-act="offsearch" style="margin-top:12px">Искать «${esc(q)}» в Open Food Facts</button>`;
+      foods = data; caption = data.length ? JT('В твоей базе') : '';
+      footer = sh.off ? '' : `<button class="secondary" data-act="offsearch" style="margin-top:12px">${JT('Искать')} «${esc(q)}» ${JT('в')} Open Food Facts</button>`;
     } else if (sh.tab === 'recent') {
       const { data, error } = await sb.from('kaloria_entries').select('food_id,grams').not('food_id', 'is', null).order('created_at', { ascending: false }).limit(300);
       if (error) throw error;
@@ -1874,87 +1875,87 @@ async function renderAddList() {
         const r = await sb.from('kaloria_foods').select('*').in('id', ids);
         foods = ids.map((id) => r.data.find((f) => f.id === id)).filter(Boolean).map((f) => ({ ...f, _lastGrams: last.get(f.id) }));
       }
-      caption = foods.length ? 'Недавние' : '';
+      caption = foods.length ? JT('Недавние') : '';
     } else if (sh.tab === 'fav') {
       const { data, error } = await sb.from('kaloria_favorites').select('food_id, kaloria_foods(*)');
       if (error) throw error;
       foods = data.map((x) => x.kaloria_foods).filter(Boolean);
-      caption = foods.length ? 'Избранное' : '';
+      caption = foods.length ? JT('Избранное') : '';
     } else {
       const { data, error } = await sb.from('kaloria_foods').select('*').eq('owner', S.user.id).order('created_at', { ascending: false }).limit(60);
       if (error) throw error;
-      foods = data; caption = foods.length ? 'Твои продукты' : '';
+      foods = data; caption = foods.length ? JT('Твои продукты') : '';
     }
     if (top() !== sh) return;
     sh.list = foods;
-    const empty = { days: q ? `За 30 дней «${esc(q)}» не ел.` : 'За последние 30 дней записей нет.', recent: 'Здесь появится то, что ты ешь чаще всего. Начни с поиска.', fav: 'Нажми ☆ на карточке продукта.', mine: 'Свои продукты и всё, что ты отсканировал.' };
+    const empty = { days: q ? `${JT('За 30 дней')} «${esc(q)}» ${JT('не ел.')}` : JT('За последние 30 дней записей нет.'), recent: JT('Здесь появится то, что ты ешь чаще всего. Начни с поиска.'), fav: JT('Нажми ☆ на карточке продукта.'), mine: JT('Свои продукты и всё, что ты отсканировал.') };
     const byDay = () => { const t = dayKey(), out = []; let cur = null;
       foods.forEach((f, i) => { if (f._day !== cur) { cur = f._day; out.push({ d: cur, rows: [] }); } out.at(-1).rows.push(foodRow(f, i, 'pick')); });
       return out.map((g) => { const kc = foods.filter((f) => f._day === g.d).reduce((a, f) => a + f.kcal * f._lastGrams / 100, 0);
-        const lbl = g.d === addDays(t, -1) ? 'Вчера' : parseDay(g.d).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
-        return `<div class="caption" style="margin:14px 0 8px;display:flex;justify-content:space-between"><span>${lbl}</span><span class="num">${fmt(kc)} ккал</span></div><div class="list">${g.rows.join('')}</div>`; }).join(''); };
+        const lbl = g.d === addDays(t, -1) ? JT('Вчера') : parseDay(g.d).toLocaleDateString(JK.loc, { weekday: 'short', day: 'numeric', month: 'long' });
+        return `<div class="caption" style="margin:14px 0 8px;display:flex;justify-content:space-between"><span>${lbl}</span><span class="num">${fmt(kc)} ${JT('ккал')}</span></div><div class="list">${g.rows.join('')}</div>`; }).join(''); };
     let html = foods.length && sh.tab === 'days' ? (caption ? `<div class="caption" style="margin-bottom:-6px">${caption}</div>` : '') + byDay()
       : foods.length ? `<div class="caption" style="margin-bottom:8px">${caption}</div><div class="list">${foods.map((f, i) => foodRow(f, i, 'pick')).join('')}</div>`
-      : `<div class="empty">${q && sh.tab !== 'days' ? 'В базе ничего не нашлось.' : empty[sh.tab]}</div>`;
+      : `<div class="empty">${q && sh.tab !== 'days' ? JT('В базе ничего не нашлось.') : empty[sh.tab]}</div>`;
     if (sh.off) {
       html += sh.off === 'loading' ? '<div class="spin"></div>'
-        : `<div class="caption" style="margin:16px 0 8px">Open Food Facts</div>${sh.off.length ? `<div class="list">${sh.off.map((f, i) => foodRow(f, i, 'pickoff')).join('')}</div>` : '<div class="empty">Тоже пусто.</div>'}`;
+        : `<div class="caption" style="margin:16px 0 8px">Open Food Facts</div>${sh.off.length ? `<div class="list">${sh.off.map((f, i) => foodRow(f, i, 'pickoff')).join('')}</div>` : ('<div class="empty">'+JT('Тоже пусто.')+'</div>')}`;
     }
-    html += footer + `<p class="foot" style="text-align:center;margin-top:16px">Нет в базе? <button class="link" data-act="custom" style="min-height:0;padding:0">Создать продукт</button></p>`;
+    html += footer + `<p class="foot" style="text-align:center;margin-top:16px">${JT('Нет в базе?')} <button class="link" data-act="custom" style="min-height:0;padding:0">${JT('Создать продукт')}</button></p>`;
     box.innerHTML = html;
   } catch (e) { box.innerHTML = ''; fail(e); }
 }
 function foodRow(f, i, act) {
   const g = defaultGrams(f);
-  const meta = f._meta || [f.brand, f._lastGrams ? `${fmt(g)} г · как в прошлый раз` : f.serving_label ? `${f.serving_label} · ${fmt(g)} г` : `${fmt(g)} г`].filter(Boolean).join(' · ');
+  const meta = f._meta || [f.brand, f._lastGrams ? `${fmt(g)} ${JT('г · как в прошлый раз')}` : f.serving_label ? `${f.serving_label} · ${fmt(g)} ${JT('г')}` : `${fmt(g)} ${JT('г')}`].filter(Boolean).join(' · ');
   return `<div class="row" style="padding-right:4px"><button data-act="${act}" data-i="${i}" style="flex:1;min-width:0;border:0;background:none;text-align:left;padding:4px 0;display:flex;flex-direction:column;gap:2px">
     <span class="t" style="max-width:100%">${esc(f.name)}</span><span class="s" style="max-width:100%">${esc(meta)}</span></button>
     <span class="num muted" style="font-size:15px">${fmt(f.kcal * g / 100)}</span>
-    <button class="addq" data-act="${act === 'pick' ? 'quick' : 'quickoff'}" data-i="${i}" aria-label="Быстро добавить: ${esc(f.name)}">${I.plusC}</button></div>`;
+    <button class="addq" data-act="${act === 'pick' ? 'quick' : 'quickoff'}" data-i="${i}" aria-label="${JT('Быстро добавить')}: ${esc(f.name)}">${I.plusC}</button></div>`;
 }
 
 /* ---------- product ---------- */
 function sheetProduct(sh) {
   const f = sh.food; sh.date ||= S.day; sh.time ||= defaultTime(sh.meal, sh.date);
   const chipsG = [...new Set([f.serving_g ? Number(f.serving_g) : null, 100, 150, 200, 250].filter(Boolean))].slice(0, 5);
-  const chip = (g) => `<button class="chip ${gNum(sh.grams) === g ? 'on' : ''}" data-act="grams" data-g="${g}">${f.serving_label && g === Number(f.serving_g) ? esc(f.serving_label) : g + ' г'}</button>`;
+  const chip = (g) => `<button class="chip ${gNum(sh.grams) === g ? 'on' : ''}" data-act="grams" data-g="${g}">${f.serving_label && g === Number(f.serving_g) ? esc(f.serving_label) : g + (' '+JT('г'))}</button>`;
   const seg = Object.entries(MEALS).map(([k, m]) => `<button class="${sh.meal === k ? 'on' : ''}" data-act="meal" data-meal="${k}">${m.short}</button>`).join('');
-  const src = { seed: 'Базовая таблица', off: 'Open Food Facts', user: 'Твой продукт' }[f.source] || '';
+  const src = { seed: JT('Базовая таблица'), off: 'Open Food Facts', user: JT('Твой продукт') }[f.source] || '';
   return `<div class="inner">
-    <div class="nav"><button class="link l" data-act="back" style="display:flex;align-items:center;gap:2px">${I.left}Назад</button><span></span>
-      ${f.id ? `<button class="link r" data-act="fav" aria-label="${sh.fav ? 'Убрать из избранного' : 'В избранное'}" aria-pressed="${!!sh.fav}" style="display:flex">${I.star(sh.fav)}</button>` : '<span></span>'}</div>
+    <div class="nav"><button class="link l" data-act="back" style="display:flex;align-items:center;gap:2px">${I.left}${JT('Назад')}</button><span></span>
+      ${f.id ? `<button class="link r" data-act="fav" aria-label="${sh.fav ? JT('Убрать из избранного') : JT('В избранное')}" aria-pressed="${!!sh.fav}" style="display:flex">${I.star(sh.fav)}</button>` : '<span></span>'}</div>
     <h1 class="big-title">${esc(f.name)}</h1>
-    <p class="muted" style="margin:-8px 4px 0;font-size:15px">${fmt(f.kcal)} ккал на 100 г${f.brand ? ' · ' + esc(f.brand) : ''}${src ? ' · ' + src : ''}</p>
+    <p class="muted" style="margin:-8px 4px 0;font-size:15px">${fmt(f.kcal)} ${JT('ккал на 100 г')}${f.brand ? ' · ' + esc(f.brand) : ''}${src ? ' · ' + src : ''}</p>
     <section class="card"><div class="stepper">
-      <button class="bt" data-act="step" data-d="-10" aria-label="Меньше на 10 г">${I.minus}</button>
-      <div class="grams"><label class="sr" for="gIn">Граммы</label><input id="gIn" class="num" type="text" inputmode="decimal" value="${sh.grams}" data-in="grams"><span>г</span></div>
-      <button class="bt" data-act="step" data-d="10" aria-label="Больше на 10 г">${I.plus}</button></div>
+      <button class="bt" data-act="step" data-d="-10" aria-label="${JT('Меньше на 10 г')}">${I.minus}</button>
+      <div class="grams"><label class="sr" for="gIn">${JT('Граммы')}</label><input id="gIn" class="num" type="text" inputmode="decimal" value="${sh.grams}" data-in="grams"><span>${JT('г')}</span></div>
+      <button class="bt" data-act="step" data-d="10" aria-label="${JT('Больше на 10 г')}">${I.plus}</button></div>
       <div class="chips">${chipsG.map(chip).join('')}</div></section>
-    <section class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-weight:600">Калории</b><b class="num" id="pk" style="font-size:28px">0</b></div>
-      <div class="kv"><div><span>Белки</span><b class="num" id="pp" style="color:var(--p)">0</b></div><div><span>Жиры</span><b class="num" id="pf" style="color:var(--f)">0</b></div><div><span>Углеводы</span><b class="num" id="pc" style="color:var(--c)">0</b></div></div></section>
+    <section class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-weight:600">${JT('Калории')}</b><b class="num" id="pk" style="font-size:28px">0</b></div>
+      <div class="kv"><div><span>${JT('Белки')}</span><b class="num" id="pp" style="color:var(--p)">0</b></div><div><span>${JT('Жиры')}</span><b class="num" id="pf" style="color:var(--f)">0</b></div><div><span>${JT('Углеводы')}</span><b class="num" id="pc" style="color:var(--c)">0</b></div></div></section>
     ${dayPicker(sh, 'pdate')}
-    <div class="list form"><div class="row"><label for="tIn">Когда ел</label><input id="tIn" type="time" data-in="time" value="${sh.time}"></div></div>
+    <div class="list form"><div class="row"><label for="tIn">${JT('Когда ел')}</label><input id="tIn" type="time" data-in="time" value="${sh.time}"></div></div>
     <div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr));height:36px">${seg}</div>
-    ${sh.entryId ? '<button class="danger" data-act="delentry">Удалить запись</button>' : ''}
+    ${sh.entryId ? ('<button class="danger" data-act="delentry">'+JT('Удалить запись')+'</button>') : ''}
   </div>
-  <div class="bottom">${fastState() && !sh.entryId && S.day === dayKey() ? `<span class="num" style="font-size:13px;text-align:center;color:var(--indigo);font-weight:600">Идёт голодание: ${hm(fastState().el)} из ${fastState().target} ч — спрошу, прерывать ли</span>` : ''}<span class="muted num" id="pleft" style="font-size:13px;text-align:center"></span>
-    <button class="primary" data-act="save">${sh.entryId ? 'Сохранить' : `Добавить ${MEALS[sh.meal].to}`}</button></div>`;
+  <div class="bottom">${fastState() && !sh.entryId && S.day === dayKey() ? `<span class="num" style="font-size:13px;text-align:center;color:var(--indigo);font-weight:600">${JT('Идёт голодание')}: ${hm(fastState().el)} ${JT('из')} ${fastState().target} ${JT('ч — спрошу, прерывать ли')}</span>` : ''}<span class="muted num" id="pleft" style="font-size:13px;text-align:center"></span>
+    <button class="primary" data-act="save">${sh.entryId ? JT('Сохранить') : `${JT('Добавить')} ${MEALS[sh.meal].to}`}</button></div>`;
 }
 function updateProduct() {
   const sh = top(); if (!sh || sh.type !== 'product') return;
   const g = gNum(sh.grams) || 0, v = per(sh.food, g);
   $('#pk').textContent = fmt(v.kcal);
-  $('#pp').textContent = r1(v.protein) + ' г'; $('#pf').textContent = r1(v.fat) + ' г'; $('#pc').textContent = r1(v.carbs) + ' г';
+  $('#pp').textContent = r1(v.protein) + (' '+JT('г')); $('#pf').textContent = r1(v.fat) + (' '+JT('г')); $('#pc').textContent = r1(v.carbs) + (' '+JT('г'));
   const left = budget().remaining - v.kcal + (sh.oldKcal || 0);
-  $('#pleft').textContent = left >= 0 ? `После этого останется ${fmt(left)} ккал` : `Будет ${fmt(-left)} ккал сверх бюджета`;
+  $('#pleft').textContent = left >= 0 ? `${JT('После этого останется')} ${fmt(left)} ${JT('ккал')}` : `${JT('Будет')} ${fmt(-left)} ${JT('ккал сверх бюджета')}`;
   document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', Number(c.dataset.g) === g));
 }
 function dayPicker(sh, act) {
   const t = dayKey(), y = addDays(t, -1), d = sh.date;
-  const lbl = d === t ? 'Сегодня' : d === y ? 'Вчера' : parseDay(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-  return `<div class="list form"><div class="row"><label for="dIn">День</label><span class="dpick">
-    <button type="button" class="chip ${d === y ? 'on' : ''}" data-act="${act}" data-v="${y}">Вчера</button><button type="button" class="chip ${d === t ? 'on' : ''}" data-act="${act}" data-v="${t}">Сегодня</button>
-    <input id="dIn" type="date" data-in="${act}" value="${d}" max="${t}" aria-label="День: ${lbl}"></span></div></div>`;
+  const lbl = d === t ? JT('Сегодня') : d === y ? JT('Вчера') : parseDay(d).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' });
+  return `<div class="list form"><div class="row"><label for="dIn">${JT('День')}</label><span class="dpick">
+    <button type="button" class="chip ${d === y ? 'on' : ''}" data-act="${act}" data-v="${y}">${JT('Вчера')}</button><button type="button" class="chip ${d === t ? 'on' : ''}" data-act="${act}" data-v="${t}">${JT('Сегодня')}</button>
+    <input id="dIn" type="date" data-in="${act}" value="${d}" max="${t}" aria-label="${JT('День')}: ${lbl}"></span></div></div>`;
 }
 const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 function defaultTime(meal, day = S.day) { if (day === dayKey()) return hhmm(Date.now()); const [h, m] = MEAL_HOUR[meal] || [12, 0]; return `${pad(h)}:${pad(m)}`; }
@@ -1973,14 +1974,14 @@ async function openProduct(food, opts = {}, replace = false) {
 function sheetCustom(sh) {
   const inp = (name, label, type = 'number', ph = '0', v = '') => `<div class="row"><label for="c_${name}">${label}</label><input id="c_${name}" name="${name}" type="${type}" ${type === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} placeholder="${ph}" value="${esc(v)}"></div>`;
   return `<form class="inner" data-form="custom">
-    <div class="nav"><button type="button" class="link l" data-act="back">Отмена</button><div class="ttl">Новый продукт</div><button class="link b r" type="submit">Сохранить</button></div>
-    ${sh.barcode ? `<p class="foot">Штрихкод ${esc(sh.barcode)} не найден. Перепиши значения с этикетки — в следующий раз продукт найдётся сразу.</p>` : ''}
-    <div class="list form"><div class="row"><label class="sr" for="c_name">Название</label><input id="c_name" class="left" name="name" type="text" placeholder="Название" required value="${esc(sh.name || '')}"></div>
-      <div class="row"><label class="sr" for="c_brand">Бренд</label><input id="c_brand" class="left" name="brand" type="text" placeholder="Бренд (необязательно)"></div></div>
-    <div class="caption">На 100 г</div>
-    <div class="list form">${inp('kcal', 'Калории, ккал')}${inp('protein', 'Белки, г')}${inp('fat', 'Жиры, г')}${inp('carbs', 'Углеводы, г')}</div>
-    <div class="caption">Порция</div>
-    <div class="list form">${inp('serving_g', 'Вес порции, г', 'number', '—')}${inp('serving_label', 'Название порции', 'text', 'напр. 1 шт')}${inp('barcode', 'Штрихкод', 'text', '—', sh.barcode || '')}</div>
+    <div class="nav"><button type="button" class="link l" data-act="back">${JT('Отмена')}</button><div class="ttl">${JT('Новый продукт')}</div><button class="link b r" type="submit">${JT('Сохранить')}</button></div>
+    ${sh.barcode ? `<p class="foot">${JT('Штрихкод')} ${esc(sh.barcode)} ${JT('не найден. Перепиши значения с этикетки — в следующий раз продукт найдётся сразу.')}</p>` : ''}
+    <div class="list form"><div class="row"><label class="sr" for="c_name">${JT('Название')}</label><input id="c_name" class="left" name="name" type="text" placeholder="${JT('Название')}" required value="${esc(sh.name || '')}"></div>
+      <div class="row"><label class="sr" for="c_brand">${JT('Бренд')}</label><input id="c_brand" class="left" name="brand" type="text" placeholder="${JT('Бренд (необязательно)')}"></div></div>
+    <div class="caption">${JT('На 100 г')}</div>
+    <div class="list form">${inp('kcal', JT('Калории, ккал'))}${inp('protein', JT('Белки, г'))}${inp('fat', JT('Жиры, г'))}${inp('carbs', JT('Углеводы, г'))}</div>
+    <div class="caption">${JT('Порция')}</div>
+    <div class="list form">${inp('serving_g', JT('Вес порции, г'), 'number', '—')}${inp('serving_label', JT('Название порции'), 'text', JT('напр. 1 шт'))}${inp('barcode', JT('Штрихкод'), 'text', '—', sh.barcode || '')}</div>
   </form>`;
 }
 
@@ -1988,12 +1989,12 @@ function sheetCustom(sh) {
 let scan = null;
 function sheetScan() {
   return `<div class="inner">
-    <div class="nav"><button class="link l" data-act="back">Закрыть</button><div class="ttl">Штрихкод</div><span></span></div>
+    <div class="nav"><button class="link l" data-act="back">${JT('Закрыть')}</button><div class="ttl">${JT('Штрихкод')}</div><span></span></div>
     <div class="cam"><video id="scanVideo" playsinline muted autoplay></video><div class="frame"></div><div class="line"></div></div>
-    <p class="muted" id="scanMsg" style="text-align:center;margin:0">Наведи камеру на штрихкод</p>
-    <label class="mphadd" for="bcPhoto" style="justify-content:center">${I.camera}<span>Выбрать фото из галереи</span></label>
+    <p class="muted" id="scanMsg" style="text-align:center;margin:0">${JT('Наведи камеру на штрихкод')}</p>
+    <label class="mphadd" for="bcPhoto" style="justify-content:center">${I.camera}<span>${JT('Выбрать фото из галереи')}</span></label>
     <input id="bcPhoto" class="sr" type="file" accept="image/*" data-ch="bcphoto">
-    <form class="search" data-form="code"><label><span class="sr">Код вручную</span><input name="code" inputmode="numeric" placeholder="Или введи цифры кода" autocomplete="off"></label><button class="scanbtn" type="submit" aria-label="Найти" style="width:auto;padding:0 14px;color:#fff;font-weight:600">Найти</button></form>
+    <form class="search" data-form="code"><label><span class="sr">${JT('Код вручную')}</span><input name="code" inputmode="numeric" placeholder="${JT('Или введи цифры кода')}" autocomplete="off"></label><button class="scanbtn" type="submit" aria-label="${JT('Найти')}" style="width:auto;padding:0 14px;color:#fff;font-weight:600">${JT('Найти')}</button></form>
   </div>`;
 }
 async function startScan() {
@@ -2014,16 +2015,16 @@ async function startScan() {
       };
       tick();
     } else {
-      msg.textContent = 'Загружаю сканер…';
+      msg.textContent = JT('Загружаю сканер…');
       const { BrowserMultiFormatReader } = await import(ZXING);
       if (myScan.stop) return;
       const reader = new BrowserMultiFormatReader();
       myScan.controls = await reader.decodeFromStream(stream, video, (res) => { if (res && !myScan.stop) onCode(res.getText()); });
-      msg.textContent = 'Наведи камеру на штрихкод';
+      msg.textContent = JT('Наведи камеру на штрихкод');
     }
   } catch (e) {
     console.error(e);
-    if (msg) msg.textContent = 'Нет доступа к камере. Разреши камеру в настройках Safari или введи код вручную.';
+    if (msg) msg.textContent = JT('Нет доступа к камере. Разреши камеру в настройках Safari или введи код вручную.');
   }
 }
 function stopScan() {
@@ -2056,7 +2057,7 @@ async function onCode(code) {
   code = String(code).replace(/\D/g, '');
   if (!code) return;
   navigator.vibrate?.(40);
-  const msg = $('#scanMsg'); if (msg) msg.textContent = `Код ${code} — ищу…`;
+  const msg = $('#scanMsg'); if (msg) msg.textContent = `${JT('Код')} ${code} — ${JT('ищу…')}`;
   try {
     const own = await sb.from('kaloria_foods').select('*').eq('barcode', code).limit(1);
     if (own.data?.length) return openProduct(own.data[0], {}, true);
@@ -2107,12 +2108,12 @@ const actions = {
         S.P.activity[d] = { kcal: row.active_kcal, steps: row.steps };
       }
     } catch (e) { el.disabled = false; throw e; }
-    await loadDay(); closeAll(); toast(`Сохранено: ${n} ${plural(n, 'показатель', 'показателя', 'показателей')}`);
+    await loadDay(); closeAll(); toast(`${JT('Сохранено')}: ${n} ${plural(n, JT('показатель'), JT('показателя'), JT('показателей'))}`);
   },
   async review() {
     S.stats.review = { busy: true }; render();
-    try { const text = await makeReview(); S.stats.review = text ? { text } : { err: 'Пустой ответ — попробуй ещё раз.' }; }
-    catch (e) { S.stats.review = { err: e.message || 'Не получилось сделать разбор.' }; }
+    try { const text = await makeReview(); S.stats.review = text ? { text } : { err: JT('Пустой ответ — попробуй ещё раз.') }; }
+    catch (e) { S.stats.review = { err: e.message || JT('Не получилось сделать разбор.') }; }
     if (S.tab === 'stats') render();
   },
   async mcheck(el) { const D = morningLog(curMorningKey()); D.checks[el.dataset.k] = !D.checks[el.dataset.k]; render(); await saveMorning(); },
@@ -2145,13 +2146,13 @@ const actions = {
     const M = S.P.morning, id = el.dataset.ex; M.active = [...(M.active || DEFAULT_ACTIVE)];
     if (M.active.includes(id)) { if (M.active.length > 1) M.active = M.active.filter((x) => x !== id); }
     else { M.active.push(id); M.levels[id] ??= START_LEVEL; }
-    render(); await saveMorning(); toast(M.active.includes(id) ? 'Добавлено — появится завтра утром' : 'Убрано с завтрашнего дня');
+    render(); await saveMorning(); toast(M.active.includes(id) ? JT('Добавлено — появится завтра утром') : JT('Убрано с завтрашнего дня'));
   },
   async mdeload() { S.P.morning.deload = !S.P.morning.deload; render(); await saveMorning(); },
   async mlvl(el) { const M = S.P.morning, id = el.dataset.ex; M.levels[id] = Math.max(1, Math.min(35, (M.levels[id] ?? START_LEVEL) + Number(el.dataset.d))); render(); await saveMorning(); },
 
   sync() {
-    if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return toast('Синхронизация с Apple Watch запускается на iPhone');
+    if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return toast(JT('Синхронизация с Apple Watch запускается на iPhone'));
     S.syncAt = Date.now(); // после возврата из Shortcuts приложение само перечитает день
     location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.shortcut_name || 'Activity')}`;
   },
@@ -2171,11 +2172,11 @@ const actions = {
   async pickoff(el) { try { openProduct(await cacheFood(top().off[el.dataset.i])); } catch (e) { fail(e); } },
   async quick(el) {
     const sh = top(), f = sh.list[el.dataset.i];
-    try { const r = await addWithFast(f, defaultGrams(f), sh.meal); if (!r) return; toast(`${f.name} · ${fmt(r.k)} ккал${r.note}`); refreshAddHeader(); } catch (e) { fail(e); }
+    try { const r = await addWithFast(f, defaultGrams(f), sh.meal); if (!r) return; toast(`${f.name} · ${fmt(r.k)} ${JT('ккал')}${r.note}`); refreshAddHeader(); } catch (e) { fail(e); }
   },
   async quickoff(el) {
     const sh = top();
-    try { const f = await cacheFood(sh.off[el.dataset.i]); const r = await addWithFast(f, defaultGrams(f), sh.meal); if (!r) return; toast(`${f.name} · ${fmt(r.k)} ккал${r.note}`); refreshAddHeader(); } catch (e) { fail(e); }
+    try { const f = await cacheFood(sh.off[el.dataset.i]); const r = await addWithFast(f, defaultGrams(f), sh.meal); if (!r) return; toast(`${f.name} · ${fmt(r.k)} ${JT('ккал')}${r.note}`); refreshAddHeader(); } catch (e) { fail(e); }
   },
   async offsearch() {
     const sh = top(); sh.off = 'loading'; renderAddList();
@@ -2187,29 +2188,29 @@ const actions = {
   meal(el) {
     const sh = top(); sh.meal = el.dataset.meal;
     document.querySelectorAll('[data-act="meal"]').forEach((b) => b.classList.toggle('on', b.dataset.meal === sh.meal));
-    if (!sh.entryId) $('[data-act="save"]').textContent = `Добавить ${MEALS[sh.meal].to}`;
+    if (!sh.entryId) $('[data-act="save"]').textContent = `${JT('Добавить')} ${MEALS[sh.meal].to}`;
   },
   async fav(el) {
     const sh = top(); sh.fav = !sh.fav;
     el.innerHTML = I.star(sh.fav); el.setAttribute('aria-pressed', sh.fav);
     const r = sh.fav ? await sb.from('kaloria_favorites').insert({ user_id: S.user.id, food_id: sh.food.id })
       : await sb.from('kaloria_favorites').delete().eq('food_id', sh.food.id);
-    if (r.error) fail(r.error); else toast(sh.fav ? 'В избранном' : 'Убрано из избранного');
+    if (r.error) fail(r.error); else toast(sh.fav ? JT('В избранном') : JT('Убрано из избранного'));
   },
   async save(el) {
     const sh = top(), g = gNum(sh.grams);
-    if (!(g > 0)) return toast('Укажи вес порции');
+    if (!(g > 0)) return toast(JT('Укажи вес порции'));
     el.disabled = true;
     try {
       if (sh.entryId) {
         const v = per(sh.food, g);
         const { error } = await sb.from('kaloria_entries').update({ grams: g, meal: sh.meal, kcal: round1(v.kcal), protein: round1(v.protein), fat: round1(v.fat), carbs: round1(v.carbs), day: sh.date || S.day, ...(timeTs(sh.time, sh.date) ? { created_at: new Date(timeTs(sh.time, sh.date)).toISOString() } : {}) }).eq('id', sh.entryId);
         if (error) throw error;
-        await loadDay(); closeAll(); toast(sh.date && sh.date !== S.day ? `Перенесено на ${parseDay(sh.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}` : 'Сохранено');
+        await loadDay(); closeAll(); toast(sh.date && sh.date !== S.day ? `${JT('Перенесено на')} ${parseDay(sh.date).toLocaleDateString(JK.loc, { day: 'numeric', month: 'long' })}` : JT('Сохранено'));
       } else {
         const r = await addWithFast(sh.food, g, sh.meal, timeTs(sh.time, sh.date), sh.date || S.day);
         if (!r) { el.disabled = false; return; }
-        toast(`Добавлено · ${fmt(r.k)} ккал${r.note}`);
+        toast(`${JT('Добавлено')} · ${fmt(r.k)} ${JT('ккал')}${r.note}`);
         const below = S.stack[S.stack.length - 2];
         if (below?.type === 'add') { below.meal = sh.meal; pop(); } else closeAll();
       }
@@ -2219,19 +2220,19 @@ const actions = {
     const sh = top();
     const { error } = await sb.from('kaloria_entries').delete().eq('id', sh.entryId);
     if (error) return fail(error);
-    await loadDay(); closeAll(); toast('Запись удалена');
+    await loadDay(); closeAll(); toast(JT('Запись удалена'));
   },
   async fasting() { await loadFastHistory(); push({ type: 'fasting' }); },
-  async fastauto() { const v = !FA.autoOn(); const { error } = await sb.from('kaloria_settings').update({ fast_auto: v }).eq('user_id', S.user.id); if (error) throw error; S.settings.fast_auto = v; await autoFastCheck(); await loadFastHistory(); renderSheet(false); render(); toast(v ? `Автостарт в ${FA.autoTime()} включён` : 'Автостарт выключен'); },
+  async fastauto() { const v = !FA.autoOn(); const { error } = await sb.from('kaloria_settings').update({ fast_auto: v }).eq('user_id', S.user.id); if (error) throw error; S.settings.fast_auto = v; await autoFastCheck(); await loadFastHistory(); renderSheet(false); render(); toast(v ? `${JT('Автостарт в')} ${FA.autoTime()} ${JT('включён')}` : JT('Автостарт выключен')); },
   async faststart(el) {
     await startFast(el.dataset.at ? Number(el.dataset.at) : Date.now());
-    renderSheet(false); render(); toast(`Голодание ${protoName(S.fast.target_h)} началось`);
+    renderSheet(false); render(); toast(`${JT('Голодание')} ${protoName(S.fast.target_h)} ${JT('началось')}`);
   },
   async fastend() {
     const f = fastState(), ms = await endFast();
-    closeAll(); toast(ms >= f.tgt ? `Готово: ${dur(ms)}. Цель достигнута` : `Закончено: ${dur(ms)}`);
+    closeAll(); toast(ms >= f.tgt ? `${JT('Готово')}: ${dur(ms)}. ${JT('Цель достигнута')}` : `${JT('Закончено')}: ${dur(ms)}`);
   },
-  async fastcancel() { const { error } = await sb.from('kaloria_fasts').delete().eq('id', S.fast.id); if (error) throw error; S.fast = null; closeAll(); toast('Голодание отменено'); },
+  async fastcancel() { const { error } = await sb.from('kaloria_fasts').delete().eq('id', S.fast.id); if (error) throw error; S.fast = null; closeAll(); toast(JT('Голодание отменено')); },
   async proto(el) {
     const h = Number(el.dataset.h);
     const { error } = await sb.from('kaloria_settings').update({ fast_target: h }).eq('user_id', S.user.id); if (error) throw error;
@@ -2247,15 +2248,15 @@ const actions = {
     dictStop();
     const text = ($('#exText')?.value || S.exText || '').trim(); S.exText = text;
     const err = $('#exErr'); if (err) err.innerHTML = '';
-    if (text.length < 3) return toast('Опиши упражнение хотя бы парой слов');
+    if (text.length < 3) return toast(JT('Опиши упражнение хотя бы парой слов'));
     const M = S.P.morning;
-    el.disabled = true; el.textContent = 'Разбираю…';
+    el.disabled = true; el.textContent = JT('Разбираю…');
     const base = EX_BASE.map((ex) => ({ id: ex.id, names: ex.names })).concat(customEX(M).map((ex) => ({ id: ex.id, names: ex.names })));
     const { data, error } = await sb.functions.invoke('kaloria-coach', { body: { mode: 'exercise', text, base } });
-    el.disabled = false; el.textContent = 'Добавить';
+    el.disabled = false; el.textContent = JT('Добавить');
     let msg = '';
-    if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= 'Не получилось разобрать. Попробуй ещё раз.'; }
-    else if (!data?.match && !data?.name) msg = data?.unclear || 'Не понял, что это за упражнение. Опиши движение подробнее.';
+    if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= JT('Не получилось разобрать. Попробуй ещё раз.'); }
+    else if (!data?.match && !data?.name) msg = data?.unclear || JT('Не понял, что это за упражнение. Опиши движение подробнее.');
     if (msg) { const e2 = $('#exErr'); if (e2) e2.innerHTML = `<p class="foot" style="color:var(--orange)">${esc(msg)}</p>`; return; }
     M.active = [...(M.active || DEFAULT_ACTIVE)];
     let id = data.match && exAll().some((x) => x.id === data.match) ? data.match : null;
@@ -2264,22 +2265,22 @@ const actions = {
       M.custom = [...(M.custom || []), { id, name: data.name, names: data.names, names_en: data.names_en, tips: data.tips, perLeg: false, unit: data.unit, mult: data.mult }];
     }
     const nm = exAll().find((x) => x.id === id).names[0];
-    if (M.active.includes(id)) { S.exText = ''; render(); return toast(`«${nm}» уже в рутине`); }
+    if (M.active.includes(id)) { S.exText = ''; render(); return toast(`«${nm}» ${JT('уже в рутине')}`); }
     M.active.push(id); M.levels[id] ??= START_LEVEL; M.variants[id] ??= 0;
-    S.exText = ''; render(); await saveMorning(); toast(`${data.match ? 'Из базы' : 'Новое'}: «${nm}» — появится завтра утром`);
+    S.exText = ''; render(); await saveMorning(); toast(`${data.match ? JT('Из базы') : JT('Новое')}: «${nm}» — ${JT('появится завтра утром')}`);
   },
   async estimate(el) {
     dictStop(); const sh = top(); const text = ($('#mText')?.value || sh.text || '').trim(); sh.text = text;
     const images = sh.photos || [];
-    if (text.length < 4 && !images.length) return toast('Опиши, что ты ел, или добавь фото');
-    el.disabled = true; el.textContent = 'Считаю…';
+    if (text.length < 4 && !images.length) return toast(JT('Опиши, что ты ел, или добавь фото'));
+    el.disabled = true; el.textContent = JT('Считаю…');
     const err = $('#mErr');
     const { data, error } = await sb.functions.invoke('kaloria-estimate', { body: { text, images } });
     if (top() !== sh) return;
     let msg = '';
-    if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= 'Не получилось посчитать. Попробуй ещё раз.'; }
-    else if (!data?.items?.length) msg = data?.unclear || 'Не получилось разобрать описание. Назови блюда и количество.';
-    if (msg) { el.disabled = false; el.textContent = 'Посчитать'; if (err) err.innerHTML = `<p class="foot" style="color:var(--orange)">${esc(msg)}</p>`; return; }
+    if (error) { try { msg = (await error.context?.json())?.message; } catch {} msg ||= JT('Не получилось посчитать. Попробуй ещё раз.'); }
+    else if (!data?.items?.length) msg = data?.unclear || JT('Не получилось разобрать описание. Назови блюда и количество.');
+    if (msg) { el.disabled = false; el.textContent = JT('Посчитать'); if (err) err.innerHTML = `<p class="foot" style="color:var(--orange)">${esc(msg)}</p>`; return; }
     if (sh.meal) data.items.forEach((x) => { x.meal = sh.meal; });
     Object.assign(sh, { items: data.items, unclear: data.unclear || '', stage: 'result' }); renderSheet(false);
   },
@@ -2298,7 +2299,7 @@ const actions = {
     const { error } = await sb.from('kaloria_entries').insert(rows);
     if (error) { el.disabled = false; throw error; }
     await loadDay();
-    closeAll(); toast(`Добавлено ≈ ${fmt(rows.reduce((t, x) => t + x.kcal, 0))} ккал`);
+    closeAll(); toast(`${JT('Добавлено')} ≈ ${fmt(rows.reduce((t, x) => t + x.kcal, 0))} ${JT('ккал')}`);
   },
   async range(el) { S.stats.range = Number(el.dataset.n); S.stats.days = null; render(); await loadTab(); },
   async token() {
@@ -2306,16 +2307,16 @@ const actions = {
     await sb.from('kaloria_tokens').delete().eq('user_id', S.user.id);
     const { error } = await sb.from('kaloria_tokens').insert({ token: t, user_id: S.user.id });
     if (error) return fail(error);
-    S.token = t; render(); toast('Токен создан');
+    S.token = t; render(); toast(JT('Токен создан'));
   },
   async copy(el) {
     const v = { token: S.token, url: SUPABASE_URL + '/rest/v1/rpc/kaloria_ingest_activity', anon: SUPABASE_ANON_KEY }[el.dataset.key];
-    try { await navigator.clipboard.writeText(v); toast('Скопировано'); } catch { prompt('Скопируй вручную:', v); }
+    try { await navigator.clipboard.writeText(v); toast(JT('Скопировано')); } catch { prompt(JT('Скопируй вручную:'), v); }
   },
   async logout() { await sb.auth.signOut({ scope: 'local' }); },
   async whoopconnect() { try { const { url } = await whoopCall('start'); location.href = url; } catch (e) { toast(e.message); } },
-  async whoopsync() { toast('Синхронизирую Whoop…'); try { const r = await whoopCall('sync', { days: 14 }); S.whoop = await whoopCall('status'); await loadExtras(); S.bal = undefined; S.habE = undefined; render(); toast(`Whoop: ${r.days} дн. обновлено`); } catch (e) { if (whoopReauth(e.message)) { S.whoop = { ...S.whoop, last_error: e.message }; render(); return toast('Доступ к Whoop истёк — нажми «Переподключить»'); } toast(e.message); } },
-  async whoopoff() { if (!confirm('Отключить Whoop? Уже загруженные данные останутся.')) return; try { await whoopCall('disconnect'); S.whoop = await whoopCall('status'); render(); } catch (e) { toast(e.message); } },
+  async whoopsync() { toast(JT('Синхронизирую Whoop…')); try { const r = await whoopCall('sync', { days: 14 }); S.whoop = await whoopCall('status'); await loadExtras(); S.bal = undefined; S.habE = undefined; render(); toast(`Whoop: ${r.days} ${JT('дн. обновлено')}`); } catch (e) { if (whoopReauth(e.message)) { S.whoop = { ...S.whoop, last_error: e.message }; render(); return toast(JT('Доступ к Whoop истёк — нажми «Переподключить»')); } toast(e.message); } },
+  async whoopoff() { if (!confirm(JT('Отключить Whoop? Уже загруженные данные останутся.'))) return; try { await whoopCall('disconnect'); S.whoop = await whoopCall('status'); render(); } catch (e) { toast(e.message); } },
   pdate(el) { const sh = top(); sh.date = el.dataset.v; renderSheet(false); },
   mdate(el) { const sh = top(); sh.date = el.dataset.v; renderSheet(false); },
   daysbase() { const sh = top(); sh.tab = 'recent'; document.querySelectorAll('#addseg button').forEach((b) => { const on = b.dataset.tab === 'recent'; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); renderAddList(); },
@@ -2323,7 +2324,7 @@ const actions = {
     const v = Number(el.dataset.v); el.disabled = true;
     const { error } = await sb.from('kaloria_settings').update({ kcal_limit: v, updated_at: new Date().toISOString() }).eq('user_id', S.user.id);
     if (error) { el.disabled = false; return fail(error); }
-    S.settings.kcal_limit = v; S.calib = undefined; S.bal = undefined; render(); toast(`Лимит ${fmt(v)} ккал`);
+    S.settings.kcal_limit = v; S.calib = undefined; S.bal = undefined; render(); toast(`${JT('Лимит')} ${fmt(v)} ${JT('ккал')}`);
   },
   async actreset(el) {
     const sh = top(), f = el.dataset.f; if (!sh?.cur) return;
@@ -2331,7 +2332,7 @@ const actions = {
     const { error } = await sb.from('kaloria_activity').update({ ...patch, source: 'manual', updated_at: new Date().toISOString() }).eq('user_id', S.user.id).eq('day', sh.day);
     if (error) return fail(error);
     Object.assign(sh.cur, patch); renderSheet(false);
-    toast('Следующая синхронизация с Apple Watch обновит ' + (f === 'kcal' ? 'калории' : 'шаги'));
+    toast((JT('Следующая синхронизация с Apple Watch обновит')+' ') + (f === 'kcal' ? JT('калории') : JT('шаги')));
   },
   mplan(el) { S.mplan = S.mplan === el.dataset.ex ? null : el.dataset.ex; render(); },
   async mpl(el) {
@@ -2345,14 +2346,14 @@ const actions = {
     const D = morningLog(curMorningKey()); if (!D || Object.keys(D.res || {}).length) return;
     D.deload = false;
     for (const ex of exAll()) { const pl = D.plan?.[ex.id]; if (pl && !pl.custom) Object.assign(pl, planFor(ex, pl.level, false)); }
-    render(); toast('Обычный день: полный объём'); await saveMorning();
+    render(); toast(JT('Обычный день: полный объём')); await saveMorning();
   },
 };
 Object.assign(actions, gymActions);
 function refreshAddHeader() {
   const sh = top(); if (sh?.type !== 'add') return;
   const kc = S.entries.filter((e) => e.meal === sh.meal).reduce((t, e) => t + Number(e.kcal), 0);
-  const small = $('.nav .ttl small'); if (small) small.textContent = `${fmt(kc)} ккал добавлено`;
+  const small = $('.nav .ttl small'); if (small) small.textContent = `${fmt(kc)} ${JT('ккал добавлено')}`;
   const ttl = $('.nav .ttl'); if (ttl?.firstChild) ttl.firstChild.textContent = MEALS[sh.meal].name;
 }
 
@@ -2376,24 +2377,24 @@ document.addEventListener('input', (ev) => {
     const sh = top(), i = Number(ev.target.dataset.i), g = Number(String(ev.target.value).replace(',', '.'));
     if (!Number.isFinite(g)) return; sh.items[i].grams = Math.max(0, g);
     $('#mk' + i).textContent = fmt(sh.items[i].kcal * sh.items[i].grams / 100);
-    $('#mTotal').textContent = `Итого ≈ ${fmt(sh.items.reduce((t, x) => t + x.kcal * x.grams / 100, 0))} ккал`;
+    $('#mTotal').textContent = `${JT('Итого')} ≈ ${fmt(sh.items.reduce((t, x) => t + x.kcal * x.grams / 100, 0))} ${JT('ккал')}`;
   }
 });
 document.addEventListener('change', async (ev) => {
   if (ev.target.dataset?.ch === 'gkg') { await onGymKg(ev.target); return; }
   if (ev.target.dataset?.ch === 'bcphoto') {
     const f = ev.target.files?.[0]; if (!f) return;
-    stopScan(); const msg = $('#scanMsg'); if (msg) msg.textContent = 'Ищу штрихкод на фото…';
+    stopScan(); const msg = $('#scanMsg'); if (msg) msg.textContent = JT('Ищу штрихкод на фото…');
     let code = null; try { code = await decodeImage(f); } catch (e) { console.warn(e); }
     ev.target.value = '';
     if (code) return onCode(code);
-    if (msg) msg.textContent = 'На фото не нашёл штрихкод. Нужен резкий снимок крупным планом — или введи цифры вручную.';
+    if (msg) msg.textContent = JT('На фото не нашёл штрихкод. Нужен резкий снимок крупным планом — или введи цифры вручную.');
     return;
   }
   if (ev.target.dataset?.ch === 'addphoto') {
     const add = top(); const files = [...(ev.target.files || [])].slice(0, 4); ev.target.value = '';
     if (!files.length || add?.type !== 'add') return;
-    const photos = []; try { for (const f of files) photos.push(await shrinkImage(f, 1280)); } catch { return toast('Не получилось прочитать фото'); }
+    const photos = []; try { for (const f of files) photos.push(await shrinkImage(f, 1280)); } catch { return toast(JT('Не получилось прочитать фото')); }
     push({ type: 'missed', text: '', photos, meal: add.meal, date: S.day });
     $('[data-act="estimate"]')?.click();
     return;
@@ -2401,7 +2402,7 @@ document.addEventListener('change', async (ev) => {
   if (ev.target.dataset?.ch === 'mphoto') {
     const sh = top(); if (!sh) return; sh.text = $('#mText')?.value ?? sh.text; sh.photos ||= [];
     const files = [...ev.target.files].slice(0, 4 - sh.photos.length);
-    try { for (const f of files) sh.photos.push(await shrinkImage(f, 1280)); } catch { toast('Не получилось прочитать фото'); }
+    try { for (const f of files) sh.photos.push(await shrinkImage(f, 1280)); } catch { toast(JT('Не получилось прочитать фото')); }
     renderSheet(false); return;
   }
   if (ev.target.dataset?.ch === 'dev') {
@@ -2418,9 +2419,9 @@ document.addEventListener('change', async (ev) => {
     try {
       const image = await shrinkImage(file);
       const { data, error } = await sb.functions.invoke('kaloria-estimate', { body: { mode: 'shot', image, today: dayKey() } });
-      if (error) { let m = ''; try { m = (await error.context?.json())?.message; } catch {} throw new Error(m || 'Не получилось распознать. Попробуй другой скриншот.'); }
+      if (error) { let m = ''; try { m = (await error.context?.json())?.message; } catch {} throw new Error(m || JT('Не получилось распознать. Попробуй другой скриншот.')); }
       if (top() !== sh) return;
-      if (data.active_kcal == null && data.steps == null && data.weight_kg == null && data.total_kcal == null) sh.err = 'Не нашёл на скриншоте калорий, шагов или веса. Попробуй экран с дневной сводкой.';
+      if (data.active_kcal == null && data.steps == null && data.weight_kg == null && data.total_kcal == null) sh.err = JT('Не нашёл на скриншоте калорий, шагов или веса. Попробуй экран с дневной сводкой.');
       else { sh.res = data; if (data.date && data.date !== sh.day) { sh.busy = false; await openActivity(data.date); sh.res = data; } }
     } catch (e) { sh.err = e.message; }
     sh.busy = false; if (top() === sh) renderSheet(false);
@@ -2430,42 +2431,42 @@ document.addEventListener('change', async (ev) => {
     const [d, t] = ev.target.value.split('T'); if (!d || !t || !S.fast) return;
     const [y, mo, da] = d.split('-').map(Number), [hh, mi] = t.split(':').map(Number);
     const h = Math.round((new Date(y, mo - 1, da, hh, mi).getTime() - Date.parse(S.fast.started_at)) / 3600e3);
-    if (!(h >= 10 && h <= 23)) return toast('Голодание — от 10 до 23 часов');
+    if (!(h >= 10 && h <= 23)) return toast(JT('Голодание — от 10 до 23 часов'));
     const { error } = await sb.from('kaloria_fasts').update({ target_h: h }).eq('id', S.fast.id);
     if (error) return fail(error);
-    S.fast.target_h = h; renderSheet(false); render(); toast(`Цель: ${h} ч`);
+    S.fast.target_h = h; renderSheet(false); render(); toast(`${JT('Цель')}: ${h} ${JT('ч')}`);
     return;
   }
   if (ev.target.dataset?.ch === 'fauto') {
     const v = ev.target.value; if (!/^\d{1,2}:\d{2}$/.test(v)) return;
     const { error } = await sb.from('kaloria_settings').update({ fast_auto_time: v }).eq('user_id', S.user.id);
     if (error) return fail(error);
-    S.settings.fast_auto_time = v; S.autoChecked = null; renderSheet(false); render(); toast(`Автостарт в ${v}`);
+    S.settings.fast_auto_time = v; S.autoChecked = null; renderSheet(false); render(); toast(`${JT('Автостарт в')} ${v}`);
     return;
   }
   if (ev.target.dataset?.ch === 'fstart') {
     const [d, t] = ev.target.value.split('T'); if (!d || !t) return;
     const [y, mo, da] = d.split('-').map(Number), [h, mi] = t.split(':').map(Number);
     const ts = new Date(y, mo - 1, da, h, mi).getTime();
-    if (!(ts <= Date.now() && ts > Date.now() - 48 * 3600e3)) return toast('Начало — в пределах последних 48 часов');
+    if (!(ts <= Date.now() && ts > Date.now() - 48 * 3600e3)) return toast(JT('Начало — в пределах последних 48 часов'));
     const { error } = await sb.from('kaloria_fasts').update({ started_at: new Date(ts).toISOString() }).eq('id', S.fast.id);
     if (error) return fail(error);
-    S.fast.started_at = new Date(ts).toISOString(); renderSheet(false); render(); toast('Начало изменено');
+    S.fast.started_at = new Date(ts).toISOString(); renderSheet(false); render(); toast(JT('Начало изменено'));
     return;
   }
   if (ev.target.dataset?.ch === 'ntime') {
     const n = { ...NOTIFY_DEF, ...(S.settings.notify || {}) }; n[ev.target.name] = { ...n[ev.target.name], at: ev.target.value || n[ev.target.name].at };
-    try { await saveNotify(n); toast('Сохранено'); } catch (e) { fail(e); }
+    try { await saveNotify(n); toast(JT('Сохранено')); } catch (e) { fail(e); }
     return;
   }
   if (ev.target.dataset?.ch !== 'setting') return;
   const name = ev.target.name, raw = ev.target.value;
   const val = name === 'shortcut_name' ? raw.trim() : name === 'goal_date' ? (raw || null) : name === 'goal_kg' ? (raw.trim() ? Math.round(Number(raw.replace(',', '.')) * 10) / 10 : null) : Math.round(Number(raw));
-  if (!['shortcut_name', 'goal_date'].includes(name) && val !== null && !(val >= 0)) return toast('Неверное значение');
-  if (name === 'goal_kg' && val !== null && (val < 30 || val > 300)) return toast('Вес цели — от 30 до 300 кг');
+  if (!['shortcut_name', 'goal_date'].includes(name) && val !== null && !(val >= 0)) return toast(JT('Неверное значение'));
+  if (name === 'goal_kg' && val !== null && (val < 30 || val > 300)) return toast(JT('Вес цели — от 30 до 300 кг'));
   const { error } = await sb.from('kaloria_settings').update({ [name]: val, updated_at: new Date().toISOString() }).eq('user_id', S.user.id);
   if (error) return fail(error);
-  S.settings[name] = val; S.calib = undefined; toast('Сохранено');
+  S.settings[name] = val; S.calib = undefined; toast(JT('Сохранено'));
   if (name.startsWith('goal_') || name.endsWith('_g')) render();
 });
 document.addEventListener('submit', async (ev) => {
@@ -2475,7 +2476,7 @@ document.addEventListener('submit', async (ev) => {
   try {
     if (f === 'login') {
       const { error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.password });
-      if (error) throw new Error(error.message === 'Invalid login credentials' ? 'неверный email или пароль' : error.message);
+      if (error) throw new Error(error.message === 'Invalid login credentials' ? JT('неверный email или пароль') : error.message);
     } else if (f === 'activity') {
       const sh = top(), day = sh.day;
       const num = (x) => { const n = Number(String(x ?? '').replace(',', '.').replace(/\s/g, '')); return x === '' || !Number.isFinite(n) ? null : n; };
@@ -2493,21 +2494,21 @@ document.addEventListener('submit', async (ev) => {
       }
       if (w != null && w > 20 && w < 400) { const { error } = await sb.from('kaloria_weights').upsert({ user_id: S.user.id, day, kg: round1(w) }); if (error) throw error; }
       if (day !== S.day) { S.day = day; S.followToday = day === dayKey(); }
-      await loadDay(); closeAll(); toast(w != null && w > 20 ? 'Активность и вес сохранены' : 'Активность сохранена');
+      await loadDay(); closeAll(); toast(w != null && w > 20 ? JT('Активность и вес сохранены') : JT('Активность сохранена'));
     } else if (f === 'weight') {
       const pn = (v) => (String(v ?? '').trim() === '' ? null : Number(String(v).trim().replace(',', '.')));
       const kg = pn(d.kg), cm = pn(d.waist);
-      if (kg == null && cm == null) return toast('Введи вес или талию');
-      if (kg != null && !(kg >= 20 && kg <= 400)) return toast('Вес от 20 до 400 кг, например 82,4');
-      if (cm != null && !(cm >= 40 && cm <= 200)) return toast('Талия от 40 до 200 см, например 92,5');
+      if (kg == null && cm == null) return toast(JT('Введи вес или талию'));
+      if (kg != null && !(kg >= 20 && kg <= 400)) return toast(JT('Вес от 20 до 400 кг, например 82,4'));
+      if (cm != null && !(cm >= 40 && cm <= 200)) return toast(JT('Талия от 40 до 200 см, например 92,5'));
       if (kg != null) { const { error } = await sb.from('kaloria_weights').upsert({ user_id: S.user.id, day: dayKey(), kg }); if (error) throw error; }
       if (cm != null) { const { error } = await sb.from('kaloria_metrics').upsert({ user_id: S.user.id, day: dayKey(), key: 'waist_cm', value: round1(cm), src: 'manual', updated_at: new Date().toISOString() }); if (error) throw error; }
-      S.calib = undefined; S.bal = undefined; await loadWeights(); render(); toast(kg != null && cm != null ? 'Вес и талия сохранены' : kg != null ? 'Вес сохранён' : 'Талия сохранена');
+      S.calib = undefined; S.bal = undefined; await loadWeights(); render(); toast(kg != null && cm != null ? JT('Вес и талия сохранены') : kg != null ? JT('Вес сохранён') : JT('Талия сохранена'));
     } else if (f === 'code') {
       if (d.code) onCode(d.code);
     } else if (f === 'custom') {
       const n = (k) => (d[k] === '' ? null : Number(String(d[k]).replace(',', '.')));
-      if (n('kcal') == null) return toast('Укажи калории на 100 г');
+      if (n('kcal') == null) return toast(JT('Укажи калории на 100 г'));
       const food = await cacheFood({ name: d.name.trim(), brand: d.brand.trim() || null, barcode: d.barcode.trim() || null,
         kcal: n('kcal'), protein: n('protein') || 0, fat: n('fat') || 0, carbs: n('carbs') || 0,
         serving_g: n('serving_g'), serving_label: d.serving_label.trim() || null, source: 'user' });
@@ -2533,7 +2534,7 @@ async function loadTab() {
   render();
 }
 /* ---------- push notifications ---------- */
-const NOTIFY = [['weigh', 'Взвесься', 'если за день нет веса'], ['mor', 'Утро', 'если рутина не закрыта'], ['food', 'Пустой дневник', 'если с утра ничего не записано'], ['dinner', 'Ужин', 'если ужин не записан']];
+const NOTIFY = [['weigh', JT('Взвесься'), JT('если за день нет веса')], ['mor', JT('Утро'), JT('если рутина не закрыта')], ['food', JT('Пустой дневник'), JT('если с утра ничего не записано')], ['dinner', JT('Ужин'), JT('если ужин не записан')]];
 const NOTIFY_DEF = { mor: { on: true, at: '10:00' }, weigh: { on: true, at: '09:00' }, food: { on: true, at: '15:00' }, dinner: { on: true, at: '21:30' } };
 const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 async function pushState() {
@@ -2541,15 +2542,15 @@ async function pushState() {
   try { const reg = await navigator.serviceWorker.ready; S.pushSub = await reg.pushManager.getSubscription(); } catch { S.pushSub = null; }
 }
 function notifyRows() {
-  if (!pushOK()) return `<div class="row"><span class="grow"><span class="t">Уведомления недоступны</span><span class="s">На iPhone они работают только у Kaloria, добавленной на экран «Домой» (Поделиться → На экран «Домой»), iOS 16.4+</span></span></div>`;
-  if (S.pushSub === undefined) { pushState().then(() => { if (S.tab === 'profile' && !S.stack.length) render(); }); return '<div class="row"><span class="muted">Проверяю…</span></div>'; }
-  if (!S.pushSub) return `<button class="row" data-act="pushon"><span class="grow"><span class="t" style="color:var(--blue)">Включить уведомления</span><span class="s">${Notification.permission === 'denied' ? 'Запрещены в настройках iPhone: Настройки → Уведомления → Kaloria' : 'Напоминания приходят, только если дело не сделано'}</span></span></button>`;
+  if (!pushOK()) return `<div class="row"><span class="grow"><span class="t">${JT('Уведомления недоступны')}</span><span class="s">${JT('На iPhone они работают только у Kaloria, добавленной на экран «Домой» (Поделиться → На экран «Домой»), iOS 16.')}4+</span></span></div>`;
+  if (S.pushSub === undefined) { pushState().then(() => { if (S.tab === 'profile' && !S.stack.length) render(); }); return ('<div class="row"><span class="muted">'+JT('Проверяю…')+'</span></div>'); }
+  if (!S.pushSub) return `<button class="row" data-act="pushon"><span class="grow"><span class="t" style="color:var(--blue)">${JT('Включить уведомления')}</span><span class="s">${Notification.permission === 'denied' ? JT('Запрещены в настройках iPhone: Настройки → Уведомления → Kaloria') : JT('Напоминания приходят, только если дело не сделано')}</span></span></button>`;
   const n = { ...NOTIFY_DEF, ...(S.settings.notify || {}) };
   return NOTIFY.map(([k, t, sub]) => `<div class="row"><span class="grow"><span class="t">${t}</span><span class="s">${sub}</span></span>
-    <input type="time" class="ntime" data-ch="ntime" name="${k}" value="${esc(n[k].at)}" aria-label="${t}: время" ${n[k].on ? '' : 'disabled'}>
+    <input type="time" class="ntime" data-ch="ntime" name="${k}" value="${esc(n[k].at)}" aria-label="${t}: ${JT('время')}" ${n[k].on ? '' : 'disabled'}>
     <button class="tgl ${n[k].on ? 'on' : ''}" role="switch" aria-checked="${n[k].on}" aria-label="${t}" data-act="ntoggle" data-k="${k}"><i></i></button></div>`).join('')
-    + `<button class="row" data-act="pushtest"><span class="t" style="color:var(--blue)">Прислать проверочное</span></button>
-    <button class="row" data-act="pushoff"><span class="t" style="color:var(--red)">Выключить на этом устройстве</span></button>`;
+    + `<button class="row" data-act="pushtest"><span class="t" style="color:var(--blue)">${JT('Прислать проверочное')}</span></button>
+    <button class="row" data-act="pushoff"><span class="t" style="color:var(--red)">${JT('Выключить на этом устройстве')}</span></button>`;
 }
 const b64uToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 async function saveNotify(n) {
@@ -2559,24 +2560,24 @@ async function saveNotify(n) {
 }
 const pushActions = {
   async pushon() {
-    if (await Notification.requestPermission() !== 'granted') { render(); return toast('Без разрешения iPhone уведомления не придут'); }
-    const { data: key, error } = await sb.rpc('kaloria_vapid_public'); if (error || !key) return toast('Сервер уведомлений не отвечает');
+    if (await Notification.requestPermission() !== 'granted') { render(); return toast(JT('Без разрешения iPhone уведомления не придут')); }
+    const { data: key, error } = await sb.rpc('kaloria_vapid_public'); if (error || !key) return toast(JT('Сервер уведомлений не отвечает'));
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
     const j = sub.toJSON();
     const r = await sb.from('kaloria_push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 200), user_id: S.user.id });
     if (r.error) throw r.error;
     await saveNotify({ ...NOTIFY_DEF, ...(S.settings.notify || {}) });
-    S.pushSub = sub; render(); toast('Уведомления включены');
+    S.pushSub = sub; render(); toast(JT('Уведомления включены'));
   },
   async pushoff() {
     const sub = S.pushSub; if (!sub) return;
     await sb.from('kaloria_push_subs').delete().eq('endpoint', sub.endpoint);
-    await sub.unsubscribe().catch(() => {}); S.pushSub = null; render(); toast('Уведомления на этом устройстве выключены');
+    await sub.unsubscribe().catch(() => {}); S.pushSub = null; render(); toast(JT('Уведомления на этом устройстве выключены'));
   },
   async pushtest() {
     const { data, error } = await sb.functions.invoke('kaloria-push', { body: { mode: 'test' } });
-    toast(error || !data?.ok ? 'Не дошло — выключи и включи уведомления заново' : 'Отправлено — должно прийти через пару секунд');
+    toast(error || !data?.ok ? JT('Не дошло — выключи и включи уведомления заново') : JT('Отправлено — должно прийти через пару секунд'));
   },
   async ntoggle(el) { const n = { ...NOTIFY_DEF, ...(S.settings.notify || {}) }; const k = el.dataset.k; n[k] = { ...n[k], on: !n[k].on }; await saveNotify(n); render(); },
 };
@@ -2613,4 +2614,3 @@ else {
   const { data } = await sb.auth.getSession();
   if (!data.session) render();
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

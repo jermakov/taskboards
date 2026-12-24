@@ -4,7 +4,7 @@
   "description": "Editorial calendar and content studio",
   "lang": "en",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#F2F2F7",

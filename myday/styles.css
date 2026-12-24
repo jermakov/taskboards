@@ -754,3 +754,18 @@ a.pgo{display:flex;align-items:center;justify-content:center;text-decoration:non
 .pmorning .kal-morning{background:none;padding:0 6px}
 .pmorning .khead{display:none}
 .pbtn{height:28px;padding:0 12px;border-radius:14px;border:0;background:rgb(0 122 255/.1);color:#007AFF;font:inherit;font-size:14px;font-weight:600;flex:none}
+
+/* 2.0: one page, the quick add sits to the right of the app switcher */
+.stage.one{height:100dvh;max-width:640px;margin:0 auto}
+.ptop{gap:8px}
+.stage.one .screen{background:var(--bg)}
+.stage.one .pad{padding-bottom:calc(var(--jk-bottom) + 84px)}
+.bottom.home{left:var(--jk-left);right:max(16px,env(safe-area-inset-right));transform:none;width:auto;padding:0;bottom:var(--jk-bottom);display:block}
+.bottom.home .qa{height:56px;border-radius:28px}
+a.pgo,a.pbtn,a.pmore{text-decoration:none}
+.stage.one.wide{max-width:640px}
+.pg-bm{overflow-y:auto}
+@media(max-width:899.9px){.sheet.bmx{padding-bottom:calc(24px + env(safe-area-inset-bottom))}}
+@media(min-width:700px){.bottom.home{display:block!important;left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100% - 200px))}.stage.one.wide{max-width:1240px}}
+html.jk-rail .bottom.home{left:calc(50% + 44px)}
+@media(min-width:700px){.bottom.home::before{display:none}.bottom.home .qa{box-shadow:0 6px 24px rgb(20 30 50/.18)}}
