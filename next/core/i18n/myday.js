@@ -267,5 +267,6 @@ JK.dict({
  "Today:": "Сегодня:",
  "Move it": "Перенести",
  "Nothing left": "Пропущено",
- "Apps": "Разделы"
+ "Apps": "Разделы",
+ "overdue tasks": "просрочка"
 });
