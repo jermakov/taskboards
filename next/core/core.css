@@ -1,8 +1,0 @@
-/* Jermakov Stack core: layout rules shared by every app */
-@view-transition{navigation:auto}
-@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
-:root{--jk-bottom:max(18px,env(safe-area-inset-bottom));--jk-left:calc(max(16px,env(safe-area-inset-left)) + 68px)}
-html.jk-rail body{padding-left:88px}
-/* sign-in screens are full screen: no switcher over them */
-html:has(main.login) #jk-host,html:has(.jlogin) #jk-host{display:none}
-html.jk-rail:has(main.login) body,html.jk-rail:has(.jlogin) body{padding-left:0}
