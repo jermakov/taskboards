@@ -64,6 +64,29 @@
     ? { sw: 'Переключить раздел', close: 'Закрыть', set: 'Настройки', acc: 'аккаунт', lang: 'Язык', out: 'Выйти', outq: 'Нажми ещё раз, чтобы выйти', me: 'Аккаунт', none: 'Вход не выполнен', upd: 'Обновить приложение', back: 'Назад', nav: 'Разделы' }
     : { sw: 'Switch app', close: 'Close', set: 'Settings', acc: 'account', lang: 'Language', out: 'Sign out', outq: 'Tap again to sign out', me: 'Account', none: 'Not signed in', upd: 'Update the app', back: 'Back', nav: 'Apps' };
 
+  /* how often each app is opened, per day, on this device: My Day lists the apps in that order */
+  const DEMO = new URLSearchParams(location.search).has('demo'), GAP = 10 * 60000;
+  const dayNo = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+  function usage() { try { const u = JSON.parse(get('jk.use')); if (u && typeof u === 'object') return u; } catch (e) { /* nothing counted yet */ } return {}; }
+  /* one visit: coming from another app, or back after ten minutes; a reload is not a new visit */
+  function visit(from) {
+    if (DEMO) return;
+    const u = usage(), t = Date.now(), a = u[APP] || (u[APP] = { d: {}, t: 0 }), n = dayNo();
+    if (from !== APP || t - a.t > GAP) a.d[n] = (a.d[n] || 0) + 1;
+    a.t = t;
+    for (const id in u) for (const k in u[id].d) if (n - k > 6) delete u[id].d[k];
+    set('jk.use', JSON.stringify(u));
+  }
+  function byUse() {
+    const u = usage(), st = statuses(), n = dayNo();
+    const sum = (id) => Object.entries((u[id] || {}).d || {}).reduce((s, [k, v]) => s + (n - k <= 6 ? v : 0), 0);
+    return APPS.map((a, i) => ({ id: a.id, name: a.name, url: ROOT + a.path, icon: icon(a.id), n: sum(a.id), t: (u[a.id] || {}).t || 0, alert: !!(st[a.id] && st[a.id].a), i }))
+      .sort((a, b) => b.n - a.n || (a.n ? b.t - a.t : 0) || a.i - b.i);
+  }
+  visit(get('jk.cur'));
+  let hid = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > GAP) visit(null); });
+
   if (APP !== get('jk.cur')) { set('jk.prev', get('jk.cur')); set('jk.cur', APP); }
 
   /* a short status line per app, shown in the panel; only today's values count */
@@ -208,7 +231,7 @@ button,a{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;
     document.addEventListener('focusin', (e) => host.classList.toggle('off', !!typing(e.target)));
     document.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) host.classList.remove('off'); }, 60));
     window.addEventListener('storage', (e) => { if (e.key === 'jk.status') paint(); if (e.key === 'jk.lang') location.reload(); });
-    window.addEventListener('pageshow', (e) => { if (e.persisted) { if ((get('jk.lang') === 'en' ? 'en' : 'ru') !== LANG) location.reload(); else { set('jk.cur', APP); if (open) toggle(false); else paint(); } } });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { if ((get('jk.lang') === 'en' ? 'en' : 'ru') !== LANG) location.reload(); else { visit(get('jk.cur')); set('jk.cur', APP); if (open) toggle(false); else paint(); } } });
   }
   function limit(on) { allowed = !on; paint(); }
 
@@ -225,7 +248,7 @@ button,a{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;
   window.JT = JT;
   window.JK = {
     lang: LANG, loc: ru ? 'ru-RU' : 'en-GB', root: ROOT, tokenKey: TOKEN_KEY,
-    dict: (o) => { for (const k in o) DICT.set(k, o[k]); }, dom, pl, status, session, signOut, limit, url, missing
+    dict: (o) => { for (const k in o) DICT.set(k, o[k]); }, dom, pl, status, apps: byUse, session, signOut, limit, url, missing
   };
   document.addEventListener('DOMContentLoaded', mount);
   window.addEventListener('load', sw);

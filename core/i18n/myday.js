@@ -266,5 +266,6 @@ JK.dict({
  "Skip the rest of this section": "Пропустить всё оставшееся",
  "Today:": "Сегодня:",
  "Move it": "Перенести",
- "Nothing left": "Пропущено"
+ "Nothing left": "Пропущено",
+ "Apps": "Разделы"
 });

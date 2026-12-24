@@ -376,10 +376,10 @@ function render() {
   if (!S.user && !DEMO) { app.innerHTML = authView(); bindAuth(); return; }
   if (!S.d) { app.innerHTML = ('<div class="auth"><p class="muted">'+JT('Loading…')+'</p></div>'); return; }
   const y = $('#scr-home') ? window.scrollY : 0;
+  report(); // first, so the app list shows today's red dot
   app.innerHTML = `<main class="stage one"><section id="scr-home" class="screen on"><div class="pg-myday" id="pg0">${viewMyDay()}</div></section></main>
   <div class="bottom home">${QA_FORM()}</div>`;
   window.scrollTo(0, y);
-  report();
 }
 /* the line under the My Day icon in the app switcher */
 function report() {
@@ -609,6 +609,7 @@ function viewMyDay() {
   const F = dayFlow();
   const secs = [['m', JT('Morning'), 'var(--amber)', 'sun'], ['d', JT('Daytime'), 'var(--green)', 'run'], ['e', JT('Evening'), 'var(--indigo)', 'moon']];
   return `<div class="pad">${header('', 'My Day', `<button class="rbtn" data-act="refresh" aria-label="${JT('Refresh')}">${ICON.refresh}</button>`, 'home')}
+    <nav class="papps" aria-label="${JT('Apps')}">${JK.apps().filter((a) => a.id !== 'myday').map((a) => `<a href="${a.url}"><span><img src="${a.icon}" alt="" width="52" height="52">${a.alert ? `<i role="img" aria-label="${JT('overdue')}"></i>` : ''}</span>${esc(a.name)}</a>`).join('')}</nav>
     ${viewNow(F)}
     ${secs.map(([k, l, c, ic]) => {
       const all = F.filter((x) => x.sec === k), L = all.filter((x) => !x.gone), gone = all.filter((x) => x.gone);
@@ -657,7 +658,7 @@ function skipSteps(ids) {
   toast(JT('Skipped for today'), () => { was.forEach(([id, v]) => { if (v == null) delete S.checks[id]; else S.checks[id] = v; }); saveChecks(); if (ids.includes('mset')) unskipMorning(); pRedraw(); });
 }
 function unskipMorning() { const D = mState().log[TODAY]; if (D && planIds(D).some((id) => D.res[id] === 'skip')) { MS.mday = null; morningAct('munskip', {}); } }
-function pRedraw() { const p = document.getElementById('pg0'); if (!p) return; p.innerHTML = viewMyDay(); report(); }
+function pRedraw() { const p = document.getElementById('pg0'); if (!p) return; report(); p.innerHTML = viewMyDay(); }
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-pchk],[data-pmv],[data-pat],[data-pday],[data-pskipall],[data-ptask],[data-prm],[data-prestore],[data-pgo],[data-mexp]'); if (!t || !S.d) return;
   e.stopPropagation();

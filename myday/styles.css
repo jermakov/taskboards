@@ -803,3 +803,11 @@ html.dark-login,html.dark-login body{background:#0A0F1C}
 .pstep{scroll-margin-top:calc(env(safe-area-inset-top) + 12px)}
 .bottom.home::before{background:linear-gradient(rgb(242 242 247/0),rgb(242 242 247/.94) 45%)}
 .stage.one #scr-home .pg-myday .pad{padding-bottom:calc(var(--jk-bottom) + 100px)}
+/* 2.2: every app on top, most used in the last seven days first */
+.papps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 4px;padding:16px 8px 14px;background:#fff;border-radius:20px}
+.papps a{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;line-height:16px;font-weight:600;color:#1C1C1E;text-decoration:none;text-align:center;-webkit-touch-callout:none}
+.papps a:active{opacity:.6}
+.papps span{position:relative;display:block;width:52px;height:52px}
+.papps img{display:block;width:52px;height:52px;border-radius:13px}
+.papps i{position:absolute;right:-5px;top:-5px;width:14px;height:14px;border-radius:9px;border:2px solid #fff;background:#D70015}
+@media(min-width:560px){.papps{grid-template-columns:repeat(6,minmax(0,1fr))}}
