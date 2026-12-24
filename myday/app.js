@@ -370,16 +370,25 @@ function tasksFor(day) {
 /* ---------- render ---------- */
 const QA_FORM = () => `<form class="qa glass"><svg class="plus" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#007AFF"/><path d="M13 7.5v11M7.5 13h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg><input class="qai" placeholder="${JT('New task')}" aria-label="${JT('New task for Task Boards')}" autocomplete="off" enterkeyhint="send"><button class="go" aria-label="${JT('Add')}">${ICON.send}</button></form>`;
 
+/* the start screen: every app, My Day too, most used in the last seven days first */
+function viewLaunch() {
+  return `<main class="launch"><h1>Jermakov Stack</h1><nav aria-label="${JT('Apps')}">${JK.apps().map((a) => `<a href="${a.url}" data-launch="${a.id}"><img src="${a.icon}" alt="" width="56" height="56"><span><b>${esc(a.name)}</b>${a.text ? `<small class="${a.alert ? 'al' : ''}">${esc(a.text)}${a.alert ? ' · ' + JT('overdue tasks') : ''}</small>` : ''}</span><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 6 6-6 6"/></svg></a>`).join('')}</nav></main>`;
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-launch=myday]'); if (!t || e.metaKey || e.ctrlKey) return;
+  e.preventDefault(); JK.launched(); render(); window.scrollTo(0, 0);
+});
 function render() {
   const app = $('#app');
   setTheme(!S.user && !DEMO ? '#0A0F1C' : '#FFFFFF');
   if (!S.user && !DEMO) { app.innerHTML = authView(); bindAuth(); return; }
+  if (JK.launching()) { if (S.d) report(); app.innerHTML = viewLaunch(); return; }
   if (!S.d) { app.innerHTML = ('<div class="auth"><p class="muted">'+JT('Loading…')+'</p></div>'); return; }
   const y = $('#scr-home') ? window.scrollY : 0;
+  report(); // first, so the app list shows today's red dot
   app.innerHTML = `<main class="stage one"><section id="scr-home" class="screen on"><div class="pg-myday" id="pg0">${viewMyDay()}</div></section></main>
   <div class="bottom home">${QA_FORM()}</div>`;
   window.scrollTo(0, y);
-  report();
 }
 /* the line under the My Day icon in the app switcher */
 function report() {
@@ -657,7 +666,7 @@ function skipSteps(ids) {
   toast(JT('Skipped for today'), () => { was.forEach(([id, v]) => { if (v == null) delete S.checks[id]; else S.checks[id] = v; }); saveChecks(); if (ids.includes('mset')) unskipMorning(); pRedraw(); });
 }
 function unskipMorning() { const D = mState().log[TODAY]; if (D && planIds(D).some((id) => D.res[id] === 'skip')) { MS.mday = null; morningAct('munskip', {}); } }
-function pRedraw() { const p = document.getElementById('pg0'); if (!p) return; p.innerHTML = viewMyDay(); report(); }
+function pRedraw() { const p = document.getElementById('pg0'); if (!p) return; report(); p.innerHTML = viewMyDay(); }
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-pchk],[data-pmv],[data-pat],[data-pday],[data-pskipall],[data-ptask],[data-prm],[data-prestore],[data-pgo],[data-mexp]'); if (!t || !S.d) return;
   e.stopPropagation();
