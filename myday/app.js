@@ -264,6 +264,7 @@ const MACT = {
   mfail: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'fail'; retroApply(M, k, id, wasOk); D.closed = dayFull(D); },
   mskip: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(M, k, id, wasOk); D.closed = false; },
   mskipday: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) { const wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(M, k, id, wasOk); } D.closed = false; },
+  mskiprest: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) if (!D.res[id]) { D.res[id] = 'skip'; D.sets[id] = 0; } D.closed = false; },
   munskip: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; },
   mundo: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; delete D.res[id]; D.sets[id] = 0; retroApply(M, k, id, wasOk); D.closed = false; }
 };
@@ -345,7 +346,7 @@ function viewMorningBlock() {
     <div class="klist">${checks.map(([c, l]) => `<button class="krow" data-mact="mcheck" data-k="${c}"><span class="tick ${D.checks[c] ? 'on' : ''}">${D.checks[c] ? ICON.check : ''}</span><span>${l}</span></button>`).join('')}</div>
     ${D.deload ? ('<p class="kfoot">'+JT('Light day: 60% volume. Tendons need to catch up with muscles — don’t add on top.')+'</p>') : ''}
     ${exCards}
-    ${!dayClosed(D) ? ('<button class="ksecondary" data-mact="mskipday">'+JT('Skipped this day')+'</button>') : ''}
+    ${!dayClosed(D) && !isToday ? ('<button class="ksecondary" data-mact="mskipday">'+JT('Skipped this day')+'</button>') : ''}
     <div id="restBox" class="restbox" role="timer" hidden><span>${JT('Rest')}</span><b>0:45</b><span class="restbar"><i></i></span><button class="klink" data-act="rest0" style="color:#fff">${JT('Skip')}</button></div>
     <a class="kfoot" href="../kaloria/" style="color:var(--k-blue)">${JT('Levels and exercises are set up in Kaloria')} ↗</a>
   </div>`;
@@ -381,7 +382,13 @@ function render() {
   report();
 }
 /* the line under the My Day icon in the app switcher */
-function report() { const sc = dayScore(); JK.status('myday', sc.done + '/' + sc.total); }
+function report() {
+  const sc = dayScore(); JK.status('myday', sc.done + '/' + sc.total);
+  // all tasks skipped for today: no red dot until tomorrow, in Task Boards too
+  const off = S.checks.focus === 2, due = tasksFor(TODAY);
+  try { if (off) localStorage.setItem('jk.tasksoff', TODAY); else localStorage.removeItem('jk.tasksoff'); } catch (e) { /* private mode */ }
+  JK.status('boards', JT('Today:') + ' ' + due.length, !off && due.some((t) => t.due < TODAY && S.checks['t:' + t.id] !== 2));
+}
 
 
 
@@ -485,7 +492,10 @@ const PI = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/>'
 };
 const pIc = (k, c = 'currentColor') => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PI[k]}</svg>`;
-/* one list of steps for the whole day, built from every app */
+/* a stable id for a calendar event, so a skip stays with it when the list changes */
+const evId = (e) => { let h = 0; for (const c of (e.time || '') + '|' + e.t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'ev' + h.toString(36); };
+/* one list of steps for the whole day, built from every app.
+   S.checks (myday_days.checks): 1 done, 2 skipped today, 3 not done although the data says so; 'at:<id>' moved to that minute; 't:<task id>' = 2 task skipped today */
 function dayFlow() {
   const M = metricsBy(), set = S.d.kset || {}, k = kcalToday(), mc = macrosToday();
   const ate = new Set(S.d.entries.filter((e) => e.day === TODAY).map((e) => e.meal));
@@ -496,7 +506,7 @@ function dayFlow() {
   const steps = (M.steps || {})[TODAY] || 0, sg = set.steps_goal || 10000;
   const ak = (M.active_kcal || {})[TODAY] || 0, ag = set.active_goal || 700;
   const sn = strainNow(), bt = bedtimeNow();
-  const tasks = tasksFor(TODAY), over = tasks.filter((t) => t.due < TODAY);
+  const due = tasksFor(TODAY), tasks = due.filter((t) => S.checks['t:' + t.id] !== 2), over = tasks.filter((t) => t.due < TODAY);
   const tom = tasksFor(TOM).length;
   const alc = (S.d.alcohol || []).some((a) => a.day === TODAY && Number(a.units || a.drinks || 0) > 0);
   const ev = agendaOn(TODAY).filter((e) => e.kind !== 'hol');
@@ -506,35 +516,64 @@ function dayFlow() {
     { id: 'water', rm: 1, at: '07:05', sec: 'm', ic: 'drop', app: JT('Routine'), t: JT('Glass of water'), s: JT('Before coffee'), done: pd('water', false) },
     { id: 'mset', act: 'morning', at: '07:15', sec: 'm', ic: 'bolt', app: JT('Kaloria · Morning'), t: JT('Morning set'), s: mDone ? (daySkipped(D) ? JT('Skipped') : (JT('Done —')+' ') + morningStreak(mState()) + JT('-day streak')) : mLeft + ' ' + JK.pl(mLeft, 'exercise', 'exercise2', 'exercises') + (' '+JT('left · about 12 min')), done: pd('mset', mDone), open: 'morning' },
     { id: 'vit_am', rm: 1, at: '07:40', sec: 'm', ic: 'pill', app: JT('Routine'), t: JT('Morning vitamins'), s: JT('With breakfast'), done: pd('vit_am', false) },
-    ...ev.map((e, i) => ({ id: 'ev' + i, at: e.time || '', sec: 'd', ic: 'cal', app: JT('Calendar'), t: e.t, s: e.s, color: e.c, done: pd('ev' + i, e.time ? pMin(e.time) + 60 < pNow() : false), info: !e.time })),
-    { id: 'focus', act: 'tasks', at: '09:30', sec: 'd', ic: 'task', app: JT('Task Boards'), t: JT('Focus: top 3 tasks'), s: tasks.length + (' '+JT('due today')) + (over.length ? ' · ' + over.length + (' '+JT('overdue')) : ''), tasks: tasks.slice(0, 3), done: tasks.length === 0 },
+    ...ev.map((e) => ({ id: evId(e), ev: 1, at: e.time || '', sec: 'd', ic: 'cal', app: JT('Calendar'), t: e.t, s: e.s, color: e.c, done: pd(evId(e), e.time ? pMin(e.time) + 60 < pNow() : false), info: !e.time })),
+    { id: 'focus', act: 'tasks', at: '09:30', sec: 'd', ic: 'task', app: JT('Task Boards'), t: JT('Tasks for today'), s: tasks.length + (' '+JT('due today')) + (over.length ? ' · ' + over.length + (' '+JT('overdue')) : ''), tasks, done: tasks.length === 0 },
     { id: 'move', act: 'page2', at: '17:00', sec: 'd', ic: 'run', app: 'Kaloria · Whoop', t: sn && sn.gap > 0.3 ? (JT('Move — strain')+' ') + num(sn.gap, 1) + (' '+JT('to go')) : JT('Move'), s: sn && sn.gap > 0.3 ? sn.tips[0] : JT('Close the rings'), done: pd('move', ak >= ag && steps >= sg && (!sn || sn.gap <= 0.3)), rings: [[ak, ag, '#FF9500', JT('Move')], [steps, sg, '#0093E7', JT('Steps')], sn ? [sn.cur, sn.tgt, '#0093E7', JT('Strain')] : null].filter(Boolean) },
     { id: 'food', act: 'link', href: '../kaloria/', at: '20:30', sec: 'e', ic: 'fork', app: 'Kaloria', t: JT('Log food'), s: (() => { const ml = [['breakfast', JT('B')], ['lunch', JT('L')], ['dinner', JT('D')]].map(([m, l]) => l + (ate.has(m) ? ' ✓' : ' –')).join(' · '); return ml + ' · ' + (k.left >= 0 ? num(k.left) + (' '+JT('kcal left')) : num(-k.left) + (' '+JT('kcal over'))) + (mc.p < (set.protein_g || 150) ? ' · ' + ((set.protein_g || 150) - mc.p) + (' '+JT('g protein to go')) : ''); })(), done: pd('food', ate.has('breakfast') && ate.has('lunch') && ate.has('dinner')) },
     { id: 'plan', rm: 1, go: 1, at: '21:00', sec: 'e', ic: 'list', app: JT('Task Boards'), t: JT('Plan tomorrow'), s: tom ? tom + ' ' + JK.pl(tom, 'task on Tomorrow', 'tasks on Tomorrow2', 'tasks on Tomorrow') : JT('Move tasks to Tomorrow'), done: pd('plan', false) },
     { id: 'wind', rm: 1, at: bt ? pHM(pMin(bt.at) - 45) : '22:30', sec: 'e', ic: 'moon', app: JT('Routine'), t: JT('Wind down · bedtime vitamins'), s: JT('Screens off, dim the lights'), done: pd('wind', false) },
     { id: 'bed', rm: 1, at: bt ? bt.at : '23:30', sec: 'e', ic: 'moon', app: 'Kaloria', t: JT('Lights out'), s: bt ? fmtH(bt.need) + (' '+JT('of sleep needed')) : JT('Sleep goal 7 h'), done: pd('bed', false) }
   ];
-  return out.map((x) => Object.assign(x, { m: x.at ? pMin(x.at) : x.sec === 'd' ? 540 : 0, gone: S.checks[x.id] === 2 })).sort((a, b) => a.m - b.m);
+  out.forEach((x) => {
+    const mv = S.checks['at:' + x.id]; // moved to another time today
+    if (typeof mv === 'number') { x.at = pHM(mv); x.sec = mv < 720 ? 'm' : mv < 1080 ? 'd' : 'e'; x.moved = 1; }
+    x.m = x.at ? pMin(x.at) : x.sec === 'd' ? 540 : 0;
+    x.gone = S.checks[x.id] === 2 || (x.id === 'mset' && daySkipped(D));
+  });
+  due.filter((t) => S.checks['t:' + t.id] === 2).forEach((t) => out.push({ id: 't:' + t.id, sec: 'd', m: 570, t: t.title, gone: true, info: true }));
+  return out.sort((a, b) => a.m - b.m);
 }
 const pRing = (cur, goal, color) => { const C = 2 * Math.PI * 15, f = goal ? Math.min(1, cur / goal) : 0; return `<svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="15" fill="none" stroke="#EFEFF4" stroke-width="5"/>${f > 0 ? `<circle cx="19" cy="19" r="15" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(f * C).toFixed(1)} 200" transform="rotate(-90 19 19)"/>` : ''}</svg>`; };
-const PX = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const PCHEV = (up) => `<svg class="schev ${up ? 'up' : ''}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
-let pSnz = {};
-try { const x = JSON.parse(localStorage.getItem('myday.snooze') || 'null'); if (x && x.day === TODAY) pSnz = x.v || {}; } catch (e) {}
-function pSaveSnz() { try { localStorage.setItem('myday.snooze', JSON.stringify({ day: TODAY, v: pSnz })); } catch (e) {} }
+/* where a step can still move today */
+function moveTimes(x) {
+  const now = pNow(), base = Math.ceil((Math.max(now, x.m) + 60) / 5) * 5, out = [];
+  if (base < 1440) out.push([base, x.m > now ? JT('An hour later') : JT('In an hour')]);
+  if (now < 840 && x.m < 840) out.push([840, JT('Afternoon')]);
+  if (now < 1140 && x.m < 1140) out.push([1140, JT('This evening')]);
+  return out;
+}
+const moveDays = () => { const n = new Date(), mon = addDays(n, ((8 - n.getDay()) % 7) || 7); return [[TOM, JT('Tomorrow')], iso(mon) === TOM ? null : [iso(mon), JT('Monday')], [iso(addDays(n, 7)), JT('In a week')]].filter(Boolean); };
+const PMORE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+function pTask(t) {
+  const on = S.tdone && S.tdone[t.id], id = esc(String(t.id)), open = S.mv === 't:' + t.id;
+  return `<div class="ptaskr"><button class="ptask" data-ptask="${id}"><span class="pbox ${on ? 'on' : ''}">${on ? ICON.check : ''}</span><span class="pt ${on ? 'd' : ''}">${esc(t.title)}</span><i style="background:${t.color}"></i>${t.due < TODAY ? `<em>${fmtD(t.due)}</em>` : ''}</button><button class="ptm" data-pmv="t:${id}" aria-expanded="${open}" aria-label="${JT('Skip or move')}: ${esc(t.title)}">${PMORE}</button></div>
+    ${open ? `<div class="popts"><button data-prm="t:${id}">${JT('Skip today')}</button>${moveDays().map(([d, l]) => `<button data-pday="${d}" data-id="${id}">${l}</button>`).join('')}</div>` : ''}`;
+}
+function pActs(x) {
+  const main = x.go ? `<a href="${JK.url('boards')}">${JT('Plan')}</a>` : x.act === 'link' ? `<a href="${x.href}">${x.id === 'weigh' ? JT('Open Kaloria') : JT('Log it')}</a>` : '';
+  const many = x.id === 'focus', open = S.mv === x.id, times = many || x.ev ? [] : moveTimes(x);
+  const move = x.ev ? `<a href="${JK.url('calendar')}">${JT('Move in Calendar')}</a>` : many || times.length ? `<button data-pmv="${x.id}" aria-expanded="${open}">${many ? JT('Move all') : JT('Move it')}</button>` : '';
+  return `<div class="pacts">${main}<button data-prm="${x.id}">${many ? JT('Skip all') : JT('Skip')}</button>${move}</div>
+    ${open ? `<div class="popts">${many ? moveDays().map(([d, l]) => `<button data-pday="${d}">${l}</button>`).join('') : times.map(([m, l]) => `<button data-pat="${m}" data-id="${x.id}">${l} · ${pHM(m)}</button>`).join('')}</div>` : ''}`;
+}
+/* what is still to do is always open; only finished steps fold to one line */
 function pStep(x) {
   const now = pNow(), late = !x.done && !x.info && x.at && x.m + 45 < now && x.id !== 'focus' && x.id !== 'move';
-  const mOpen = x.id === 'mset' && (S.mopen != null ? S.mopen : !x.done);
-  const extra = x.tasks ? `<div class="ptasks">${x.tasks.map((t) => { const on = S.tdone && S.tdone[t.id]; return `<button class="ptask" data-ptask="${esc(String(t.id))}"><span class="pbox ${on ? 'on' : ''}">${on ? ICON.check : ''}</span><span class="pt ${on ? 'd' : ''}">${esc(t.title)}</span><i style="background:${t.color}"></i>${t.due < TODAY ? ('<em>'+JT('overdue')+'</em>') : ''}</button>`; }).join('') || ('<p class="psub" style="margin-left:0">'+JT('Nothing due today.')+'</p>')}${x.tasks.length ? `<a class="pmore" href="${JK.url('boards')}">${JT('All tasks on Task Boards')}</a>` : ''}</div>`
-    : x.rings ? `<div class="prings">${x.rings.map(([c, g, col, l]) => `<div>${pRing(c, g, col)}<span><b>${l === 'Strain' ? num(c, 1) : num(c)}</b> / ${l === 'Strain' ? num(g, 1) : num(g)}<small>${l}</small></span></div>`).join('')}</div>` : '';
+  const mOpen = x.id === 'mset' && (!x.done || !!S.mopen);
   const lead = x.info ? `<span class="pdot" style="${x.color ? 'background:' + x.color : ''}"></span>`
     : x.id === 'mset' || x.id === 'focus' || x.id === 'move' ? `<span class="pchk ro ${x.done ? 'on' : ''}">${x.done ? ICON.check : ''}</span>`
     : `<button class="pchk ${x.done ? 'on' : ''}" data-pchk="${x.id}" aria-label="${esc(x.t)}: ${x.done ? JT('done') : JT('not done')}">${x.done ? ICON.check : ''}</button>`;
-  return `<div class="pstep ${x.done ? 'done' : ''} ${late ? 'late' : ''}" id="ps-${x.id}">
+  const top = `<div class="ptop"><span class="pic">${pIc(x.ic)}</span><b>${esc(x.t)}</b>${x.at ? `<span class="pat">${x.at}</span>` : ''}${x.id === 'mset' && x.done ? `<button class="pexp" data-mexp="1" aria-label="${mOpen ? JT('Hide') : JT('Show')} ${JT('the morning set')}">${PCHEV(mOpen)}</button>` : ''}</div>`;
+  const block = mOpen ? `<div class="pmorning">${viewMorningBlock()}</div>` : '';
+  if (x.done) return `<div class="pstep done fold" id="ps-${x.id}">${lead}<div class="pbody">${top}</div></div>${block}`;
+  const extra = x.tasks ? `<div class="ptasks">${x.tasks.map(pTask).join('')}<a class="pmore" href="${JK.url('boards')}">${JT('All tasks on Task Boards')}</a></div>`
+    : x.rings ? `<div class="prings">${x.rings.map(([c, g, col, l]) => `<div>${pRing(c, g, col)}<span><b>${l === JT('Strain') ? num(c, 1) : num(c)}</b> / ${l === JT('Strain') ? num(g, 1) : num(g)}<small>${l}</small></span></div>`).join('')}</div>` : '';
+  return `<div class="pstep ${late ? 'late' : ''}" id="ps-${x.id}">
     ${lead}
-    <div class="pbody"><div class="ptop"><span class="pic">${pIc(x.ic)}</span><b>${esc(x.t)}</b>${x.at ? `<span class="pat">${x.at}</span>` : ''}${x.go && !x.done ? `<a class="pbtn" href="${JK.url('boards')}">${JT('Plan')}</a>` : ''}${x.skip && !x.done ? `<button class="pbtn" data-prm="${x.id}">${JT('Skip')}</button>` : ''}${x.rm ? `<button class="prm" data-prm="${x.id}" aria-label="${JT('Not today')}: ${esc(x.t)}">${PX}</button>` : ''}${x.id === 'mset' ? `<button class="pexp" data-mexp="1" aria-label="${mOpen ? JT('Hide') : JT('Show')} ${JT('the morning set')}">${PCHEV(mOpen)}</button>` : ''}</div>
-      <p class="psub">${esc(x.s)}${late ? (' · <span class="plate">'+JT('late')+'</span>') : ''}</p><p class="papp">${esc(x.app)}</p>${extra}</div>
-  </div>${mOpen ? `<div class="pmorning">${viewMorningBlock()}</div>` : ''}`;
+    <div class="pbody">${top}
+      <p class="psub">${esc(x.s)}${late ? (' · <span class="plate">'+JT('late')+'</span>') : ''}</p><p class="papp">${esc(x.app)}${x.moved ? ' · ' + JT('moved') : ''}</p>${extra}${pActs(x)}</div>
+  </div>${block}`;
 }
 function pAction(x) {
   if (x.go) return `<a class="pgo" href="${JK.url('boards')}">${JT('Plan')}</a>`;
@@ -547,17 +586,16 @@ function pAction(x) {
 }
 function viewNow(F) {
   const now = pNow();
-  const open = F.filter((x) => !x.done && !x.info && !x.gone);
-  const live = open.filter((x) => !(pSnz[x.id] > now));
+  const live = F.filter((x) => !x.done && !x.info && !x.gone);
   const span = (x) => (x.id === 'focus' || x.id === 'move' ? 1080 : x.m + 60);
   const cur = live.find((x) => x.m <= now + 30 && now <= span(x)) || live.find((x) => x.m > now) || live.filter((x) => x.m <= now).pop() || live[0];
   const missed = live.filter((x) => x !== cur && x.at && x.m < now - 60 && x.id !== 'focus' && x.id !== 'move');
   const nxt = cur ? live.filter((x) => x !== cur && x.m >= cur.m)[0] : null;
-  const upEv = F.filter((x) => x.app === JT('Calendar') && x.at && x.m > now && x.m - now <= 90)[0];
-  if (!cur) return `<div class="pnow done"><span class="plab">${JT('Now')}</span><b>${open.length ? JT('All snoozed for now.') : JT('Day complete.')}</b><p>${open.length ? JT('They come back within the hour.') : JT('Everything is done — sleep on time.')}</p></div>`;
+  const upEv = F.filter((x) => x.ev && !x.gone && x.at && x.m > now && x.m - now <= 90)[0];
+  if (!cur) { const sk = F.some((x) => x.gone); return `<div class="pnow done"><span class="plab">${JT('Now')}</span><b>${JT('Day complete.')}</b><p>${sk ? JT('The rest is skipped for today.') : JT('Everything is done — sleep on time.')}</p></div>`; }
   return `<div class="pnow"><span class="plab">${cur.m > now + 30 ? (JT('Next at')+' ') + cur.at : cur.m + 45 < now && span(cur) < now ? JT('Overdue') : JT('Now')} · ${esc(cur.app)}</span>
     <div class="pnowr"><span class="pic big">${pIc(cur.ic, '#fff')}</span><div><b>${esc(cur.t)}</b><p>${esc(cur.s)}</p></div></div>
-    <div class="pnowb">${pAction(cur)}${cur.skip ? `<button class="plater" data-prm="${cur.id}">${JT('Skip')}</button>` : `<button class="plater" data-plater="${cur.id}">${JT('Later')}</button>`}</div>
+    <div class="pnowb">${pAction(cur)}<button class="plater" data-prm="${cur.id}">${cur.id === 'focus' ? JT('Skip all') : JT('Skip')}</button>${!cur.ev && cur.id !== 'focus' && moveTimes(cur).length ? `<button class="plater" data-pat="${moveTimes(cur)[0][0]}" data-id="${cur.id}">${JT('Later')}</button>` : ''}</div>
     ${upEv && upEv !== cur ? `<p class="pnext">${JT('In')} ${upEv.m - now} ${JT('min')} · ${esc(upEv.t)}</p>` : nxt ? `<p class="pnext">${JT('Next')} · ${nxt.at ? nxt.at + ' · ' : ''}${esc(nxt.t)}</p>` : ''}
     ${missed.length ? `<p class="pnext">${JT('Still open from earlier')}: ${missed.map((x) => esc(x.t)).join(', ')}</p>` : ''}
   </div>`;
@@ -574,25 +612,27 @@ function viewMyDay() {
     ${viewNow(F)}
     ${secs.map(([k, l, c, ic]) => {
       const all = F.filter((x) => x.sec === k), L = all.filter((x) => !x.gone), gone = all.filter((x) => x.gone);
-      const chk = L.filter((x) => !x.info), dn = chk.filter((x) => x.done).length, done = chk.length > 0 && dn === chk.length;
-      const open = !done || S.open[k];
-      return `<div class="card list psec ${open ? '' : 'collapsed'}"><button class="row sechd" data-sec="${k}" ${done ? '' : 'disabled'} aria-expanded="${open}"><span class="lab" style="color:${c}">${pIc(ic, 'currentColor')}${l}${done ? ('<span class="donechip">'+JT('Done')+'</span>') : ''}</span><span class="muted" style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">${dn}/${chk.length}${done ? PCHEV(open) : ''}</span></button>
-        ${open ? L.map(pStep).join('') : ''}
-        ${open && gone.length ? `<div class="gone"><span>${gone.map((x) => x.skip ? (JT('Skipped:')+' ') + esc(x.t) : (JT('Not today:')+' ') + esc(x.t)).join(' · ')}</span>${gone.map((x) => `<button data-prestore="${x.id}">${JT('Restore')}${gone.length > 1 ? ' ' + esc(x.t.split(' ')[0].toLowerCase()) : ''}</button>`).join('')}</div>` : ''}
+      if (!all.length) return '';
+      const chk = L.filter((x) => !x.info), dn = chk.filter((x) => x.done).length, left = chk.length - dn, open = left > 0 || !!S.open[k];
+      return `<div class="card list psec ${open ? '' : 'collapsed'}"><button class="row sechd" data-sec="${k}" ${left ? 'disabled' : ''} aria-expanded="${open}"><span class="lab" style="color:${c}">${pIc(ic, 'currentColor')}${l}${left ? '' : `<span class="donechip">${dn ? JT('Done') : JT('Nothing left')}</span>`}</span><span class="muted" style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">${chk.length ? dn + '/' + chk.length : ''}${left ? '' : PCHEV(open)}</span></button>
+        ${open ? L.filter((x) => !x.done).map(pStep).join('') + L.filter((x) => x.done).map(pStep).join('') : ''}
+        ${open && gone.length ? `<div class="gonel">${gone.map((x) => `<div><span>${JT('Skipped:')} ${esc(x.t)}</span><button data-prestore="${esc(x.id)}" aria-label="${JT('Restore')}: ${esc(x.t)}">${JT('Restore')}</button></div>`).join('')}</div>` : ''}
+        ${left > 1 ? `<button class="pskipall" data-pskipall="${k}">${JT('Skip the rest of this section')}</button>` : ''}
       </div>`; }).join('')}
-    <p class="muted small" style="text-align:center">${JT('Food (all three meals), weigh-in, the morning set and the move goals tick themselves from Kaloria. × — not today.')}</p>
+    <p class="muted small" style="text-align:center">${JT('Food (all three meals), weigh-in, the morning set and the move goals tick themselves from Kaloria. A skip lasts for today only.')}</p>
   </div>`;
 }
-/* mark a Task Boards task done: compare-and-swap on the task_boards row, Task Boards merges by task id */
-async function tbSetDone(id, done) {
-  if (DEMO || !sb || !S.user) return true;
+/* change tasks on Task Boards: compare-and-swap on the task_boards row, Task Boards merges by task id.
+   mut(task) is called for every task whose id is in ids */
+async function tbEdit(ids, mut) {
+  const want = new Set(ids.map(String));
+  const apply = (d) => { let n = 0; (d.boards || []).forEach((b) => (b.tasks || []).forEach((t) => { if (want.has(String(t.id))) { mut(t); n++; } })); return n; };
+  if (DEMO || !sb || !S.user) { apply(S.d.boards); return true; }
   for (let i = 0; i < 3; i++) {
     const { data: row, error } = await sb.from('task_boards').select('data,updated_at').eq('user_id', S.user.id).maybeSingle();
     if (error || !row) { toast((JT('Not saved:')+' ') + (error ? error.message : JT('no boards'))); return false; }
-    const d = row.data; let hit = null;
-    (d.boards || []).forEach((b) => (b.tasks || []).forEach((t) => { if (String(t.id) === String(id)) hit = t; }));
-    if (!hit) { toast(JT('Task not found — it may have moved')); return false; }
-    if (done) { hit.done = true; hit.doneAt = Date.now(); } else { hit.done = false; delete hit.doneAt; }
+    const d = row.data;
+    if (!apply(d)) { toast(JT('Task not found — it may have moved')); return false; }
     const now = new Date().toISOString();
     const r = await sb.from('task_boards').update({ data: d, device: 'myday', updated_at: now }).eq('user_id', S.user.id).eq('updated_at', row.updated_at).select('updated_at');
     if (r.error) { toast((JT('Not saved:')+' ') + r.error.message); return false; }
@@ -600,9 +640,26 @@ async function tbSetDone(id, done) {
   }
   toast(JT('Task Boards is busy — try again')); return false;
 }
+const tbSetDone = (id, done) => tbEdit([id], (t) => { if (done) { t.done = true; t.doneAt = Date.now(); } else { t.done = false; delete t.doneAt; } });
+async function moveTasks(list, day) {
+  const was = new Map(list.map((t) => [String(t.id), t.due]));
+  const ok = await tbEdit([...was.keys()], (t) => { t.due = day; });
+  pRedraw();
+  if (ok) toast(JT('Moved to') + ' ' + fmtD(day), async () => { await tbEdit([...was.keys()], (t) => { if (t.due === day) t.due = was.get(String(t.id)); }); pRedraw(); });
+}
+function skipSteps(ids) {
+  const was = ids.map((id) => [id, S.checks[id]]);
+  ids.forEach((id) => { S.checks[id] = 2; });
+  S.mv = null; saveChecks();
+  // Kaloria must know too: levels stay, no reminder about the morning set
+  if (ids.includes('mset') && !dayClosed(mState().log[TODAY])) { MS.mday = null; morningAct('mskiprest', {}); }
+  pRedraw();
+  toast(JT('Skipped for today'), () => { was.forEach(([id, v]) => { if (v == null) delete S.checks[id]; else S.checks[id] = v; }); saveChecks(); if (ids.includes('mset')) unskipMorning(); pRedraw(); });
+}
+function unskipMorning() { const D = mState().log[TODAY]; if (D && planIds(D).some((id) => D.res[id] === 'skip')) { MS.mday = null; morningAct('munskip', {}); } }
 function pRedraw() { const p = document.getElementById('pg0'); if (!p) return; p.innerHTML = viewMyDay(); report(); }
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-pchk],[data-plater],[data-ptask],[data-prm],[data-prestore],[data-pgo],[data-mexp]'); if (!t || !S.d) return;
+  const t = e.target.closest('[data-pchk],[data-pmv],[data-pat],[data-pday],[data-pskipall],[data-ptask],[data-prm],[data-prestore],[data-pgo],[data-mexp]'); if (!t || !S.d) return;
   e.stopPropagation();
   const F = dayFlow();
   if (t.dataset.pchk) {
@@ -612,12 +669,22 @@ document.addEventListener('click', async (e) => {
     if (navigator.vibrate) navigator.vibrate(8);
     saveChecks(); pRedraw(); return;
   }
-  if (t.dataset.prm) { S.checks[t.dataset.prm] = 2; saveChecks(); pRedraw(); return; }
-  if (t.dataset.prestore) { delete S.checks[t.dataset.prestore]; saveChecks(); pRedraw(); return; }
-  if (t.dataset.plater) { pSnz[t.dataset.plater] = pNow() + 60; pSaveSnz(); toast(JT('Snoozed for an hour')); pRedraw(); return; }
-  if (t.dataset.mexp) { const x = F.find((y) => y.id === 'mset'); S.mopen = !(S.mopen != null ? S.mopen : !x.done); pRedraw(); return; }
+  if (t.dataset.prm) return skipSteps([t.dataset.prm]);
+  if (t.dataset.pskipall) return skipSteps(F.filter((x) => x.sec === t.dataset.pskipall && !x.done && !x.gone && !x.info).map((x) => x.id));
+  if (t.dataset.prestore) { const id = t.dataset.prestore; delete S.checks[id]; saveChecks(); if (id === 'mset') unskipMorning(); pRedraw(); return; }
+  if (t.dataset.pmv) { S.mv = S.mv === t.dataset.pmv ? null : t.dataset.pmv; pRedraw(); return; }
+  if (t.dataset.pat) {
+    const k = 'at:' + t.dataset.id, was = S.checks[k], m = Number(t.dataset.pat);
+    S.checks[k] = m; S.mv = null; saveChecks(); pRedraw();
+    toast(JT('Moved to') + ' ' + pHM(m), () => { if (was == null) delete S.checks[k]; else S.checks[k] = was; saveChecks(); pRedraw(); });
+    return;
+  }
+  if (t.dataset.pday) {
+    const L = F.find((x) => x.id === 'focus').tasks.filter((x) => !t.dataset.id || String(x.id) === t.dataset.id);
+    S.mv = null; return moveTasks(L, t.dataset.pday);
+  }
+  if (t.dataset.mexp) { S.mopen = !S.mopen; pRedraw(); return; }
   if (t.dataset.pgo) {
-    if (t.dataset.pgo === 'mset') S.mopen = true;
     pRedraw();
     const el = document.getElementById('ps-' + t.dataset.pgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
@@ -686,7 +753,11 @@ document.addEventListener('submit', async (e) => {
   toast(JT('Sent to Task Boards — it lands there next time it opens'));
 });
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(msg, undo) {
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('act', !!undo);
+  if (undo) { const b = document.createElement('button'); b.textContent = JT('Undo'); b.onclick = () => { t.classList.remove('on', 'act'); undo(); }; t.append(b); }
+  t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on', 'act'), undo ? 6000 : 2600);
+}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user && Date.now() - S.loadedAt > 60000) load(); });
 
 

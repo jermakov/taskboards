@@ -799,7 +799,7 @@ function lookSheet(){
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;const x=a.dataset.x,k=a.dataset.k;if(x=='close')return closeSheet();
   if(x=='pre'){S.look={...(k=='classic'?LOOK_CLASSIC:LOOK_DEF)};applyLook();save();draw()}
   if(x=='sty'){set({style:k});draw()}if(x=='pal'){set({pal:k});draw()}}}
-function report(){const t=ymd(new Date()),d=S.boards.filter(b=>b.type=='tasks').flatMap(b=>(b.tasks||[]).filter(x=>!x.done&&x.due&&x.due<=t));JK.status('boards',cloud.user?JT('Today:')+' '+d.length:'',cloud.user&&d.some(x=>x.due<t))}
+function report(){const t=ymd(new Date()),d=S.boards.filter(b=>b.type=='tasks').flatMap(b=>(b.tasks||[]).filter(x=>!x.done&&x.due&&x.due<=t));JK.status('boards',cloud.user?JT('Today:')+' '+d.length:'',cloud.user&&d.some(x=>x.due<t)&&localStorage.getItem('jk.tasksoff')!==t)}
 function render(){applyLook();report();
  const el=$('#boards'),sl=el.scrollLeft,sc={};
  el.querySelectorAll('.board').forEach(x=>{const bb=x.querySelector('.bbody');if(bb)sc[x.dataset.id]=bb.scrollTop});
