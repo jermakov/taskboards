@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="core/core.js" data-app="boards" data-native="en"></script>
+<script src="core/i18n/boards.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Таски-Доски</title>
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
@@ -40,6 +42,7 @@ svg{display:block}
 :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:2px;border-radius:8px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="core/core.css">
 </head>
 <body class="boot">
 
@@ -313,16 +316,6 @@ body.donemode .thint.bot{display:none}
 .bh .bi .exi{width:32px;height:32px;border-radius:8px;display:block;box-shadow:0 2px 6px -2px rgba(0,0,0,.25)}
 .card.ex{cursor:pointer}.card.ex .exf{width:22px;height:22px;margin-top:11px;border-radius:6px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--ci,var(--c));background:color-mix(in srgb,var(--c) 14%,transparent)}
 .meta .rc{color:var(--ci,var(--c))!important;font-weight:600}
-.tp{position:fixed;inset:0;z-index:80;background:#000;color:#fff;display:flex;flex-direction:column}
-.tp-txt::before{content:"";display:block;height:36vh}.tp-txt::after{content:"";display:block;height:60vh}
-.tp-txt{flex:1;min-height:0;overflow-y:auto;padding:0 7vw;font-size:var(--fs,40px);line-height:1.45;font-weight:600;white-space:pre-wrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.tp-txt::-webkit-scrollbar{display:none}
-.tp.mir .tp-txt{transform:scaleX(-1)}
-.tp::before{content:"";position:absolute;left:0;right:0;top:38vh;height:3px;background:rgba(255,203,36,.6);pointer-events:none}
-.tp-bar{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 12px max(14px,env(safe-area-inset-bottom));background:rgba(28,28,30,.92)}
-.tp-bar button{min-width:42px;height:44px;padding:0 10px;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-size:16px;font-weight:600}
-.tp-bar button.pp{background:#FFCB24;color:#2B2200;min-width:64px}
-.tp-bar span{font-size:14px;color:rgba(255,255,255,.7);min-width:58px;text-align:center}
 .dpill{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 7px);z-index:30;display:flex;align-items:center;gap:7px;height:40px;padding:0 8px 0 14px;border-radius:999px;background:var(--green);color:#fff;font-weight:600;font-size:15px;box-shadow:0 10px 24px -10px var(--sh)}
 .dpill[hidden]{display:none}
 .dpill span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.25);font-size:12px}
@@ -422,11 +415,15 @@ body::before{display:none}
 .bh .bi{display:grid!important;width:34px;height:34px;background:none;box-shadow:none;color:var(--ci,var(--c));border-radius:0;margin-top:2px}
 .bh .bi svg{width:32px;height:32px}
 .bh .bi svg *{stroke-width:1.9}
+.dpill,.thint.bot{bottom:calc(var(--jk-bottom) + 70px)!important}
+.fab,.sbar{bottom:var(--jk-bottom)}
+html.jk-rail :is(.dpill,.thint.bot){left:106px;bottom:20px!important}
 </style>
 <script src="config.js"></script>
 <script src="tbmerge.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+JK.dom(document.body);
 {
 const $=(s,r=document)=>r.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -436,9 +433,10 @@ const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const diff=s=>Math.round((parse(s)-parse(ymd(new Date())))/864e5);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],WDL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MON=[JT('Jan'),JT('Feb'),JT('Mar'),JT('Apr'),JT('May'),JT('Jun'),JT('Jul'),JT('Aug'),JT('Sep'),JT('Oct'),JT('Nov'),JT('Dec')];
+const MONL=['January','February','March','April',JT('May'),'June','July','August','September','October','November','December'];
+const MD=d=>JK.lang==='ru'?d.getDate()+' '+MON[d.getMonth()]:MON[d.getMonth()]+' '+d.getDate();
+const WD=[JT('Sun'),JT('Mon'),JT('Tue'),JT('Wed'),JT('Thu'),JT('Fri'),JT('Sat')],WDL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const plural=(n,f)=>f[(n%10==1&&n%100!=11)?0:(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?1:2];
 const sv=(p,w=20,sw=2)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const ICON={
@@ -513,7 +511,7 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
  async restore(){const{data:row}=await sb.from('task_boards').select('updated_at').eq('user_id',this.user.id).maybeSingle();
   const out=JSON.parse(JSON.stringify(S));out.v=Math.max(Date.now(),row?Date.parse(row.updated_at)+1:0);const now=new Date(out.v).toISOString();
   const res=row?await sb.from('task_boards').update({data:out,device:DEV,updated_at:now}).eq('user_id',this.user.id).eq('updated_at',row.updated_at).select('updated_at'):await sb.from('task_boards').insert({user_id:this.user.id,data:out,device:DEV,updated_at:now}).select('updated_at');
-  if(res.error||!res.data||!res.data.length){this.set('err');this.err=res.error?res.error.message:'Busy';return false}
+  if(res.error||!res.data||!res.data.length){this.set('err');this.err=res.error?res.error.message:JT('Busy');return false}
   S.v=out.v;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}this.setBase(out,res.data[0].updated_at);this.set('ok');return true},
  setBase(d,at){this.base=JSON.parse(JSON.stringify(d));this.baseAt=at;try{localStorage.setItem('boards-base-'+this.user.id,JSON.stringify({d:this.base,at}))}catch(e){}},
  loadBase(){try{const x=JSON.parse(localStorage.getItem('boards-base-'+this.user.id)||'null');if(x){this.base=x.d;this.baseAt=x.at}}catch(e){}},
@@ -524,7 +522,7 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
    if(error){this.dirty=true;this.set(navigator.onLine?'err':'offline');this.err=error.message;return}
    const mine=JSON.stringify(S);
    let out=row&&row.updated_at!==this.baseAt?tbMerge(this.base,JSON.parse(mine),row.data):JSON.parse(mine);
-   if(row&&this.shrinks(row.data,out)&&!this.allowShrink){this.set('err');this.err='Sync paused: this device would delete most tasks in the cloud';toast('Sync paused — this would delete '+(this.cnt(row.data)-this.cnt(out))+' tasks in the cloud');return}
+   if(row&&this.shrinks(row.data,out)&&!this.allowShrink){this.set('err');this.err=JT('Sync paused: this device would delete most tasks in the cloud');toast((JT('Sync paused — this would delete')+' ')+(this.cnt(row.data)-this.cnt(out))+(' '+JT('tasks in the cloud')));return}
    this.allowShrink=false;
    out.v=Math.max(Date.now(),row?Date.parse(row.updated_at)+1:0);const now=new Date(out.v).toISOString(); // strictly newer than the row we read
    const res=row?await sb.from('task_boards').update({data:out,device:DEV,updated_at:now}).eq('user_id',this.user.id).eq('updated_at',row.updated_at).select('updated_at')
@@ -539,14 +537,15 @@ const cloud={user:null,state:'off',dirty:false,t:null,ch:null,last:null,pend:fal
    if(merged){if(document.getElementById('ov').hidden)render();else this.pend=true}
    if(this.changed())this.push();else this.set('ok');
    return}
-  this.dirty=true;this.set('err');this.err='Busy, retrying';setTimeout(()=>this.flush(),1500)},
+  this.dirty=true;this.set('err');this.err=JT('Busy, retrying');setTimeout(()=>this.flush(),1500)},
  async pull(){if(!this.user)return;this.set('sync');
   const{data,error}=await sb.from('task_boards').select('data,updated_at').eq('user_id',this.user.id).maybeSingle();
   if(error){this.set(navigator.onLine?'err':'offline');this.err=error.message;return}
   if(!data){if(!S.v){S=starter();render()}S.v=S.v||Date.now();try{localStorage.setItem('boards-synced-'+this.user.id,'1')}catch(e){}this.dirty=true;return this.flush()}
   const rv=Date.parse(data.updated_at),fk='boards-synced-'+this.user.id;let first=false;try{first=!localStorage.getItem(fk);localStorage.setItem(fk,'1')}catch(e){}
-  if(this.shrinks(S,data.data)){this.snap(S);toast('The cloud copy is almost empty — restoring your boards from this device');if(await this.restore())return toast('Boards restored to the cloud from this device');return}
-  if(first){const before=JSON.stringify(S);apply(data.data,rv);this.setBase(data.data,data.updated_at);this.set('ok');toastSnap('Boards loaded from the cloud',before);return}
+  if(!first&&this.shrinks(S,data.data)){ // on a new device the cloud always wins over the sample boards
+   this.snap(S);toast(JT('The cloud copy is almost empty — restoring your boards from this device'));if(await this.restore())return toast(JT('Boards restored to the cloud from this device'));return}
+  if(first){const before=JSON.stringify(S);apply(data.data,rv);this.setBase(data.data,data.updated_at);this.set('ok');toastSnap(JT('Boards loaded from the cloud'),before);return}
   if(!this.base)this.loadBase();
   if(data.updated_at===this.baseAt){if(this.changed()){this.dirty=true;return this.flush()}return this.set('ok')}
   // the cloud moved on since our base
@@ -566,11 +565,11 @@ const B=id=>S.boards.find(b=>b.id===id);
 
 const dueInfo=t=>due(t);
 function due(t){if(!t.due)return null;const n=diff(t.due),d=parse(t.due);let l,st;
- if(n<0){st='over';l=n==-1?'Yesterday':`${MON[d.getMonth()]} ${d.getDate()}`}
- else if(n==0){st='today';l='Today'}
- else if(n==1){st='soon';l='Tomorrow'}
- else if(n<7){st=n<=2?'soon':'later';l=`${WD[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`}
- else{st='later';l=`${MON[d.getMonth()]} ${d.getDate()}`}
+ if(n<0){st='over';l=n==-1?JT('Yesterday'):`${MD(d)}`}
+ else if(n==0){st='today';l=JT('Today')}
+ else if(n==1){st='soon';l=JT('Tomorrow')}
+ else if(n<7){st=n<=2?'soon':'later';l=`${WD[d.getDay()]}, ${MD(d)}`}
+ else{st='later';l=`${MD(d)}`}
  return{l,st,n}}
 const isToday=t=>!t.done&&t.due&&diff(t.due)==0, isOver=t=>!t.done&&t.due&&diff(t.due)<0;
 function matchQ(t){const q=ui.q.trim().toLowerCase();if(!q)return true;
@@ -582,44 +581,44 @@ function card(t,b,from){const src=b&&b.blOf&&B(b.blOf);
  const d=due(t),cl=t.checklist,dn=cl.filter(c=>c.done).length,open=ui.exp.has(t.id);
  const st=t.done?'':d&&(d.st=='today'||d.st=='over')?'st-'+d.st:'';
  return `<div class="card ${st} ${t.done?'isdone':''} ${ui.fresh==t.id?'new':''}" data-task="${t.id}">
-  <button class="chk ${t.done?'on':''}" data-act="toggle" aria-label="Done">${CHK}</button>
+  <button class="chk ${t.done?'on':''}" data-act="toggle" aria-label="${JT('Done')}">${CHK}</button>
   <div class="cb"><div class="ct">${esc(t.title)}</div>
-  ${(from||d||cl.length||t.notes||t.cat||t.script||(t.done&&t.doneAt&&ui.doneMode))?`<div class="meta">${from?`<span class="nt from" style="--fc:var(--${from.color}-ink,var(--${from.color}))">${esc(from.title)}</span>`:''}${t.cat&&b&&b.reels?`<span class="nt rc">${esc(t.cat)}</span>`:''}${t.script&&b&&b.reels?`<span class="nt">${sv('<path d="M7 5v14l12-7z"/>',12,2.4)}${fmtDur(wordCount(t.script))}</span>`:''}${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}${t.done&&t.doneAt&&ui.doneMode?`<span class="nt">Completed ${MON[new Date(t.doneAt).getMonth()]} ${new Date(t.doneAt).getDate()}</span>`:''}</div>`:''}
+  ${(from||d||cl.length||t.notes||t.cat||t.script||(t.done&&t.doneAt&&ui.doneMode))?`<div class="meta">${from?`<span class="nt from" style="--fc:var(--${from.color}-ink,var(--${from.color}))">${esc(from.title)}</span>`:''}${t.cat&&b&&b.reels?`<span class="nt rc">${esc(t.cat)}</span>`:''}${t.script&&b&&b.reels?`<span class="nt">${sv('<path d="M7 5v14l12-7z"/>',12,2.4)}${fmtDur(wordCount(t.script))}</span>`:''}${d?`<span class="due ${t.done?'':d.st}">${sv(I_CAL,12,2.6)}${d.l}</span>`:''}${cl.length?`<button class="sp ${open?'open':''}" data-act="expand">${ring(dn,cl.length)}${dn}/${cl.length}</button>`:''}${t.notes?`<span class="nt">${sv(I_NOTE,13,2.4)}</span>`:''}${t.done&&t.doneAt&&ui.doneMode?`<span class="nt">${JT('Completed')} ${MON[new Date(t.doneAt).getMonth()]} ${new Date(t.doneAt).getDate()}</span>`:''}</div>`:''}
   ${open&&cl.length?`<ul class="subs">${cl.map(c=>`<li class="${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-act="stog" data-s="${c.id}">${CHK}</button><span>${esc(c.text)}</span></li>`).join('')}</ul>`:''}
-  </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${src&&!t.done?`<button class="up" data-act="promote" aria-label="Move to ${esc(src.title)}" title="Move to ${esc(src.title)}">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}${!src&&!t.bl&&!t.done?`<button class="up dn" data-act="demote" aria-label="Move to backlog" title="Move to backlog">${sv('<path d="M12 5v14M6 13l6 6 6-6"/>',15,2.6)}</button>`:''}${!src&&t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="Make active" title="Make active">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
-function head(b,sub,extra=''){return `<div class="bh"><span class="bi">${b.type=='editorix'?'<img class="exi" src="editorix-icon.png" alt="" width="32" height="32">':sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2 data-act="bcol" title="${b.collapsed?'Expand':'Collapse'}">${esc(b.title)}<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></h2><p>${sub}</p></div>${extra}<button class="ib" data-act="bmenu" aria-label="Board settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
+  </div>${t.flag&&!t.done?`<span class="flag">${sv(I_FLAG,16,2.4)}</span>`:''}${src&&!t.done?`<button class="up" data-act="promote" aria-label="${JT('Move to')} ${esc(src.title)}" title="${JT('Move to')} ${esc(src.title)}">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}${!src&&!t.bl&&!t.done?`<button class="up dn" data-act="demote" aria-label="${JT('Move to backlog')}" title="${JT('Move to backlog')}">${sv('<path d="M12 5v14M6 13l6 6 6-6"/>',15,2.6)}</button>`:''}${!src&&t.bl&&!t.done?`<button class="up" data-act="promote" aria-label="${JT('Make active')}" title="${JT('Make active')}">${sv('<path d="M12 19V5M6 11l6-6 6 6"/>',15,2.6)}</button>`:''}</div>`}
+function head(b,sub,extra=''){return `<div class="bh"><span class="bi">${b.type=='editorix'?'<img class="exi" src="editorix-icon.png" alt="" width="32" height="32">':sv(ICON[b.icon]||ICON.list,19,2.2)}</span><div class="grow"><h2 data-act="bcol" title="${b.collapsed?JT('Expand'):JT('Collapse')}">${esc(b.title)}<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></h2><p>${sub}</p></div>${extra}<button class="ib" data-act="bmenu" aria-label="${JT('Board settings')}">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div>`}
 function tasksBoard(b){
  const done=b.tasks.filter(t=>t.done&&matchQ(t)),open=ui.showDone.has(b.id);
  const now=b.tasks.filter(t=>!t.done&&!t.bl&&matchQ(t)),bl=b.tasks.filter(t=>!t.done&&t.bl&&matchQ(t));
  const act=b.tasks.filter(t=>!t.done&&!t.bl),blN=b.tasks.filter(t=>!t.done&&t.bl).length,td=act.filter(isToday).length,ov=act.filter(isOver).length;
- const sub=`${act.length} active${td?` · ${td} today`:''}${ov?` · ${ov} overdue`:''}`;
+ const sub=`${act.length} ${JT('active')}${td?` · ${td} ${JT('today')}`:''}${ov?` · ${ov} ${JT('overdue')}`:''}`;
  const blOpen=!b.blClosed||!!ui.q,det=b.det&&B(b.det),src=b.blOf&&B(b.blOf),noBl=!!(det||src);
- const sub2=src?`${act.length} · backlog of ${esc(src.title)}`:sub;
+ const sub2=src?`${act.length} · ${JT('backlog of')} ${esc(src.title)}`:sub;
  const C=x=>card(x,b);
  const tf=b.reels&&ui.tagf&&ui.tagf[b.id];const byTag=x=>!tf||x.cat===tf;
- const chips=b.reels&&(b.tags||[]).length?`<div class="cats" style="padding:0 16px 8px">${['',...b.tags].map(c=>`<button class="chip ${(tf||'')===c?'on':''}" data-act="tagf" data-c="${esc(c)}">${c?esc(c):'All'}</button>`).join('')}</div>`:'';
- const extra=src?`<button class="ib" data-act="attach" title="Attach back to ${esc(src.title)}" aria-label="Attach back to ${esc(src.title)}" style="background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--ci,var(--c))">${sv('<path d="M15 6l-6 6 6 6"/>',16,2.6)}</button>`:'';
+ const chips=b.reels&&(b.tags||[]).length?`<div class="cats" style="padding:0 16px 8px">${['',...b.tags].map(c=>`<button class="chip ${(tf||'')===c?'on':''}" data-act="tagf" data-c="${esc(c)}">${c?esc(c):JT('All')}</button>`).join('')}</div>`:'';
+ const extra=src?`<button class="ib" data-act="attach" title="${JT('Attach back to')} ${esc(src.title)}" aria-label="${JT('Attach back to')} ${esc(src.title)}" style="background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--ci,var(--c))">${sv('<path d="M15 6l-6 6 6 6"/>',16,2.6)}</button>`:'';
  const add=(sec,ph)=>`<form class="add s-${sec}" data-add="${b.id}" data-sec="${sec}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="${ph}" autocomplete="off" enterkeyhint="done"></form>`;
  return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,sub2,extra)}${chips}<div class="bbody">
- <div class="list" data-list="${b.id}" data-sec="now">${now.filter(byTag).length?now.filter(byTag).map(C).join(''):`<div class="empty">${ui.q?'Nothing found':(src?'Backlog is empty':'No active tasks — pull some from the backlog')}</div>`}</div>
- ${add('now','New task')}
- ${done.length?`<button class="donebtn ${open?'open':''}" data-act="showdone">${sv('<path d="m9 6 6 6-6 6"/>',14,2.6)}Done · ${done.length}</button>${open?`<div class="dlist">${done.map(C).join('')}</div>`:''}`:''}
- </div>${noBl?'</section>':`<div class="bl ${blOpen?'open':''}"><div style="display:flex;align-items:center"><button class="blh" data-act="bltog" style="flex:1">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>Backlog</span><b>${blN}</b></button>${blN?`<button class="bdet" data-act="detach" title="Detach backlog into its own board">${sv('<path d="M9 6l6 6-6 6"/>',13,2.6)}Detach</button>`:''}</div>
- ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.filter(byTag).length?bl.filter(byTag).map(C).join(''):`<div class="empty">${ui.q?'Nothing found':'Empty. Everything “someday” goes here'}</div>`}</div>${add('bl','Add to backlog')}</div>`:''}</div></section>`}`}
-const CAT_HINT={cash:'Get some wine',rimi:'Milk or eggs',market:'Fresh fruits',depo:'Light bulb',other:'Anything else'};
-const catHint=c=>{const h=CAT_HINT[String(c).trim().toLowerCase()];return h?`${c}: ${h}…`:`Add to ${c}`};
+ <div class="list" data-list="${b.id}" data-sec="now">${now.filter(byTag).length?now.filter(byTag).map(C).join(''):`<div class="empty">${ui.q?JT('Nothing found'):(src?JT('Backlog is empty'):JT('No active tasks — pull some from the backlog'))}</div>`}</div>
+ ${add('now',JT('New task'))}
+ ${done.length?`<button class="donebtn ${open?'open':''}" data-act="showdone">${sv('<path d="m9 6 6 6-6 6"/>',14,2.6)}${JT('Done')} · ${done.length}</button>${open?`<div class="dlist">${done.map(C).join('')}</div>`:''}`:''}
+ </div>${noBl?'</section>':`<div class="bl ${blOpen?'open':''}"><div style="display:flex;align-items:center"><button class="blh" data-act="bltog" style="flex:1">${sv('<path d="m9 6 6 6-6 6"/>',14,2.8)}<span>${JT('Backlog')}</span><b>${blN}</b></button>${blN?`<button class="bdet" data-act="detach" title="${JT('Detach backlog into its own board')}">${sv('<path d="M9 6l6 6-6 6"/>',13,2.6)}${JT('Detach')}</button>`:''}</div>
+ ${blOpen?`<div class="blbody"><div class="list" data-list="${b.id}" data-sec="bl">${bl.filter(byTag).length?bl.filter(byTag).map(C).join(''):`<div class="empty">${ui.q?JT('Nothing found'):JT('Empty. Everything “someday” goes here')}</div>`}</div>${add('bl',JT('Add to backlog'))}</div>`:''}</div></section>`}`}
+const CAT_HINT={cash:JT('Get some wine'),rimi:JT('Milk or eggs'),market:JT('Fresh fruits'),depo:JT('Light bulb'),other:JT('Anything else')};
+const catHint=c=>{const h=CAT_HINT[String(c).trim().toLowerCase()];return h?`${c}: ${h}…`:`${JT('Add to')} ${c}`};
 function listBoard(b){
  const cur=ui.cat[b.id]||b.cats[0],left=b.items.filter(i=>!i.done),got=b.items.filter(i=>i.done);
  const row=i=>{const sub=i.sub||[],dn=sub.filter(x=>x.done).length,open=ui.exp.has(i.id);
   return `<div class="item ${i.done?'d':''} ${sub.length?'hs':''}" data-item="${i.id}"><button class="chk sm ${i.done?'on':''}" data-act="itog">${CHK}</button>
   <div class="ib2"><span class="it" data-act="iopen">${esc(i.text)}</span>${sub.length?`<button class="sp ${open?'open':''}" data-act="iexp">${ring(dn,sub.length)}${dn}/${sub.length}</button>`:''}
   ${open&&sub.length?`<ul class="subs">${sub.map(c=>`<li class="${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-act="istog" data-s="${c.id}">${CHK}</button><span>${esc(c.text)}</span></li>`).join('')}</ul>`:''}</div>
-  ${i.qty?`<span class="qty">${esc(i.qty)}</span>`:''}<button class="x" data-act="idel" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`};
+  ${i.qty?`<span class="qty">${esc(i.qty)}</span>`:''}<button class="x" data-act="idel" aria-label="${JT('Delete')}">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`};
  const groups=b.cats.map(c=>[c,left.filter(i=>i.cat==c)]).filter(g=>g[1].length);
- return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,`${got.length} of ${b.items.length} in cart`)}
+ return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${head(b,`${got.length} ${JT('of')} ${b.items.length} ${JT('in cart')}`)}
  <div class="cats">${b.cats.map(c=>`<button class="chip ${c==cur?'on':''}" data-act="cat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><div class="bbody">
- ${groups.length?groups.map(([c,its])=>`<div class="grp-t"><span>${esc(c)}</span><span>${its.length}</span></div><div class="items">${its.map(row).join('')}</div>`).join(''):`<div class="empty">List is empty 🎉</div>`.replace(' 🎉','')}
- ${got.length?`<div class="grp-t"><span>In cart · ${got.length}</span><button data-act="iclear">Clear</button></div><div class="items">${got.map(row).join('')}</div>`:''}</div>
+ ${groups.length?groups.map(([c,its])=>`<div class="grp-t"><span>${esc(c)}</span><span>${its.length}</span></div><div class="items">${its.map(row).join('')}</div>`).join(''):`<div class="empty">${JT('List is empty')} 🎉</div>`.replace(' 🎉','')}
+ ${got.length?`<div class="grp-t"><span>${JT('In cart')} · ${got.length}</span><button data-act="iclear">${JT('Clear')}</button></div><div class="items">${got.map(row).join('')}</div>`:''}</div>
  <form class="add" data-iadd="${b.id}"><span class="plus">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input name="t" placeholder="${esc(catHint(cur))}" autocomplete="off" enterkeyhint="done"></form></section>`}
 
 /* auto-stack short boards into one column when they fit on screen */
@@ -634,7 +633,7 @@ function stackBoards(el){if(ui.layout=='row')return;
 let rsT,rsWH=innerWidth+'x'+innerHeight;
 addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{const k=innerWidth+'x'+innerHeight;if(k!==rsWH){rsWH=k;render()}},180)});
 /* ---------- Brand board (read from Editorix) ---------- */
-const EX_DAYS=7,EX_FMT={video:'Video',long:'Long video',post:'Post',carousel:'Carousel',image:'Image',poll:'Poll',article:'Article',task:'Task',engage:'Engage'};
+const EX_DAYS=7,EX_FMT={video:JT('Video'),long:JT('Long video'),post:JT('Post'),carousel:JT('Carousel'),image:JT('Image'),poll:JT('Poll'),article:JT('Article'),task:JT('Task'),engage:JT('Engage')};
 const exOpen=d=>!/done|publish|posted|complete|archiv|cancel/i.test(d.status||'');
 let exT=0;
 async function fetchEx(){if(!sb||!cloud.user||!S.boards.some(b=>b.type=='editorix'))return;
@@ -646,22 +645,22 @@ function exItems(){const today=ymd(new Date()),to=addD(EX_DAYS);
  return(ui.ex||[]).filter(d=>d.date&&d.date<=to&&exOpen(d)&&(d.date>=today||true)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time||'').localeCompare(String(b.time||'')))}
 function exBoard(b){if(!ui.ex&&!ui.exErr&&!ui.exLoading&&sb&&cloud.user){ui.exLoading=1;setTimeout(()=>fetchEx().finally(()=>ui.exLoading=0),0)}const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;
  const q=ui.q.trim().toLowerCase();const its=exItems().filter(d=>!q||(d.title+' '+(d.hook||'')).toLowerCase().includes(q));
- const body=!sb||!cloud.user?`<div class="empty">Sign in to see Editorix tasks</div>`:ui.exErr?`<div class="empty">Couldn’t load Editorix: ${esc(ui.exErr)}</div>`:!ui.ex?`<div class="empty">Loading…</div>`:
+ const body=!sb||!cloud.user?`<div class="empty">${JT('Sign in to see Editorix tasks')}</div>`:ui.exErr?`<div class="empty">${JT('Couldn’t load Editorix')}: ${esc(ui.exErr)}</div>`:!ui.ex?`<div class="empty">${JT('Loading…')}</div>`:
   its.length?its.map(d=>{const di=due({due:d.date,done:false}),ck=d.check||[],dn=ck.filter(c=>c.d).length;
    return `<div class="card ex ${di&&(di.st=='today'||di.st=='over')?'st-'+di.st:''}" data-ex="${esc(d.id)}"><span class="exf">${esc((EX_FMT[d.fmt]||d.fmt||'•').slice(0,1))}</span>
-   <div class="cb"><div class="ct">${esc(d.title||d.hook||'Untitled')}</div><div class="meta"><span class="due ${di?di.st:''}">${di?di.l:''}${d.time?' · '+esc(d.time):''}</span><span class="nt">${esc(EX_FMT[d.fmt]||d.fmt||'')}${d.status&&d.status!='todo'?' · '+esc(d.status):''}</span>${ck.length?`<span class="sp">${ring(dn,ck.length)}${dn}/${ck.length}</span>`:''}</div></div></div>`}).join('')
-  :`<div class="empty">Nothing in Editorix for the next ${EX_DAYS} days</div>`;
- return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,ui.ex?`${its.length} · next ${EX_DAYS} days · Editorix`:'From Editorix')}<div class="bbody"><div class="list">${body}</div></div></section>`}
+   <div class="cb"><div class="ct">${esc(d.title||d.hook||JT('Untitled'))}</div><div class="meta"><span class="due ${di?di.st:''}">${di?di.l:''}${d.time?' · '+esc(d.time):''}</span><span class="nt">${esc(EX_FMT[d.fmt]||d.fmt||'')}${d.status&&d.status!='todo'?' · '+esc(d.status):''}</span>${ck.length?`<span class="sp">${ring(dn,ck.length)}${dn}/${ck.length}</span>`:''}</div></div></div>`}).join('')
+  :`<div class="empty">${JT('Nothing in Editorix for the next')} ${EX_DAYS} ${JT('days')}</div>`;
+ return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,ui.ex?`${its.length} · ${JT('next')} ${EX_DAYS} ${JT('days · Editorix')}`:JT('From Editorix'))}<div class="bbody"><div class="list">${body}</div></div></section>`}
 function exSheet(id){const d=(ui.ex||[]).find(x=>x.id==id);if(!d)return;const b=S.boards.find(x=>x.type=='editorix')||{color:'purple'};const di=due({due:d.date,done:false});
  const ck=d.check||[],plats=(d.plats||[]).join(', ');
- openSheet(`<div class="sh-h"><span></span><b>Editorix</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b" style="--c:var(--${b.color})">
-  <div style="font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.25;padding:6px 2px 12px">${esc(d.title||'Untitled')}</div>
-  <div class="g">${[['Date',(di?di.l:'')+(d.time?' · '+d.time:'')],['Format',EX_FMT[d.fmt]||d.fmt],['Status',d.status],['Phase',d.phase],['Platforms',plats]].filter(x=>x[1]).map(([l,v])=>`<div class="row"><span class="l">${l}</span><span style="color:var(--ink2)">${esc(v)}</span></div>`).join('')}</div>
-  ${d.hook?`<h4>Hook</h4><div class="g" style="padding:12px 14px;font-size:17px;font-weight:600">${esc(d.hook)}</div>`:''}
-  ${ck.length?`<h4><span>Checklist</span><span>${ck.filter(c=>c.d).length} of ${ck.length}</span></h4><div class="g">${ck.map(c=>`<div class="row"><span class="chk sm ${c.d?'on':''}" style="--k:var(--c)">${CHK}</span><span class="l" style="${c.d?'color:var(--ink2)':''}">${esc(c.t)}</span></div>`).join('')}</div>`:''}
-  ${d.notes?`<h4>Notes</h4><div class="g" style="padding:12px 14px;white-space:pre-wrap">${esc(d.notes)}</div>`:''}
-  ${d.script?`<h4>Script</h4><div class="g" style="padding:12px 14px;white-space:pre-wrap;font-size:16px;line-height:1.5;max-height:40vh;overflow:auto">${esc(d.script)}</div>`:''}
-  <a class="btn" href="editorix/" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px;background:#FFCB24;color:#2B2200">Open in Editorix</a><p class="hint" style="margin-top:8px">Read-only here. Edit and mark progress in Editorix.</p></div>`);
+ openSheet(`<div class="sh-h"><span></span><b>Editorix</b><button class="lnk b" data-x="close">${JT('Done')}</button></div><div class="sh-b" style="--c:var(--${b.color})">
+  <div style="font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.25;padding:6px 2px 12px">${esc(d.title||JT('Untitled'))}</div>
+  <div class="g">${[[JT('Date'),(di?di.l:'')+(d.time?' · '+d.time:'')],[JT('Format'),EX_FMT[d.fmt]||d.fmt],[JT('Status'),d.status],[JT('Phase'),d.phase],[JT('Platforms'),plats]].filter(x=>x[1]).map(([l,v])=>`<div class="row"><span class="l">${l}</span><span style="color:var(--ink2)">${esc(v)}</span></div>`).join('')}</div>
+  ${d.hook?`<h4>${JT('Hook')}</h4><div class="g" style="padding:12px 14px;font-size:17px;font-weight:600">${esc(d.hook)}</div>`:''}
+  ${ck.length?`<h4><span>${JT('Checklist')}</span><span>${ck.filter(c=>c.d).length} ${JT('of')} ${ck.length}</span></h4><div class="g">${ck.map(c=>`<div class="row"><span class="chk sm ${c.d?'on':''}" style="--k:var(--c)">${CHK}</span><span class="l" style="${c.d?'color:var(--ink2)':''}">${esc(c.t)}</span></div>`).join('')}</div>`:''}
+  ${d.notes?`<h4>${JT('Notes')}</h4><div class="g" style="padding:12px 14px;white-space:pre-wrap">${esc(d.notes)}</div>`:''}
+  ${d.script?`<h4>${JT('Script')}</h4><div class="g" style="padding:12px 14px;white-space:pre-wrap;font-size:16px;line-height:1.5;max-height:40vh;overflow:auto">${esc(d.script)}</div>`:''}
+  <a class="btn" href="editorix/" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px;background:#FFCB24;color:#2B2200">${JT('Open in Editorix')}</a><p class="hint" style="margin-top:8px">${JT('Read-only here. Edit and mark progress in Editorix.')}</p></div>`);
  sh.oninput=sh.onchange=null;sh.onsubmit=e=>e.preventDefault();sh.onclick=e=>{if(e.target.closest('[data-x=close]'))closeSheet()}}
 /* ---------- time space: Today / Tomorrow (pull down from boards) ---------- */
 const SUN='<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>';
@@ -707,7 +706,7 @@ function kMerge(srv,loc){if(!srv||!Object.keys(srv).length)return loc;
 let kQ=Promise.resolve();
 function saveKal(M){if(!sb||!cloud.user)return;const t=Date.now(),D=M.log[ymd(new Date())];if(D)D.ts=t;M.ts=t;
  kQ=kQ.then(async()=>{const{data:srv,error:e2}=await morningPut(M);
-  if(e2)return toast('Morning not saved: '+e2.message);const out=kMerge(srv,M);if(ui.km===M){ui.km=out;render()}});return kQ}
+  if(e2)return toast((JT('Morning not saved:')+' ')+e2.message);const out=kMerge(srv,M);if(ui.km===M){ui.km=out;render()}});return kQ}
 function kItems(){const M=ui.km;if(!M)return[];const D=M.log[ymd(new Date())];if(!D)return[];const out=[];
  KCHK.forEach(([k,l,ic])=>{if(!D.checks?.[k]&&!D.skip?.[k])out.push({k,kind:'chk',title:l,ic})});
  kAll(M).filter(ex=>D.plan[ex.id]&&!D.res?.[ex.id]).forEach(ex=>{const pl=D.plan[ex.id],u=ex.perLeg?' на ногу':'',ru=ex.unit==='sec'?' сек':' повт.';out.push({k:ex.id,kind:'ex',title:ex.names[pl.variant]||ex.names[0],sub:(pl.sets>1?`${pl.sets} × ${pl.reps}`+(ex.unit==='sec'?' сек':''):`${pl.reps}${ru}`)+u+` · уровень ${pl.level}`,ic:KDUMB})});
@@ -716,26 +715,26 @@ function kMark(k,ok){const M=ui.km,D=M&&M.log[ymd(new Date())];if(!D)return;cons
  if(KCHK.some(c=>c[0]==k)){D.checks[k]=ok;if(ok){if(D.skip)delete D.skip[k]}else(D.skip||={})[k]=true}
  else if(D.plan[k]){D.res[k]=ok?'ok':'skip';D.sets[k]=ok?D.plan[k].sets:0}
  if(kClosed(D))D.closed=true;saveKal(M);render();
- const left=kItems().length;toast(left?(ok?'Done':'Skipped'):'Morning closed — see you tomorrow');
+ const left=kItems().length;toast(left?(ok?JT('Done'):JT('Skipped')):JT('Morning closed — see you tomorrow'));
  snap=null;$('#tund').hidden=false;$('#tund').onclick=()=>{ui.km=JSON.parse(before);saveKal(ui.km);render();$('#toast').classList.remove('show');$('#tund').onclick=tundDefault}}
 ui.mv=ui.mv||'a';
 const KICON='<img src="kaloria-icon.png" alt="" width="22" height="22" style="border-radius:6px;display:block">';
-function kRows(its){return its.map(x=>`<div class="krow" data-k="${x.k}"><button class="chk kchk" data-km="1" aria-label="Done" style="--k:var(--kal)">${CHK}</button><div class="kt"><b>${esc(x.title)}</b>${x.sub?`<span>${esc(x.sub)}</span>`:''}</div><button class="kb no" data-km="0" aria-label="Skip" title="Skip">${sv('<path d="M7 7l10 10M17 7 7 17"/>',14,2.6)}</button></div>`).join('')}
-function kSection(){const its=kItems();if(!its.length)return'';return `<div class="tsec km"><span>${KICON}Morning</span><b>${its.length}</b></div><div class="kmorn">${kRows(its)}</div>`}
-function kBoard(){const its=kItems();if(!its.length)return'';return `<section class="board kboard" data-id="__k" style="--c:var(--green)"><div class="bh"><span class="bi">${KICON.replace('width="22" height="22"','width="30" height="30"')}</span><div class="grow"><h2>Morning</h2><p>${its.length} left · from Kaloria</p></div></div><div class="bbody">${kRows(its)}</div></section>`}
-function kStrip(){const its=kItems();if(!its.length)return'';return `<div class="kstrip">${KICON}${its.map(x=>`<div class="kchip" data-k="${x.k}"><span>${esc(x.title)}${x.sub?` <small>${esc(x.sub.split(' · ')[0])}</small>`:''}</span><button class="kb ok" data-km="1" aria-label="Done">${sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>',14,3)}</button><button class="kb no" data-km="0" aria-label="Skip">${sv('<path d="M7 7l10 10M17 7 7 17"/>',12,2.8)}</button></div>`).join('')}</div>`}
+function kRows(its){return its.map(x=>`<div class="krow" data-k="${x.k}"><button class="chk kchk" data-km="1" aria-label="${JT('Done')}" style="--k:var(--kal)">${CHK}</button><div class="kt"><b>${esc(x.title)}</b>${x.sub?`<span>${esc(x.sub)}</span>`:''}</div><button class="kb no" data-km="0" aria-label="${JT('Skip')}" title="${JT('Skip')}">${sv('<path d="M7 7l10 10M17 7 7 17"/>',14,2.6)}</button></div>`).join('')}
+function kSection(){const its=kItems();if(!its.length)return'';return `<div class="tsec km"><span>${KICON}${JT('Morning')}</span><b>${its.length}</b></div><div class="kmorn">${kRows(its)}</div>`}
+function kBoard(){const its=kItems();if(!its.length)return'';return `<section class="board kboard" data-id="__k" style="--c:var(--green)"><div class="bh"><span class="bi">${KICON.replace('width="22" height="22"','width="30" height="30"')}</span><div class="grow"><h2>${JT('Morning')}</h2><p>${its.length} ${JT('left · from Kaloria')}</p></div></div><div class="bbody">${kRows(its)}</div></section>`}
+function kStrip(){const its=kItems();if(!its.length)return'';return `<div class="kstrip">${KICON}${its.map(x=>`<div class="kchip" data-k="${x.k}"><span>${esc(x.title)}${x.sub?` <small>${esc(x.sub.split(' · ')[0])}</small>`:''}</span><button class="kb ok" data-km="1" aria-label="${JT('Done')}">${sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>',14,3)}</button><button class="kb no" data-km="0" aria-label="${JT('Skip')}">${sv('<path d="M7 7l10 10M17 7 7 17"/>',12,2.8)}</button></div>`).join('')}</div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-km]');if(!b)return;e.stopPropagation();const r=b.closest('[data-k]');kMark(r.dataset.k,b.dataset.km=='1')},true);
 function timeSpace(){const D=timeData();const legend=(arr,kal)=>{const bs=[...new Map(arr.map(x=>[x.b.id,x.b])).values()];return bs.length||kal?`<div class="legend">${kal?'<span style="--lc:var(--kal)"><i></i>Kaloria</span>':''}${bs.map(b=>`<span style="--lc:var(--${b.color})"><i></i>${esc(b.title)}</span>`).join('')}</div>`:''};
- const col=(key,title,_i,_c,body,count)=>{const g=tCfg(key);return `<section class="board tcolb" data-id="__t:${key}" style="--c:var(--${g.color});--ci:var(--${g.color}-ink,var(--${g.color}))"><div class="bh"><span class="bi">${sv(ICON[g.icon]||ICON.sun,19,2.2)}</span><div class="grow"><h2>${title}</h2><p>${count}</p></div><button class="ib" data-act="tsset" data-k="${key}" aria-label="Column settings">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div><div class="bbody">${body}</div></section>`};
+ const col=(key,title,_i,_c,body,count)=>{const g=tCfg(key);return `<section class="board tcolb" data-id="__t:${key}" style="--c:var(--${g.color});--ci:var(--${g.color}-ink,var(--${g.color}))"><div class="bh"><span class="bi">${sv(ICON[g.icon]||ICON.sun,19,2.2)}</span><div class="grow"><h2>${title}</h2><p>${count}</p></div><button class="ib" data-act="tsset" data-k="${key}" aria-label="${JT('Column settings')}">${sv('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',20,1)}</button></div><div class="bbody">${body}</div></section>`};
  const list=(key,arr,empty)=>`<div class="list" data-list="__t:${key}">${arr.length?arr.map(tCard).join(''):`<div class="empty">${empty}</div>`}</div>`;
  const now=new Date(),tm=new Date();tm.setDate(tm.getDate()+1);
- return `<div class="thint bot" data-tsw="1">${sv('<path d="m6 15 6-6 6 6"/>',14,2.6)}Boards</div>`+
-  (ui.mv=='c'?kStrip():'')+(ui.mv=='b'?kBoard():'')+col('today','Today',SUN,'red',legend([...D.over,...D.today],ui.mv=='a'&&kItems().length)+(ui.mv=='a'?kSection():'')+(D.over.length?`<div class="tsec ov"><span>Overdue</span><b>${D.over.length}</b></div><div class="list" data-list="__t:today">${D.over.map(tCard).join('')}</div><div class="tsec td"><span>Today</span><b>${D.today.length}</b></div>`:'')+list('today',D.today,'Nothing due today — drag tasks here'),
-   `${WD[now.getDay()]}, ${MON[now.getMonth()]} ${now.getDate()} · ${D.today.length} today${D.over.length?` · ${D.over.length} overdue`:''}`)+
-  col('tom','Tomorrow',I_CAL,'orange',legend(D.tom)+list('tom',D.tom,'Drag tasks here to do tomorrow'),`${WD[tm.getDay()]}, ${MON[tm.getMonth()]} ${tm.getDate()} · ${D.tom.length} task${D.tom.length==1?'':'s'}`)}
+ return `<div class="thint bot" data-tsw="1">${sv('<path d="m6 15 6-6 6 6"/>',14,2.6)}${JT('Boards')}</div>`+
+  (ui.mv=='c'?kStrip():'')+(ui.mv=='b'?kBoard():'')+col('today',JT('Today'),SUN,'red',legend([...D.over,...D.today],ui.mv=='a'&&kItems().length)+(ui.mv=='a'?kSection():'')+(D.over.length?`<div class="tsec ov"><span>${JT('Overdue')}</span><b>${D.over.length}</b></div><div class="list" data-list="__t:today">${D.over.map(tCard).join('')}</div><div class="tsec td"><span>${JT('Today')}</span><b>${D.today.length}</b></div>`:'')+list('today',D.today,JT('Nothing due today — drag tasks here')),
+   `${WD[now.getDay()]}, ${MD(now)} · ${D.today.length} ${JT('today')}${D.over.length?` · ${D.over.length} ${JT('overdue')}`:''}`)+
+  col('tom',JT('Tomorrow'),I_CAL,'orange',legend(D.tom)+list('tom',D.tom,JT('Drag tasks here to do tomorrow')),`${WD[tm.getDay()]}, ${MD(tm)} · ${D.tom.length} ${JK.pl(D.tom.length,'task','task2','tasks')}`)}
 function unBacklog(b,t){if(b.blOf&&B(b.blOf)){const s2=B(b.blOf);b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;s2.tasks.unshift(t);return}t.bl=false}
-function tSheet(k){const g=tCfg(k),name=k=='tom'?'Tomorrow':'Today';
- const draw=()=>{const c=tCfg(k);sh.innerHTML=`<div class="sh-h"><span></span><b>${name}</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b" style="--c:var(--${c.color})">
+function tSheet(k){const g=tCfg(k),name=k=='tom'?JT('Tomorrow'):JT('Today');
+ const draw=()=>{const c=tCfg(k);sh.innerHTML=`<div class="sh-h"><span></span><b>${name}</b><button class="lnk b" data-x="close">${JT('Done')}</button></div><div class="sh-b" style="--c:var(--${c.color})">
   <div class="prev"><span class="bi" style="--c:var(--${c.color})">${sv(ICON[c.icon],32,2)}</span></div>
   <div class="g"><div class="colors">${COLORS.map(x=>`<button data-x="col" data-k="${x}" class="${c.color==x?'on':''}" style="--k:var(--${x})" aria-label="${x}"></button>`).join('')}</div></div>
   <div class="g"><div class="icons">${Object.keys(ICON).map(x=>`<button data-x="ic" data-k="${x}" class="${c.icon==x?'on':''}">${sv(ICON[x],20,2.1)}</button>`).join('')}</div></div></div>`};
@@ -744,27 +743,27 @@ function tSheet(k){const g=tCfg(k),name=k=='tom'?'Tomorrow':'Today';
  sh.oninput=sh.onchange=null;sh.onsubmit=e=>e.preventDefault();
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;if(a.dataset.x=='close')return closeSheet();if(a.dataset.x=='col')set('color',a.dataset.k);if(a.dataset.x=='ic')set('icon',a.dataset.k)}}
 function timeDrop(bid,tid,key){const b=B(bid);if(!b)return;const t=b.tasks.find(x=>x.id==tid);if(!t)return;
- t.due=addD(key=='tom'?1:0);unBacklog(b,t);save();toast(key=='tom'?'Due tomorrow':'Due today')}
+ t.due=addD(key=='tom'?1:0);unBacklog(b,t);save();toast(key=='tom'?JT('Due tomorrow'):JT('Due today'))}
 function colBoard(b){const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;let sub;
- if(b.type=='list'){const l=b.items.filter(i=>!i.done).length;sub=`${l} to buy`}
- else if(b.type=='editorix'){sub=ui.ex?`${exItems().length} · next ${EX_DAYS} days`:'Editorix'}
- else{const act=b.tasks.filter(t=>!t.done&&!t.bl),td=act.filter(isToday).length,ov=act.filter(isOver).length;sub=`${act.length} active${td?` · ${td} today`:''}${ov?` · ${ov} overdue`:''}`}
+ if(b.type=='list'){const l=b.items.filter(i=>!i.done).length;sub=`${l} ${JT('to buy')}`}
+ else if(b.type=='editorix'){sub=ui.ex?`${exItems().length} · ${JT('next')} ${EX_DAYS} ${JT('days')}`:'Editorix'}
+ else{const act=b.tasks.filter(t=>!t.done&&!t.bl),td=act.filter(isToday).length,ov=act.filter(isOver).length;sub=`${act.length} ${JT('active')}${td?` · ${td} ${JT('today')}`:''}${ov?` · ${ov} ${JT('overdue')}`:''}`}
  return `<section class="board col ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,sub)}</section>`}
 function doneBoard(b){if(b.type=='editorix')return '';
  const st=`--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)`;
  if(b.type=='list'){const got=b.items.filter(i=>i.done&&(!ui.q||i.text.toLowerCase().includes(ui.q.trim().toLowerCase())));
-  return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,`${got.length} in cart`)}<div class="bbody">
-  ${got.length?`<div class="items">${got.map(i=>`<div class="item d" data-item="${i.id}"><button class="chk sm on" data-act="itog">${CHK}</button><div class="ib2"><span class="it" data-act="iopen">${esc(i.text)}</span></div><span class="qty">${esc(i.cat||'')}${i.qty?' · '+esc(i.qty):''}</span></div>`).join('')}</div>`:`<div class="empty">Nothing bought yet</div>`}</div></section>`}
+  return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,`${got.length} ${JT('in cart')}`)}<div class="bbody">
+  ${got.length?`<div class="items">${got.map(i=>`<div class="item d" data-item="${i.id}"><button class="chk sm on" data-act="itog">${CHK}</button><div class="ib2"><span class="it" data-act="iopen">${esc(i.text)}</span></div><span class="qty">${esc(i.cat||'')}${i.qty?' · '+esc(i.qty):''}</span></div>`).join('')}</div>`:`<div class="empty">${JT('Nothing bought yet')}</div>`}</div></section>`}
  const done=b.tasks.filter(t=>t.done&&matchQ(t)).sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
- return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,`${done.length} completed`)}<div class="bbody">
-  <div class="list">${done.length?done.map(t=>card(t,b)).join(''):`<div class="empty">${ui.q?'Nothing found':'Nothing completed yet'}</div>`}</div></div></section>`}
+ return `<section class="board ${b.wide?'w':''}" data-id="${b.id}" style="${st}">${head(b,`${done.length} ${JT('completed')}`)}<div class="bbody">
+  <div class="list">${done.length?done.map(t=>card(t,b)).join(''):`<div class="empty">${ui.q?JT('Nothing found'):JT('Nothing completed yet')}</div>`}</div></div></section>`}
 try{ui.doneMode=localStorage.getItem('boards-donemode')=='1'}catch(e){}
 function setDoneMode(on){ui.doneMode=on;try{localStorage.setItem('boards-donemode',on?'1':'0')}catch(e){}document.body.classList.toggle('donemode',on);$('#dmode').hidden=!on;render();scrollTo({top:0})}
 /* ---------- appearance ---------- */
-const PAL={brand:['#4FB4FF','#3D6BFF','#6A5CFF','Brand'],ocean:['#5EEAD4','#0EA5E9','#4F46E5','Ocean'],violet:['#C084FC','#7C3AED','#EC4899','Violet'],sunset:['#FFCB24','#FF6B4A','#C026D3','Sunset'],night:['#4FB4FF','#1E2A78','#0A0F1C','Night']};
+const PAL={brand:['#4FB4FF','#3D6BFF','#6A5CFF',JT('Brand')],ocean:['#5EEAD4','#0EA5E9','#4F46E5',JT('Ocean')],violet:['#C084FC','#7C3AED','#EC4899',JT('Violet')],sunset:['#FFCB24','#FF6B4A','#C026D3',JT('Sunset')],night:['#4FB4FF','#1E2A78','#0A0F1C',JT('Night')]};
 const LOOK_DEF={style:'diag',pal:'brand',int:85,ang:150,po:10,ps:72,pr:-15,ro:8,bo:92,bb:20};
 const LOOK_CLASSIC={...LOOK_DEF,int:0,po:0,ro:0,bo:66,bb:30};
-const LOOK_F=[['g','int','Brightness',0,100,5,'%'],['g','ang','Angle',0,360,5,'°'],['p','po','Pattern',0,40,1,'%'],['p','ps','Pattern size',24,160,4,'px'],['p','pr','Pattern tilt',-45,45,5,'°'],['p','ro','Rings',0,30,1,'%'],['b','bo','Board opacity',30,100,5,'%'],['b','bb','Background blur',0,40,2,'px']];
+const LOOK_F=[['g','int',JT('Brightness'),0,100,5,'%'],['g','ang',JT('Angle'),0,360,5,'°'],['p','po',JT('Pattern'),0,40,1,'%'],['p','ps',JT('Pattern size'),24,160,4,'px'],['p','pr',JT('Pattern tilt'),-45,45,5,'°'],['p','ro',JT('Rings'),0,30,1,'%'],['b','bo',JT('Board opacity'),30,100,5,'%'],['b','bb',JT('Background blur'),0,40,2,'px']];
 const look=()=>{const L={...LOOK_DEF,...(S.look||{})};if(!PAL[L.pal])L.pal='brand';if(!['diag','aurora','mesh'].includes(L.style))L.style='diag';return L};
 const GLYPH=`<g transform="translate(0 6.6)" fill="#fff"><rect x="14.5" y="18.5" width="22" height="48.8" rx="6" fill-opacity=".45"/><rect x="17" y="21" width="17" height="9" rx="3.2"/><rect x="17" y="32.6" width="17" height="9" rx="3.2" fill-opacity=".6"/><rect x="17" y="44.2" width="17" height="9" rx="3.2" fill-opacity=".6"/><rect x="17" y="55.8" width="17" height="9" rx="3.2" fill-opacity=".6"/><rect x="39" y="18.5" width="22" height="48.8" rx="6" fill-opacity=".45"/><rect x="41.5" y="21" width="17" height="9" rx="3.2"/><rect x="41.5" y="32.6" width="17" height="9" rx="3.2" fill-opacity=".6"/><rect x="63.5" y="18.5" width="22" height="48.8" rx="6" fill-opacity=".45"/><rect x="66" y="21" width="17" height="9" rx="3.2"/><rect x="66" y="32.6" width="17" height="9" rx="3.2" fill-opacity=".6"/><rect x="66" y="44.2" width="17" height="9" rx="3.2" fill-opacity=".6"/><rect x="41.5" y="44.2" width="17" height="9" rx="3.2"/></g>`;
 function lookGrad(L){const[a,b,c]=PAL[L.pal];
@@ -783,15 +782,15 @@ ${L.int>=40?'.thint{color:rgb(255 255 255/.85);text-shadow:0 1px 2px rgb(0 0 0/.
 function lookSheet(){
  const same=(a,b)=>Object.keys(LOOK_DEF).every(k=>a[k]==b[k]);
  const draw=()=>{const L=look(),row=([,k,l,mn,mx,stp,u])=>`<label class="lkrow"><span class="lt">${l}<b id="lk-${k}">${L[k]}${u}</b></span><input type="range" min="${mn}" max="${mx}" step="${stp}" value="${L[k]}" data-k="${k}" data-u="${u}"${k=='ang'&&L.style=='mesh'?' disabled':''}></label>`;
-  sh.innerHTML=`<div class="sh-h"><span></span><b>Appearance</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b">
-  <div class="segc" style="margin:4px 0 6px"><button type="button" data-x="pre" data-k="def" class="${same(L,LOOK_DEF)?'on':''}">Default</button><button type="button" data-x="pre" data-k="classic" class="${same(L,LOOK_CLASSIC)?'on':''}">Classic</button></div>
-  <p class="lkh">Gradient</p><div class="g">
-   <div class="segc" style="margin:12px 16px 0">${[['diag','Diagonal'],['aurora','Aurora'],['mesh','Mesh']].map(([k,n])=>`<button type="button" data-x="sty" data-k="${k}" class="${L.style==k?'on':''}">${n}</button>`).join('')}</div>
+  sh.innerHTML=`<div class="sh-h"><span></span><b>${JT('Appearance')}</b><button class="lnk b" data-x="close">${JT('Done')}</button></div><div class="sh-b">
+  <div class="segc" style="margin:4px 0 6px"><button type="button" data-x="pre" data-k="def" class="${same(L,LOOK_DEF)?'on':''}">${JT('Default')}</button><button type="button" data-x="pre" data-k="classic" class="${same(L,LOOK_CLASSIC)?'on':''}">${JT('Classic')}</button></div>
+  <p class="lkh">${JT('Gradient')}</p><div class="g">
+   <div class="segc" style="margin:12px 16px 0">${[['diag',JT('Diagonal')],['aurora',JT('Aurora')],['mesh',JT('Mesh')]].map(([k,n])=>`<button type="button" data-x="sty" data-k="${k}" class="${L.style==k?'on':''}">${n}</button>`).join('')}</div>
    <div class="lksw">${Object.entries(PAL).map(([k,[a,b,c,n]])=>`<button type="button" data-x="pal" data-k="${k}" aria-label="${n}" class="${L.pal==k?'on':''}" style="background:linear-gradient(135deg,${a},${b},${c})"></button>`).join('')}</div>
    ${LOOK_F.filter(f=>f[0]=='g').map(row).join('')}</div>
-  <p class="lkh">Pattern</p><div class="g">${LOOK_F.filter(f=>f[0]=='p').map(row).join('')}</div>
-  <p class="lkh">Boards</p><div class="g">${LOOK_F.filter(f=>f[0]=='b').map(row).join('')}</div>
-  <p class="hint">${cloud.user?'Saved to your account and synced to all devices.':'Saved on this device. Sign in to sync it everywhere.'}</p></div>`};
+  <p class="lkh">${JT('Pattern')}</p><div class="g">${LOOK_F.filter(f=>f[0]=='p').map(row).join('')}</div>
+  <p class="lkh">${JT('Boards')}</p><div class="g">${LOOK_F.filter(f=>f[0]=='b').map(row).join('')}</div>
+  <p class="hint">${cloud.user?JT('Saved to your account and synced to all devices.'):JT('Saved on this device. Sign in to sync it everywhere.')}</p></div>`};
  openSheet('');draw();
  const set=o=>{S.look={...look(),...o};applyLook();save()};
  sh.onsubmit=e=>e.preventDefault();
@@ -800,12 +799,13 @@ function lookSheet(){
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;const x=a.dataset.x,k=a.dataset.k;if(x=='close')return closeSheet();
   if(x=='pre'){S.look={...(k=='classic'?LOOK_CLASSIC:LOOK_DEF)};applyLook();save();draw()}
   if(x=='sty'){set({style:k});draw()}if(x=='pal'){set({pal:k});draw()}}}
-function render(){applyLook();
+function report(){const t=ymd(new Date()),d=S.boards.filter(b=>b.type=='tasks').flatMap(b=>(b.tasks||[]).filter(x=>!x.done&&x.due&&x.due<=t));JK.status('boards',cloud.user?JT('Today:')+' '+d.length:'',cloud.user&&d.some(x=>x.due<t))}
+function render(){applyLook();report();
  const el=$('#boards'),sl=el.scrollLeft,sc={};
  el.querySelectorAll('.board').forEach(x=>{const bb=x.querySelector('.bbody');if(bb)sc[x.dataset.id]=bb.scrollTop});
  const q=ui.q.trim().toLowerCase();
  if(!ui.doneMode&&ui.space=='time'){el.innerHTML=timeSpace();stackBoards(el);el.scrollLeft=0;ui.fresh=null;return}
- el.innerHTML=(!ui.doneMode&&!q?`<div class="thint" data-tsw="1">${sv('<path d="m6 9 6 6 6-6"/>',14,2.6)}Pull down for Today · Tomorrow</div>`:'')+(ui.doneMode?S.boards.map(b=>b.collapsed&&!q?colBoard(b):doneBoard(b)).join(''):S.boards.map(b=>{
+ el.innerHTML=(!ui.doneMode&&!q?`<div class="thint" data-tsw="1">${sv('<path d="m6 9 6 6 6-6"/>',14,2.6)}${JT('Pull down for Today · Tomorrow')}</div>`:'')+(ui.doneMode?S.boards.map(b=>b.collapsed&&!q?colBoard(b):doneBoard(b)).join(''):S.boards.map(b=>{
   if(b.collapsed&&!q)return colBoard(b);
   if(b.type=='editorix')return exBoard(b);
   if(b.type=='list')return(!q||b.items.some(i=>i.text.toLowerCase().includes(q)))?listBoard(b):'';
@@ -831,11 +831,11 @@ boardsEl.addEventListener('click',e=>{
  {const xc=e.target.closest('[data-ex]');if(xc&&!a)return exSheet(xc.dataset.ex);if(B(bEl.dataset.id)?.type=='editorix'&&!(a&&/^(bmenu|bcol)$/.test(a.dataset.act)))return}
  const b=B((cEl&&cEl.dataset.src)||bEl.dataset.id),t=cEl&&b&&b.tasks?.find(x=>x.id==cEl.dataset.task),iEl=e.target.closest('.item'),it=iEl&&b.items?.find(x=>x.id==iEl.dataset.item);
  if(a){switch(a.dataset.act){
-  case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;t.doneAt=Date.now();save();render();toast('Task completed')},450)}else{t.done=false;delete t.doneAt;ui.fresh=t.id;save();render();if(ui.doneMode)toast('Restored to '+(t.bl?'backlog':'active'))}break;
+  case'toggle':if(!t.done){a.classList.add('on');cEl.classList.add('fin');navigator.vibrate?.(8);setTimeout(()=>{t.done=true;t.doneAt=Date.now();save();render();toast(JT('Task completed'))},450)}else{t.done=false;delete t.doneAt;ui.fresh=t.id;save();render();if(ui.doneMode)toast((JT('Restored to')+' ')+JT(t.bl?'backlog':'active'))}break;
   case'expand':ui.exp.has(t.id)?ui.exp.delete(t.id):ui.exp.add(t.id);render();break;
-  case'stog':{const s=t.checklist.find(x=>x.id==a.dataset.s);s.done=!s.done;save();render();if(t.checklist.every(x=>x.done))toast('All subtasks done — close the task'.replace(' ✓',''));break}
-  case'demote':{const db=b.det&&B(b.det);if(db){b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;db.tasks.unshift(t);save();render();toast(`Moved to ${db.title}`)}else{t.bl=true;delete b.blClosed;save();render();toast('Moved to backlog')}break}
-  case'promote':{const sb2=b.blOf&&B(b.blOf);if(sb2){b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;sb2.tasks.unshift(t);ui.fresh=t.id;save();render();toast(`Moved to ${sb2.title}`)}else{t.bl=false;ui.fresh=t.id;save();render();toast('Moved to active')}break}
+  case'stog':{const s=t.checklist.find(x=>x.id==a.dataset.s);s.done=!s.done;save();render();if(t.checklist.every(x=>x.done))toast(JT('All subtasks done — close the task').replace(' ✓',''));break}
+  case'demote':{const db=b.det&&B(b.det);if(db){b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;db.tasks.unshift(t);save();render();toast(`${JT('Moved to')} ${db.title}`)}else{t.bl=true;delete b.blClosed;save();render();toast(JT('Moved to backlog'))}break}
+  case'promote':{const sb2=b.blOf&&B(b.blOf);if(sb2){b.tasks=b.tasks.filter(x=>x!==t);t.bl=false;sb2.tasks.unshift(t);ui.fresh=t.id;save();render();toast(`${JT('Moved to')} ${sb2.title}`)}else{t.bl=false;ui.fresh=t.id;save();render();toast(JT('Moved to active'))}break}
   case'attach':attachBacklog(b.id);break;
   case'detach':detachBacklog(b.id);break;
   case'tagf':ui.tagf=ui.tagf||{};ui.tagf[b.id]=a.dataset.c||'';render();break;
@@ -848,8 +848,8 @@ boardsEl.addEventListener('click',e=>{
   case'iexp':ui.exp.has(it.id)?ui.exp.delete(it.id):ui.exp.add(it.id);render();break;
   case'istog':{const c=(it.sub||[]).find(x=>x.id==a.dataset.s);c.done=!c.done;save();render();break}
   case'itog':it.done=!it.done;a.classList.toggle('on');setTimeout(()=>{save();render()},it.done?250:0);break;
-  case'idel':{const before=JSON.stringify(S);b.items=b.items.filter(x=>x!==it);save();render();toastSnap('Deleted',before);break}
-  case'iclear':{const before=JSON.stringify(S);b.items=b.items.filter(x=>!x.done);save();render();toastSnap('Cart cleared',before);break}
+  case'idel':{const before=JSON.stringify(S);b.items=b.items.filter(x=>x!==it);save();render();toastSnap(JT('Deleted'),before);break}
+  case'iclear':{const before=JSON.stringify(S);b.items=b.items.filter(x=>!x.done);save();render();toastSnap(JT('Cart cleared'),before);break}
  }return}
  if(t)taskSheet(b.id,t.id);
 });
@@ -907,7 +907,7 @@ function end(cancel){
    if(nx)tb.tasks.splice(tb.tasks.findIndex(x=>x.id==nx.dataset.task),0,t);
    else if(pv)tb.tasks.splice(tb.tasks.findIndex(x=>x.id==pv.dataset.task)+1,0,t);else tb.tasks.unshift(t);
    const wasBl=!!t.bl;t.bl=list.dataset.sec=='bl';
-   if(sb!==tb)toast(`Moved to “${tb.title}”${t.bl?' · backlog':''}`);else if(wasBl!==t.bl)toast(t.bl?'Moved to backlog':'Moved to active');save()}
+   if(sb!==tb)toast(`${JT('Moved to')} “${tb.title}”${t.bl?(' '+JT('· backlog')):''}`);else if(wasBl!==t.bl)toast(t.bl?JT('Moved to backlog'):JT('Moved to active'));save()}
   dg.g.remove();document.body.classList.remove('drag');dg=null;render();return}
  dg=null}
 addEventListener('pointerup',()=>end(false));addEventListener('pointercancel',()=>end(true));
@@ -922,16 +922,16 @@ const grow=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
 
 function itemSheet(bid,iid){
  const b=B(bid),it=b.items.find(x=>x.id==iid);if(!it)return;it.sub=it.sub||[];
- openSheet(`<div class="sh-h" style="--c:var(--${b.color})"><span></span><button class="lnk b" data-x="close">Done</button></div>
+ openSheet(`<div class="sh-h" style="--c:var(--${b.color})"><span></span><button class="lnk b" data-x="close">${JT('Done')}</button></div>
  <div class="sh-b" style="--c:var(--${b.color})">
   <div class="tt-row"><button class="chk ${it.done?'on':''}" data-x="done">${CHK}</button><textarea class="tt" id="tt" rows="1">${esc(it.text)}</textarea></div>
-  <div class="g"><label class="row"><span class="l">Quantity</span><input id="iq" value="${esc(it.qty||'')}" placeholder="e.g. 2 kg" style="border:0;background:none;text-align:right;font-size:16px;color:var(--ink2);outline:none;max-width:50%"></label></div>
-  <h4>Store</h4><div class="cats" style="padding:0 0 4px;flex-wrap:wrap" id="icat">${b.cats.map(c=>`<button type="button" class="chip ${c==it.cat?'on':''}" data-x="cat" data-k="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-  <h4><span>Checklist</span><span id="sp"></span></h4><div class="g" id="subs"></div>
-  <button class="danger" data-x="del">Delete item</button></div>`);
- const subs=focus=>{const cl=it.sub,dn=cl.filter(c=>c.done).length;$('#sp').textContent=cl.length?`${dn} of ${cl.length}`:'';
-  $('#subs').innerHTML=cl.map(c=>`<div class="row sub ${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-x="stog" data-s="${c.id}">${CHK}</button><input class="si" data-s="${c.id}" value="${esc(c.text)}"><button class="x" data-x="sdel" data-s="${c.id}" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`).join('')+
-  `<form class="row sadd" id="sadd"><span class="plus" style="background:var(--c)">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input placeholder="Add to checklist" enterkeyhint="done" autocomplete="off"></form>`;
+  <div class="g"><label class="row"><span class="l">${JT('Quantity')}</span><input id="iq" value="${esc(it.qty||'')}" placeholder="${JT('e.g. 2 kg')}" style="border:0;background:none;text-align:right;font-size:16px;color:var(--ink2);outline:none;max-width:50%"></label></div>
+  <h4>${JT('Store')}</h4><div class="cats" style="padding:0 0 4px;flex-wrap:wrap" id="icat">${b.cats.map(c=>`<button type="button" class="chip ${c==it.cat?'on':''}" data-x="cat" data-k="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+  <h4><span>${JT('Checklist')}</span><span id="sp"></span></h4><div class="g" id="subs"></div>
+  <button class="danger" data-x="del">${JT('Delete item')}</button></div>`);
+ const subs=focus=>{const cl=it.sub,dn=cl.filter(c=>c.done).length;$('#sp').textContent=cl.length?`${dn} ${JT('of')} ${cl.length}`:'';
+  $('#subs').innerHTML=cl.map(c=>`<div class="row sub ${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-x="stog" data-s="${c.id}">${CHK}</button><input class="si" data-s="${c.id}" value="${esc(c.text)}"><button class="x" data-x="sdel" data-s="${c.id}" aria-label="${JT('Delete')}">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`).join('')+
+  `<form class="row sadd" id="sadd"><span class="plus" style="background:var(--c)">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input placeholder="${JT('Add to checklist')}" enterkeyhint="done" autocomplete="off"></form>`;
   if(focus)$('#sadd input').focus()};
  subs();grow($('#tt'));
  sh.oninput=e=>{const el=e.target;if(el.id=='tt'){it.text=el.value.replace(/\n/g,' ');grow(el)}else if(el.id=='iq')it.qty=el.value.trim();else if(el.classList.contains('si'))it.sub.find(c=>c.id==el.dataset.s).text=el.value;save()};
@@ -944,60 +944,36 @@ function itemSheet(bid,iid){
   case'cat':it.cat=a.dataset.k;sh.querySelectorAll('#icat .chip').forEach(x=>x.classList.toggle('on',x===a));save();break;
   case'stog':{const c=it.sub.find(x=>x.id==a.dataset.s);c.done=!c.done;save();subs();break}
   case'sdel':it.sub=it.sub.filter(x=>x.id!=a.dataset.s);save();subs();break;
-  case'del':{const before=JSON.stringify(S);b.items=b.items.filter(x=>x!==it);closeSheet();toastSnap('Item deleted',before);break}}};
+  case'del':{const before=JSON.stringify(S);b.items=b.items.filter(x=>x!==it);closeSheet();toastSnap(JT('Item deleted'),before);break}}};
 }
 const wordCount=s=>String(s||'').trim().split(/\s+/).filter(Boolean).length;
 const fmtDur=w=>{const sec=Math.round(w/150*60);return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`};
-function teleprompter(t){
- let st={};try{st=JSON.parse(localStorage.getItem('boards-tp')||'{}')}catch(e){}
- let speed=st.speed||40,fs=st.fs||40,mir=!!st.mir,play=false,raf=0,last=0,lock=null;
- const keep=()=>{try{localStorage.setItem('boards-tp',JSON.stringify({speed,fs,mir}))}catch(e){}};
- const el=document.createElement('div');el.className='tp'+(mir?' mir':'');
- el.innerHTML=`<div class="tp-txt" style="--fs:${fs}px">${esc((t.script||'').trim()||'No script yet. Paste it into the Script field.')}</div>
- <div class="tp-bar"><button data-t="x" aria-label="Close">✕</button><button data-t="s-">−</button><span id="tps">${speed} px/s</span><button data-t="s+">+</button>
- <button data-t="pp" class="pp">▶</button><button data-t="f-">A−</button><button data-t="f+">A+</button><button data-t="m" aria-label="Mirror">⇋</button><button data-t="r" aria-label="Restart">↺</button></div>`;
- document.body.append(el);const tx=el.querySelector('.tp-txt'),pp=el.querySelector('[data-t=pp]');
- const tick=ts=>{if(!play)return;const dt=last?(ts-last)/1000:0;last=ts;tx.scrollTop+=speed*dt;if(tx.scrollTop+tx.clientHeight>=tx.scrollHeight-2){setPlay(false)}else raf=requestAnimationFrame(tick)};
- const setPlay=v=>{play=v;pp.textContent=v?'❚❚':'▶';last=0;cancelAnimationFrame(raf);if(v){raf=requestAnimationFrame(tick);try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}}else if(lock){lock.release().catch(()=>{});lock=null}};
- tx.addEventListener('click',()=>setPlay(!play));
- el.querySelector('.tp-bar').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;switch(b.dataset.t){
-  case'x':setPlay(false);el.remove();break;
-  case'pp':setPlay(!play);break;
-  case's-':speed=Math.max(10,speed-5);break;case's+':speed=Math.min(200,speed+5);break;
-  case'f-':fs=Math.max(20,fs-4);tx.style.setProperty('--fs',fs+'px');break;case'f+':fs=Math.min(96,fs+4);tx.style.setProperty('--fs',fs+'px');break;
-  case'm':mir=!mir;el.classList.toggle('mir',mir);break;
-  case'r':tx.scrollTop=0;setPlay(false);break}
-  el.querySelector('#tps').textContent=speed+' px/s';keep()};
- const kd=e=>{if(!document.body.contains(el))return removeEventListener('keydown',kd);if(e.key==' '){e.preventDefault();setPlay(!play)}else if(e.key=='Escape'){setPlay(false);el.remove()}};
- addEventListener('keydown',kd);
- try{el.requestFullscreen&&el.requestFullscreen().catch(()=>{})}catch(e){}}
 function taskSheet(bid,tid){
  let b=B(bid);const t=b.tasks.find(x=>x.id==tid);
- const qd=[['Today',0],['Tomorrow',1],['In a week',7]];
- openSheet(`<div class="sh-h" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)"><span></span><button class="lnk b" data-x="close">Done</button></div>
+ const qd=[[JT('Today'),0],[JT('Tomorrow'),1],[JT('In a week'),7]];
+ openSheet(`<div class="sh-h" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)"><span></span><button class="lnk b" data-x="close">${JT('Done')}</button></div>
  <div class="sh-b" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">
   <div class="tt-row"><button class="chk ${t.done?'on':''}" data-x="done">${CHK}</button><textarea class="tt" id="tt" rows="1">${esc(t.title)}</textarea></div>
   <div class="g">
-   <label class="row"><span class="ico" id="bic" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${sv(ICON[b.icon],17,2.3)}</span><span class="l">Board</span><select id="sb">${S.boards.filter(x=>x.type=='tasks').map(x=>`<option value="${x.id}" ${x.id==b.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>
-   <div class="row"><span class="ico" style="--c:var(--indigo)">${sv('<path d="M4 6h16M4 12h10M4 18h6"/>',17,2.4)}</span><span class="l">Status</span><div class="segc" id="sst" style="margin:0;flex:0 0 190px">${[['0','Active'],['1','Backlog']].map(([k,l])=>`<button data-x="sec" data-k="${k}" class="${(+!!t.bl)==k?'on':''}">${l}</button>`).join('')}</div></div>
-   <label class="row"><span class="ico" style="--c:var(--red)">${sv(I_CAL,17,2.3)}</span><span class="l">Due</span><input type="date" id="sd" value="${t.due||''}"></label>
-   <div class="quick" id="qd">${qd.map(([l,n])=>`<button data-x="qd" data-n="${n}" class="${t.due==addD(n)?'on':''}">${l}</button>`).join('')}<button data-x="qd" data-n="" class="${t.due?'':'on'}">No date</button></div>
-   <label class="row"><span class="ico" style="--c:var(--orange);--on:var(--orange-on)">${sv(I_FLAG,17,2.3)}</span><span class="l">Flag</span><input type="checkbox" class="sw" id="sf" ${t.flag?'checked':''}></label>
+   <label class="row"><span class="ico" id="bic" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${sv(ICON[b.icon],17,2.3)}</span><span class="l">${JT('Board')}</span><select id="sb">${S.boards.filter(x=>x.type=='tasks').map(x=>`<option value="${x.id}" ${x.id==b.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>
+   <div class="row"><span class="ico" style="--c:var(--indigo)">${sv('<path d="M4 6h16M4 12h10M4 18h6"/>',17,2.4)}</span><span class="l">${JT('Status')}</span><div class="segc" id="sst" style="margin:0;flex:0 0 190px">${[['0',JT('Active')],['1',JT('Backlog')]].map(([k,l])=>`<button data-x="sec" data-k="${k}" class="${(+!!t.bl)==k?'on':''}">${l}</button>`).join('')}</div></div>
+   <label class="row"><span class="ico" style="--c:var(--red)">${sv(I_CAL,17,2.3)}</span><span class="l">${JT('Due')}</span><input type="date" id="sd" value="${t.due||''}"></label>
+   <div class="quick" id="qd">${qd.map(([l,n])=>`<button data-x="qd" data-n="${n}" class="${t.due==addD(n)?'on':''}">${l}</button>`).join('')}<button data-x="qd" data-n="" class="${t.due?'':'on'}">${JT('No date')}</button></div>
+   <label class="row"><span class="ico" style="--c:var(--orange);--on:var(--orange-on)">${sv(I_FLAG,17,2.3)}</span><span class="l">${JT('Flag')}</span><input type="checkbox" class="sw" id="sf" ${t.flag?'checked':''}></label>
   </div>
-  ${b.reels?`<h4>Category</h4><div class="cats" id="rcat" style="padding:0 0 4px;flex-wrap:wrap">${(b.tags||[]).length?(b.tags||[]).map(c=>`<button type="button" class="chip ${t.cat==c?'on':''}" data-x="rcat" data-k="${esc(c)}">${esc(c)}</button>`).join(''):'<span class="hint" style="margin:0">Add categories in the board settings (⋯)</span>'}</div>`:''}
-  <h4><span>${b.reels?'Talking points':'Subtasks'}</span><span id="sp"></span></h4><div class="bar"><i id="bar"></i></div>
+  ${b.reels?`<h4>${JT('Category')}</h4><div class="cats" id="rcat" style="padding:0 0 4px;flex-wrap:wrap">${(b.tags||[]).length?(b.tags||[]).map(c=>`<button type="button" class="chip ${t.cat==c?'on':''}" data-x="rcat" data-k="${esc(c)}">${esc(c)}</button>`).join(''):('<span class="hint" style="margin:0">'+JT('Add categories in the board settings (⋯)')+'</span>')}</div>`:''}
+  <h4><span>${b.reels?JT('Talking points'):JT('Subtasks')}</span><span id="sp"></span></h4><div class="bar"><i id="bar"></i></div>
   <div class="g" id="subs"></div>
-  ${b.reels?`<h4><span>Script</span><span id="scm"></span></h4><div class="g"><textarea class="notes" id="scr" style="min-height:180px;font-size:17px;line-height:1.5" placeholder="Paste the full teleprompter script">${esc(t.script||'')}</textarea></div>
-  <button class="btn" data-x="prompt" style="display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 6px">${sv('<path d="M7 5v14l12-7z"/>',18,2.2)}Open teleprompter</button>`:''}
-  <h4>Notes</h4><div class="g"><textarea class="notes" id="sn" placeholder="Add a note">${esc(t.notes)}</textarea></div>
-  <button class="danger" data-x="del">Delete task</button></div>`);
+  ${b.reels?`<h4><span>${JT('Script')}</span><span id="scm"></span></h4><div class="g"><textarea class="notes" id="scr" style="min-height:180px;font-size:17px;line-height:1.5" placeholder="${JT('Paste the full script')}">${esc(t.script||'')}</textarea></div>`:''}
+  <h4>${JT('Notes')}</h4><div class="g"><textarea class="notes" id="sn" placeholder="${JT('Add a note')}">${esc(t.notes)}</textarea></div>
+  <button class="danger" data-x="del">${JT('Delete task')}</button></div>`);
  const subs=(focus)=>{const cl=t.checklist,dn=cl.filter(c=>c.done).length;
-  $('#sp').textContent=cl.length?`${dn} of ${cl.length}`:'';$('#bar').style.width=cl.length?dn/cl.length*100+'%':'0';
-  $('#subs').innerHTML=cl.map(c=>`<div class="row sub ${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-x="stog" data-s="${c.id}">${CHK}</button><input class="si" data-s="${c.id}" value="${esc(c.text)}"><button class="x" data-x="sdel" data-s="${c.id}" aria-label="Delete">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`).join('')+
-  `<form class="row sadd" id="sadd"><span class="plus" style="background:var(--blue)">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input placeholder="${b.reels?'Add a talking point':'Add subtask'}" enterkeyhint="done" autocomplete="off"></form>`;
+  $('#sp').textContent=cl.length?`${dn} ${JT('of')} ${cl.length}`:'';$('#bar').style.width=cl.length?dn/cl.length*100+'%':'0';
+  $('#subs').innerHTML=cl.map(c=>`<div class="row sub ${c.done?'d':''}"><button class="chk sm ${c.done?'on':''}" data-x="stog" data-s="${c.id}">${CHK}</button><input class="si" data-s="${c.id}" value="${esc(c.text)}"><button class="x" data-x="sdel" data-s="${c.id}" aria-label="${JT('Delete')}">${sv('<path d="M7 7l10 10M17 7 7 17"/>',15,2.4)}</button></div>`).join('')+
+  `<form class="row sadd" id="sadd"><span class="plus" style="background:var(--blue)">${sv('<path d="M12 6v12M6 12h12"/>',14,3)}</span><input placeholder="${b.reels?JT('Add a talking point'):JT('Add subtask')}" enterkeyhint="done" autocomplete="off"></form>`;
   if(focus)$('#sadd input').focus()};
  subs();const tta=$('#tt');grow(tta);
- const scm=()=>{const m=$('#scm');if(m){const w=wordCount(t.script);m.textContent=w?`${w} words · ~${fmtDur(w)}`:''}};scm();
+ const scm=()=>{const m=$('#scm');if(m){const w=wordCount(t.script);m.textContent=w?`${w} ${JT('words')} · ~${fmtDur(w)}`:''}};scm();
  sh.oninput=e=>{const el=e.target;
   if(el.id=='tt'){t.title=el.value.replace(/\n/g,' ');grow(el)}
   else if(el.id=='sn')t.notes=el.value;
@@ -1014,30 +990,29 @@ function taskSheet(bid,tid){
   case'done':t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;a.classList.toggle('on',t.done);save();break;
   case'qd':t.due=a.dataset.n===''?null:addD(+a.dataset.n);$('#sd').value=t.due||'';sh.querySelectorAll('#qd button').forEach(x=>x.classList.toggle('on',x===a));save();break;
   case'rcat':t.cat=t.cat==a.dataset.k?undefined:a.dataset.k;if(!t.cat)delete t.cat;sh.querySelectorAll('#rcat .chip').forEach(x=>x.classList.toggle('on',x.dataset.k===t.cat));save();break;
-  case'prompt':teleprompter(t);break;
   case'sec':t.bl=a.dataset.k=='1';sh.querySelectorAll('#sst button').forEach(x=>x.classList.toggle('on',x===a));save();break;
   case'stog':{const s=t.checklist.find(c=>c.id==a.dataset.s);s.done=!s.done;save();subs();break}
   case'sdel':t.checklist=t.checklist.filter(c=>c.id!=a.dataset.s);save();subs();break;
-  case'del':{const before=JSON.stringify(S);b.tasks=b.tasks.filter(x=>x!==t);closeSheet();toastSnap('Task deleted',before);break}}};
+  case'del':{const before=JSON.stringify(S);b.tasks=b.tasks.filter(x=>x!==t);closeSheet();toastSnap(JT('Task deleted'),before);break}}};
 }
 
 function boardSheet(bid){
  const isNew=!bid;const b=isNew?{id:uid(),title:'',icon:'star',color:'teal',type:'tasks',wide:false,tasks:[],cats:['Groceries','Building materials','Household'],items:[]}:B(bid);
  const draw=()=>{const ic=b.type=='list'&&isNew&&b.icon=='star'?'cart':b.icon;
- openSheet.call(null,'');sh.innerHTML=`<div class="sh-h"><button class="lnk" data-x="cancel">Cancel</button><b>${isNew?'New board':'Board'}</b><button class="lnk b" data-x="ok">${isNew?'Create':'Done'}</button></div>
+ openSheet.call(null,'');sh.innerHTML=`<div class="sh-h"><button class="lnk" data-x="cancel">${JT('Cancel')}</button><b>${isNew?JT('New board'):JT('Board')}</b><button class="lnk b" data-x="ok">${isNew?JT('Create'):JT('Done')}</button></div>
  <div class="sh-b" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">
   <div class="prev"><span class="bi" style="--c:var(--${b.color});--ci:var(--${b.color}-ink,var(--${b.color}));--on:var(--${b.color}-on,#fff)">${sv(ICON[ic],32,2)}</span></div>
-  ${isNew?`<button class="btn s" data-x="trello" style="margin:0 0 12px;display:flex;align-items:center;justify-content:center;gap:8px">${sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',18,2.4)}Import from Trello</button>`:''}
-  <div class="g"><input class="inp" id="bn" placeholder="Board name" value="${esc(b.title)}" autocomplete="off"></div>
-  ${isNew?`<div class="g"><div class="segc">${[['tasks','Tasks'],['list','Shopping list']].map(([k,l])=>`<button data-x="type" data-k="${k}" class="${b.type==k?'on':''}">${l}</button>`).join('')}</div></div>`:''}
+  ${isNew?`<button class="btn s" data-x="trello" style="margin:0 0 12px;display:flex;align-items:center;justify-content:center;gap:8px">${sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',18,2.4)}${JT('Import from Trello')}</button>`:''}
+  <div class="g"><input class="inp" id="bn" placeholder="${JT('Board name')}" value="${esc(b.title)}" autocomplete="off"></div>
+  ${isNew?`<div class="g"><div class="segc">${[['tasks',JT('Tasks')],['list',JT('Shopping list')]].map(([k,l])=>`<button data-x="type" data-k="${k}" class="${b.type==k?'on':''}">${l}</button>`).join('')}</div></div>`:''}
   <div class="g"><div class="colors">${COLORS.map(c=>`<button data-x="col" data-k="${c}" class="${b.color==c?'on':''}" style="--k:var(--${c})" aria-label="${c}"></button>`).join('')}</div></div>
   <div class="g"><div class="icons">${Object.keys(ICON).map(k=>`<button data-x="ic" data-k="${k}" class="${b.icon==k?'on':''}">${sv(ICON[k],20,2.1)}</button>`).join('')}</div></div>
-  <div class="g"><label class="row"><span class="l">Wide column</span><input type="checkbox" class="sw" id="bw" ${b.wide?'checked':''}></label></div>
-  ${b.type=='tasks'?`<div class="g"><label class="row"><span class="l">Reels board<br><span style="font-size:13px;color:var(--ink2)">Script, teleprompter and categories</span></span><input type="checkbox" class="sw" id="brl" ${b.reels?'checked':''}></label></div>
-  ${b.reels?`<h4>Reel categories, comma-separated</h4><div class="g"><input class="inp" id="btg" placeholder="e.g. Tips, Behind the scenes, Story" value="${esc((b.tags||[]).join(', '))}"></div>`:''}`:''}
-  ${b.type=='list'?`<h4>Categories, comma-separated</h4><div class="g"><input class="inp" id="bc" value="${esc(b.cats.join(', '))}"></div>`:''}
-  ${!isNew&&b.type=='tasks'&&!b.blOf&&!(b.det&&B(b.det))&&b.tasks.some(t=>t.bl&&!t.done)?`<button class="btn s" data-x="detach" style="margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:8px">${sv('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="16" rx="2" stroke-dasharray="3 2.5"/>',18,2)}Detach backlog into its own board (${b.tasks.filter(t=>t.bl&&!t.done).length})</button>`:''}
-  ${isNew?'':`<div class="g"><div class="mv"><button data-x="up">↑ Move up</button><button data-x="down">↓ Move down</button></div></div><button class="danger" data-x="bdel">Delete board</button>`}</div>`};
+  <div class="g"><label class="row"><span class="l">${JT('Wide column')}</span><input type="checkbox" class="sw" id="bw" ${b.wide?'checked':''}></label></div>
+  ${b.type=='tasks'?`<div class="g"><label class="row"><span class="l">${JT('Reels board')}<br><span style="font-size:13px;color:var(--ink2)">${JT('Script and categories')}</span></span><input type="checkbox" class="sw" id="brl" ${b.reels?'checked':''}></label></div>
+  ${b.reels?`<h4>${JT('Reel categories, comma-separated')}</h4><div class="g"><input class="inp" id="btg" placeholder="${JT('e.g. Tips, Behind the scenes, Story')}" value="${esc((b.tags||[]).join(', '))}"></div>`:''}`:''}
+  ${b.type=='list'?`<h4>${JT('Categories, comma-separated')}</h4><div class="g"><input class="inp" id="bc" value="${esc(b.cats.join(', '))}"></div>`:''}
+  ${!isNew&&b.type=='tasks'&&!b.blOf&&!(b.det&&B(b.det))&&b.tasks.some(t=>t.bl&&!t.done)?`<button class="btn s" data-x="detach" style="margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:8px">${sv('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="16" rx="2" stroke-dasharray="3 2.5"/>',18,2)}${JT('Detach backlog into its own board')} (${b.tasks.filter(t=>t.bl&&!t.done).length})</button>`:''}
+  ${isNew?'':`<div class="g"><div class="mv"><button data-x="up">↑ ${JT('Move up')}</button><button data-x="down">↓ ${JT('Move down')}</button></div></div><button class="danger" data-x="bdel">${JT('Delete board')}</button>`}</div>`};
  ov.hidden=false;draw();requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add('show')));
  const keep=()=>{const n=$('#bn');if(n)b.title=n.value;const c=$('#bc');if(c)b.cats=c.value.split(',').map(s=>s.trim()).filter(Boolean);if(b.type=='list'&&!(b.cats&&b.cats.length))b.cats=['Misc'];const w=$('#bw');if(w)b.wide=w.checked;const rl=$('#brl');if(rl){const was=!!b.reels;b.reels=rl.checked;if(!b.reels)delete b.reels;if(was!==!!b.reels)setTimeout(draw,0)}const tg=$('#btg');if(tg)b.tags=tg.value.split(',').map(x=>x.trim()).filter(Boolean)};
  sh.oninput=sh.onchange=()=>keep();sh.onsubmit=e=>e.preventDefault();
@@ -1045,14 +1020,14 @@ function boardSheet(bid){
   case'cancel':closeSheet();break;
   case'trello':pickTrello();break;
   case'detach':closeSheet();detachBacklog(b.id);break;
-  case'ok':if(!b.title.trim())b.title=b.type=='list'?'New list':'New board';if(isNew){if(b.type=='list'&&b.icon=='star')b.icon='cart';S.boards.push(b)}closeSheet();if(isNew)setTimeout(()=>boardsEl.scrollTo({left:boardsEl.scrollWidth,behavior:'smooth'}),420);break;
+  case'ok':if(!b.title.trim())b.title=b.type=='list'?'New list':JT('New board');if(isNew){if(b.type=='list'&&b.icon=='star')b.icon='cart';S.boards.push(b)}closeSheet();if(isNew)setTimeout(()=>boardsEl.scrollTo({left:boardsEl.scrollWidth,behavior:'smooth'}),420);break;
   case'type':b.type=a.dataset.k;draw();break;
   case'col':b.color=a.dataset.k;draw();break;
   case'ic':b.icon=a.dataset.k;draw();break;
   case'up':if(i>0){S.boards.splice(i,1);S.boards.splice(i-1,0,b);save();render()}break;
   case'down':if(i<S.boards.length-1){S.boards.splice(i,1);S.boards.splice(i+1,0,b);save();render()}break;
-  case'reset':{const before=JSON.stringify(S);S=seed();closeSheet();toastSnap('Demo reset',before);break}
-  case'bdel':{const before=JSON.stringify(S);S.boards.splice(i,1);S.boards.forEach(x=>{if(x.det===b.id)delete x.det;if(x.blOf===b.id)delete x.blOf});closeSheet();toastSnap('Board deleted',before);break}}};
+  case'reset':{const before=JSON.stringify(S);S=seed();closeSheet();toastSnap(JT('Demo reset'),before);break}
+  case'bdel':{const before=JSON.stringify(S);S.boards.splice(i,1);S.boards.forEach(x=>{if(x.det===b.id)delete x.det;if(x.blOf===b.id)delete x.blOf});closeSheet();toastSnap(JT('Board deleted'),before);break}}};
  if(isNew)setTimeout(()=>$('#bn')?.focus(),350);
 }
 
@@ -1061,7 +1036,7 @@ function boardSheet(bid){
 function pickTrello(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.multiple=true;
  i.onchange=async()=>{const lists=[];let bad=[];
   for(const f of i.files){try{lists.push(...parseTrello(JSON.parse(await f.text())))}catch(e){bad.push(f.name)}}
-  if(!lists.length)return toast(bad.length?'That file is not a Trello JSON export':'No lists found');
+  if(!lists.length)return toast(bad.length?JT('That file is not a Trello JSON export'):JT('No lists found'));
   importSheet(lists,bad)};i.click()}
 function parseTrello(j){
  if(!j||!Array.isArray(j.lists)||!Array.isArray(j.cards))throw 0;
@@ -1073,24 +1048,24 @@ function parseTrello(j){
   const cards=j.cards.filter(c=>c.idList===l.id).sort(bySort).map(c=>{
    const ck=(c.idChecklists||[]).map(id=>cls[id]).filter(Boolean).sort(bySort);
    const items=ck.flatMap(x=>(x.checkItems||[]).slice().sort(bySort).map(it=>({id:uid(),text:(ck.length>1?x.name+': ':'')+it.name,done:it.state==='complete'})));
-   const L=lbl(c);return{arch:!!c.closed,t:{id:uid(),title:c.name||'Untitled',done:!!c.dueComplete,bl:false,due:day(c.due),flag:false,
+   const L=lbl(c);return{arch:!!c.closed,t:{id:uid(),title:c.name||JT('Untitled'),done:!!c.dueComplete,bl:false,due:day(c.due),flag:false,
     notes:[c.desc||'',L.length?'Labels: '+L.join(', '):''].filter(Boolean).join('\n\n'),checklist:items}}});
-  return{board:j.name||'Trello',name:l.name||'List',cards,bl:/backlog|someday|later|ideas|maybe|бэклог|когда|идеи|потом/i.test(l.name||'')}})}
+  return{board:j.name||'Trello',name:l.name||JT('List'),cards,bl:/backlog|someday|later|ideas|maybe|бэклог|когда|идеи|потом/i.test(l.name||'')}})}
 function importSheet(lists,bad){
  const tb=S.boards.filter(b=>b.type=='tasks');let arch=false;
  const cnt=x=>x.cards.filter(c=>arch||!c.arch).length;
  const total=()=>lists.reduce((s,x)=>s+cnt(x),0);
- openSheet(`<div class="sh-h"><button class="lnk" data-x="close">Cancel</button><b>Import from Trello</b><button class="lnk b" data-x="go">Import</button></div><div class="sh-b">
-  <p class="hint" id="ih"></p>${bad.length?`<p class="msg">Skipped (not a Trello export): ${esc(bad.join(', '))}</p>`:''}
+ openSheet(`<div class="sh-h"><button class="lnk" data-x="close">${JT('Cancel')}</button><b>${JT('Import from Trello')}</b><button class="lnk b" data-x="go">${JT('Import')}</button></div><div class="sh-b">
+  <p class="hint" id="ih"></p>${bad.length?`<p class="msg">${JT('Skipped (not a Trello export)')}: ${esc(bad.join(', '))}</p>`:''}
   ${lists.map((x,i)=>`<div class="g" style="padding:4px 0 10px">
-   <label class="row"><span class="l"><b>${esc(x.name)}</b><br><span style="color:var(--ink2);font-size:13px">${esc(x.board)} · <span data-n="${i}">${cnt(x)}</span> cards</span></span><input type="checkbox" class="sw" data-on="${i}" checked></label>
+   <label class="row"><span class="l"><b>${esc(x.name)}</b><br><span style="color:var(--ink2);font-size:13px">${esc(x.board)} · <span data-n="${i}">${cnt(x)}</span> ${JT('cards')}</span></span><input type="checkbox" class="sw" data-on="${i}" checked></label>
    <div style="display:flex;gap:8px;padding:0 14px;flex-wrap:wrap">
-    <select data-to="${i}" style="flex:1 1 150px;height:36px;border-radius:10px;border:0;background:var(--fill);padding:0 10px;font-size:15px"><option value="">New board “${esc(x.name)}”</option>${tb.map(b=>`<option value="${b.id}">${esc(b.title)}</option>`).join('')}</select>
-    <div class="segc" style="margin:0;flex:0 0 170px">${[['now','Active'],['bl','Backlog']].map(([k,l])=>`<button type="button" data-x="sec" data-i="${i}" data-k="${k}" class="${(x.bl?'bl':'now')==k?'on':''}">${l}</button>`).join('')}</div>
+    <select data-to="${i}" style="flex:1 1 150px;height:36px;border-radius:10px;border:0;background:var(--fill);padding:0 10px;font-size:15px"><option value="">${JT('New board')} “${esc(x.name)}”</option>${tb.map(b=>`<option value="${b.id}">${esc(b.title)}</option>`).join('')}</select>
+    <div class="segc" style="margin:0;flex:0 0 170px">${[['now',JT('Active')],['bl',JT('Backlog')]].map(([k,l])=>`<button type="button" data-x="sec" data-i="${i}" data-k="${k}" class="${(x.bl?'bl':'now')==k?'on':''}">${l}</button>`).join('')}</div>
    </div></div>`).join('')}
-  <div class="g"><label class="row"><span class="l">Include archived cards</span><input type="checkbox" class="sw" id="iarch"></label></div>
-  <p class="hint">Checklists become subtasks, descriptions and labels go to notes, due dates are kept. Cards marked “due complete” come in as done.</p></div>`);
- const hint=()=>{const on=lists.filter((x,i)=>sh.querySelector(`[data-on="${i}"]`).checked);$('#ih').textContent=`${on.length} of ${lists.length} lists · ${on.reduce((s,x)=>s+cnt(x),0)} cards will be imported`};hint();
+  <div class="g"><label class="row"><span class="l">${JT('Include archived cards')}</span><input type="checkbox" class="sw" id="iarch"></label></div>
+  <p class="hint">${JT('Checklists become subtasks, descriptions and labels go to notes, due dates are kept. Cards marked “due complete” come in as done.')}</p></div>`);
+ const hint=()=>{const on=lists.filter((x,i)=>sh.querySelector(`[data-on="${i}"]`).checked);$('#ih').textContent=`${on.length} ${JT('of')} ${lists.length} ${JT('lists')} · ${on.reduce((s,x)=>s+cnt(x),0)} ${JT('cards will be imported')}`};hint();
  sh.oninput=null;sh.onsubmit=e=>e.preventDefault();
  sh.onchange=e=>{if(e.target.id=='iarch'){arch=e.target.checked;lists.forEach((x,i)=>sh.querySelector(`[data-n="${i}"]`).textContent=cnt(x))}hint()};
  sh.onclick=e=>{const a=e.target.closest('[data-x]');if(!a)return;
@@ -1101,7 +1076,7 @@ function importSheet(lists,bad){
     const to=sh.querySelector(`[data-to="${i}"]`).value;let b=to&&B(to);
     if(!b){const key=x.board+'/'+x.name;b=made[key];if(!b){b={id:uid(),title:x.name,icon:'list',color:COLORS[(S.boards.length+nb)%COLORS.length],type:'tasks',wide:false,tasks:[]};S.boards.push(b);made[key]=b;nb++}}
     x.cards.filter(c=>arch||!c.arch).forEach(c=>{const t={...c.t,id:uid(),bl:x.bl,checklist:c.t.checklist.map(k=>({...k,id:uid()}))};b.tasks.push(t);nt++})});
-   save();closeSheet();toastSnap(`Imported ${nt} cards${nb?` into ${nb} new board${nb>1?'s':''}`:''}`,before)}};
+   save();closeSheet();toastSnap(`${JT('Imported')} ${nt} ${JT('cards')}${nb?` ${JT('into')} ${nb} ${JK.pl(nb,JT('new board'),JT('new boards2'),JT('new boards'))}`:''}`,before)}};
 }
 /* ---------- quick add (dictation) ---------- */
 const QMON=[['янв','jan'],['фев','feb'],['мар','mar'],['апр','apr'],['ма[йя]','may'],['июн','jun'],['июл','jul'],['авг','aug'],['сен','sep'],['окт','oct'],['ноя','nov'],['дек','dec']];
@@ -1152,24 +1127,24 @@ function qItems(b,body){return body.split(/\s*,\s*|\s+и\s+|\s+and\s+/i).map(x=>
  if(mm){q=mm[1].replace(/^[xх]\s?/i,'×');x=x.slice(0,mm.index)}return{text:cap(x),qty:q}})}
 function quickSheet(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,ov2={};
- openSheet(`<div class="sh-h"><button class="lnk" data-x="close">Cancel</button><b>Quick add</b><button class="lnk b" data-x="go" id="qgo">Add</button></div><div class="sh-b">
-  <div class="g" style="position:relative"><textarea id="qt" class="notes" style="min-height:96px;font-size:18px;padding-right:56px" placeholder="Say or type, e.g. “Add to Work: call Alex tomorrow”" enterkeyhint="done"></textarea>
-  ${SR?`<button type="button" data-x="mic" id="qmic" aria-label="Dictate" style="position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;background:var(--fill);color:var(--blue);display:grid;place-items:center">${sv('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',20,2.2)}</button>`:''}</div>
-  <p class="hint" style="margin-top:-2px">Tip: tap the 🎙 on your keyboard to dictate. Works in English and Russian.</p>
+ openSheet(`<div class="sh-h"><button class="lnk" data-x="close">${JT('Cancel')}</button><b>${JT('Quick add')}</b><button class="lnk b" data-x="go" id="qgo">${JT('Add')}</button></div><div class="sh-b">
+  <div class="g" style="position:relative"><textarea id="qt" class="notes" style="min-height:96px;font-size:18px;padding-right:56px" placeholder="${JT('Say or type, e.g. “Add to Work: call Alex tomorrow')}”" enterkeyhint="done"></textarea>
+  ${SR?`<button type="button" data-x="mic" id="qmic" aria-label="${JT('Dictate')}" style="position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;background:var(--fill);color:var(--blue);display:grid;place-items:center">${sv('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',20,2.2)}</button>`:''}</div>
+  <p class="hint" style="margin-top:-2px">${JT('Tip: tap the 🎙 on your keyboard to dictate. Works in English and Russian.')}</p>
   <div id="qpv"></div></div>`);
  const ta=$('#qt');ta.focus();
  const draw=()=>{const r=qParse(ta.value);const b=B(ov2.board)||r.board;const bl=ov2.bl??r.bl;const due=ov2.due!==undefined?ov2.due:r.due;
   const isList=b.type=='list';const its=isList?qItems(b,r.body):[];const title=cap(r.body);
-  const dlab=due?dueInfo({due}).l:'No date';
-  $('#qpv').innerHTML=r.body?`<h4>Will add</h4><div class="g" style="padding:12px 14px">
+  const dlab=due?dueInfo({due}).l:JT('No date');
+  $('#qpv').innerHTML=r.body?`<h4>${JT('Will add')}</h4><div class="g" style="padding:12px 14px">
    ${isList?its.map(i=>`<div style="font-size:17px;font-weight:600;padding:2px 0">${esc(i.text)}${i.qty?` <span class="qty" style="--c:var(--${b.color})">${esc(i.qty)}</span>`:''}</div>`).join(''):`<div style="font-size:18px;font-weight:600;line-height:1.3">${esc(title)}</div>`}
-   </div><h4>Board${r.why=='default'&&!ov2.board?' <span style="font-weight:400">· not named, using default</span>':''}</h4>
+   </div><h4>${JT('Board')}${r.why=='default'&&!ov2.board?(' <span style="font-weight:400">· '+JT('not named, using default')+'</span>'):''}</h4>
    <div class="cats" style="padding:0 0 4px;flex-wrap:wrap">${S.boards.filter(x=>x.type!='editorix').map(x=>`<button type="button" class="chip ${x===b?'on':''}" style="--c:var(--${x.color});--on:var(--${x.color}-on,#fff)" data-x="qb" data-k="${x.id}">${esc(x.title)}</button>`).join('')}</div>
-   ${isList?'':`<h4>Section and date</h4><div class="cats" style="padding:0;flex-wrap:wrap">
-    <button type="button" class="chip ${!bl?'on':''}" data-x="qs" data-k="0">Active</button><button type="button" class="chip ${bl?'on':''}" data-x="qs" data-k="1">Backlog</button>
-    <span style="width:10px"></span>${[['Today',0],['Tomorrow',1]].map(([l,n])=>`<button type="button" class="chip ${due==addD(n)?'on':''}" data-x="qd" data-k="${n}">${l}</button>`).join('')}
-    <button type="button" class="chip ${due&&due!=addD(0)&&due!=addD(1)?'on':''}" data-x="qd" data-k="keep">${due&&due!=addD(0)&&due!=addD(1)?esc(dlab):'Other…'}</button><button type="button" class="chip ${!due?'on':''}" data-x="qd" data-k="">No date</button></div>`}`
-   :`<p class="hint">Examples:<br>“On the work board add: call Alex tomorrow”<br>“В покупки: молоко 2 л, хлеб и яйца”<br>“Дом бэклог: покрасить балкон в пятницу”</p>`;
+   ${isList?'':`<h4>${JT('Section and date')}</h4><div class="cats" style="padding:0;flex-wrap:wrap">
+    <button type="button" class="chip ${!bl?'on':''}" data-x="qs" data-k="0">${JT('Active')}</button><button type="button" class="chip ${bl?'on':''}" data-x="qs" data-k="1">${JT('Backlog')}</button>
+    <span style="width:10px"></span>${[[JT('Today'),0],[JT('Tomorrow'),1]].map(([l,n])=>`<button type="button" class="chip ${due==addD(n)?'on':''}" data-x="qd" data-k="${n}">${l}</button>`).join('')}
+    <button type="button" class="chip ${due&&due!=addD(0)&&due!=addD(1)?'on':''}" data-x="qd" data-k="keep">${due&&due!=addD(0)&&due!=addD(1)?esc(dlab):JT('Other…')}</button><button type="button" class="chip ${!due?'on':''}" data-x="qd" data-k="">${JT('No date')}</button></div>`}`
+   :`<p class="hint">${JT('Examples')}:<br>“${JT('On the work board add: call Alex tomorrow')}”<br>“В покупки: молоко 2 л, хлеб и яйца”<br>“Дом бэклог: покрасить балкон в пятницу”</p>`;
   $('#qgo').disabled=!r.body;return{r,b,bl,due,its,title}};
  draw();
  sh.oninput=e=>{if(e.target.id=='qt'){ov2={...ov2,board:ov2.boardPinned?ov2.board:undefined};draw()}};
@@ -1183,10 +1158,10 @@ function quickSheet(){
    ov2.due=a.dataset.k===''?null:addD(+a.dataset.k);return draw()}
   if(x=='mic'){if(rec){rec.stop();return}try{rec=new SR();rec.lang=/[а-яё]/i.test(ta.value)||/^ru/i.test(navigator.language)?'ru-RU':'en-US';rec.interimResults=true;const base=ta.value?ta.value+' ':'';
    rec.onresult=ev=>{ta.value=base+[...ev.results].map(r=>r[0].transcript).join('');draw()};rec.onend=()=>{rec=null;$('#qmic')&&($('#qmic').style.background='var(--fill)')};
-   rec.onerror=()=>{toast('Dictation isn’t available here — use the 🎙 on the keyboard')};rec.start();a.style.background='color-mix(in srgb,var(--red) 20%,transparent)'}catch(er){toast('Dictation isn’t available here — use the 🎙 on the keyboard')}return}
+   rec.onerror=()=>{toast(JT('Dictation isn’t available here — use the 🎙 on the keyboard'))};rec.start();a.style.background='color-mix(in srgb,var(--red) 20%,transparent)'}catch(er){toast(JT('Dictation isn’t available here — use the 🎙 on the keyboard'))}return}
   if(x=='go'){const{r,b,bl,due,its,title}=draw();if(!r.body)return;rec&&rec.stop();
-   if(b.type=='list'){const cat=ui.cat[b.id]||b.cats[0];its.reverse().forEach(i=>b.items.unshift({id:uid(),text:i.text,cat,qty:i.qty,done:false}));toast(`Added ${its.length} to ${b.title}`)}
-   else{const t={id:uid(),title,done:false,bl,due,flag:false,notes:'',checklist:[]};placeTask(b,t);ui.fresh=t.id;toast(`Added to ${b.title}${bl?' · backlog':''}${due?' · '+dueInfo({due}).l:''}`)}
+   if(b.type=='list'){const cat=ui.cat[b.id]||b.cats[0];its.reverse().forEach(i=>b.items.unshift({id:uid(),text:i.text,cat,qty:i.qty,done:false}));toast(`${JT('Added')} ${its.length} ${JT('to')} ${b.title}`)}
+   else{const t={id:uid(),title,done:false,bl,due,flag:false,notes:'',checklist:[]};placeTask(b,t);ui.fresh=t.id;toast(`${JT('Added to')} ${b.title}${bl?(' '+JT('· backlog')):''}${due?' · '+dueInfo({due}).l:''}`)}
    ui.qlast=b.id;save();closeSheet();
    setTimeout(()=>{const el=boardsEl.querySelector(`.board[data-id="${b.id}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'start',block:'nearest'})},420)}};
 }
@@ -1199,75 +1174,75 @@ async function pullInbox(){if(!sb||!cloud.user||inboxBusy)return;inboxBusy=true;
    if(b.type=='list'){const cat=ui.cat[b.id]||b.cats[0];qItems(b,p.body).reverse().forEach(i=>b.items.unshift({id:uid(),text:i.text,cat,qty:i.qty,done:false}))}
    else{const t={id:uid(),title:cap(p.body),done:false,bl:p.bl,due:p.due,flag:false,notes:'',checklist:[]};placeTask(b,t);ui.fresh=t.id}
    names.push(cap(p.body))});
-  if(names.length){save();render();toast(names.length==1?`From Siri: ${names[0]}`:`From Siri: ${names.length} tasks added`)}}
+  if(names.length){save();render();toast(names.length==1?`${JT('From Siri')}: ${names[0]}`:`${JT('From Siri')}: ${names.length} ${JT('tasks added')}`)}}
  finally{inboxBusy=false}}
 async function siriSheet(){
- openSheet(`<div class="sh-h"><span></span><b>Siri shortcut</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b"><p class="hint">Loading…</p></div>`);
+ openSheet(`<div class="sh-h"><span></span><b>${JT('Siri shortcut')}</b><button class="lnk b" data-x="close">${JT('Done')}</button></div><div class="sh-b"><p class="hint">${JT('Loading…')}</p></div>`);
  let{data}=await sb.from('quick_tokens').select('token').maybeSingle();
  if(!data){const r=await sb.from('quick_tokens').insert({user_id:cloud.user.id}).select('token').single();data=r.data}
- if(!data){$('.sh-b').innerHTML='<p class="msg">Could not create a key. Try again.</p>';return}
+ if(!data){$('.sh-b').innerHTML=('<p class="msg">'+JT('Could not create a key. Try again.')+'</p>');return}
  const tok=data.token,url=CFG.url+'/rest/v1/rpc/quick_add';
- const row=(label,val,k)=>`<div class="row" style="align-items:center"><span class="l"><b style="font-size:15px">${label}</b><br><span style="font-size:13px;color:var(--ink2);word-break:break-all">${esc(val.length>46?val.slice(0,22)+'…'+val.slice(-14):val)}</span></span><button class="btn s" style="width:auto;min-height:36px;padding:0 14px;margin:0;font-size:15px" data-x="cp" data-k="${k}">Copy</button></div>`;
+ const row=(label,val,k)=>`<div class="row" style="align-items:center"><span class="l"><b style="font-size:15px">${label}</b><br><span style="font-size:13px;color:var(--ink2);word-break:break-all">${esc(val.length>46?val.slice(0,22)+'…'+val.slice(-14):val)}</span></span><button class="btn s" style="width:auto;min-height:36px;padding:0 14px;margin:0;font-size:15px" data-x="cp" data-k="${k}">${JT('Copy')}</button></div>`;
  const vals={url,key:CFG.anon,tok,auth:'Bearer '+CFG.anon};
- $('.sh-b').innerHTML=`<p class="hint">Say “Hey Siri, add to Boards”, dictate the task — it lands in the app, even if the app is closed. Same phrases as quick add: “на рабочую доску: позвонить Алексу завтра”.</p>
-  <h4>1 · Create the shortcut</h4><div class="g" style="padding:12px 14px;font-size:15px;line-height:1.55">
+ $('.sh-b').innerHTML=`<p class="hint">${JT('Say “Hey Siri, add to Boards”, dictate the task — it lands in the app, even if the app is closed. Same phrases as quick add: “на рабочую доску: позвонить Алексу завтра”.')}</p>
+  <h4>1 · ${JT('Create the shortcut')}</h4><div class="g" style="padding:12px 14px;font-size:15px;line-height:1.55">
   Shortcuts app → <b>+</b> → name it <b>Add to Boards</b>, then add three actions:<br>
   <b>1. Dictate Text</b> — Language: Russian (or Default). Stop listening: After Pause.<br>
   <b>2. Get Contents of URL</b> — paste the URL below. Tap <b>Show More</b>: Method <b>POST</b>.<br>
   &nbsp;&nbsp;Headers: <b>apikey</b> = key, <b>Authorization</b> = the Authorization value below, <b>Content-Type</b> = application/json.<br>
   &nbsp;&nbsp;Request Body: <b>JSON</b> → field <b>p_token</b> (Text) = token, field <b>p_text</b> (Text) = <i>Dictated Text</i>.<br>
   <b>3. Show Notification</b> — “Added”.</div>
-  <h4>2 · Copy these into it</h4><div class="g">${row('URL',url,'url')}${row('Key (apikey)',CFG.anon,'key')}${row('Authorization',' Bearer …','auth')}${row('Token (p_token)',tok,'tok')}</div>
-  <p class="hint">The token lets anyone who has it add tasks to your boards (nothing else). If it leaks, make a new one.</p>
-  <button class="btn s" data-x="regen">Make a new token</button>`;
+  <h4>2 · ${JT('Copy these into it')}</h4><div class="g">${row('URL',url,'url')}${row(JT('Key (apikey)'),CFG.anon,'key')}${row('Authorization',' Bearer …','auth')}${row(JT('Token (p_token)'),tok,'tok')}</div>
+  <p class="hint">${JT('The token lets anyone who has it add tasks to your boards (nothing else). If it leaks, make a new one.')}</p>
+  <button class="btn s" data-x="regen">${JT('Make a new token')}</button>`;
  sh.onclick=async e=>{const a=e.target.closest('[data-x]');if(!a)return;
   if(a.dataset.x=='close')return closeSheet();
-  if(a.dataset.x=='cp'){try{await navigator.clipboard.writeText(vals[a.dataset.k]);a.textContent='Copied';setTimeout(()=>a.textContent='Copy',1500)}catch(er){toast('Copy failed — long-press to select')}return}
-  if(a.dataset.x=='regen'){await sb.from('quick_tokens').delete().eq('user_id',cloud.user.id);siriSheet();toast('New token — update it in the shortcut')}}}
+  if(a.dataset.x=='cp'){try{await navigator.clipboard.writeText(vals[a.dataset.k]);a.textContent=JT('Copied');setTimeout(()=>a.textContent=JT('Copy'),1500)}catch(er){toast(JT('Copy failed — long-press to select'))}return}
+  if(a.dataset.x=='regen'){await sb.from('quick_tokens').delete().eq('user_id',cloud.user.id);siriSheet();toast(JT('New token — update it in the shortcut'))}}}
 function placeTask(b,t){const db=t.bl&&b.det&&B(b.det);if(db){t.bl=false;db.tasks.unshift(t)}else{if(t.bl)delete b.blClosed;b.tasks.unshift(t)}}
 function detachBacklog(bid){const b=B(bid);if(!b||(b.det&&B(b.det)))return;const before=JSON.stringify(S);
  const moved=b.tasks.filter(t=>t.bl);
- const nb={id:uid(),title:b.title+' Backlog',icon:b.icon,color:b.color,type:'tasks',wide:false,blOf:b.id,tasks:moved.map(t=>({...t,bl:false}))};
+ const nb={id:uid(),title:b.title+(' '+JT('Backlog')),icon:b.icon,color:b.color,type:'tasks',wide:false,blOf:b.id,tasks:moved.map(t=>({...t,bl:false}))};
  b.tasks=b.tasks.filter(t=>!t.bl);b.det=nb.id;S.boards.splice(S.boards.indexOf(b)+1,0,nb);save();render();
- toastSnap(`“${nb.title}” detached · ${moved.filter(t=>!t.done).length} tasks`,before);
+ toastSnap(`“${nb.title}” ${JT('detached')} · ${moved.filter(t=>!t.done).length} ${JT('tasks')}`,before);
  setTimeout(()=>{const el=boardsEl.querySelector(`.board[data-id="${nb.id}"]`);el&&el.scrollIntoView({behavior:'smooth',inline:'nearest',block:'nearest'})},120)}
 function attachBacklog(id){const nb=B(id),b=nb&&B(nb.blOf);if(!b)return;const before=JSON.stringify(S);
  b.tasks.push(...nb.tasks.map(t=>({...t,bl:true})));delete b.det;delete b.blClosed;S.boards.splice(S.boards.indexOf(nb),1);save();render();
- toastSnap(`Backlog attached back to ${b.title}`,before)}
+ toastSnap(`${JT('Backlog attached back to')} ${b.title}`,before)}
 /* account sheet */
 const fmtT=d=>d?`${pad(d.getHours())}:${pad(d.getMinutes())}`:'—';
-const ST={ok:'Synced',sync:'Syncing…',offline:'Offline — changes are saved and will sync later',err:'Sync error',off:'Not connected'};
-const RU=m=>{m=String(m||'');const t=[[/invalid login/i,'Wrong email or password'],[/already registered|already exists/i,'This email is already registered — sign in'],
- [/signups? not allowed|signup.*disabled/i,'Sign-ups are disabled in Supabase settings'],[/at least 6|password should/i,'Password must be at least 6 characters'],
- [/email not confirmed/i,'Email not confirmed: email confirmation is on in Supabase'],[/rate limit|too many/i,'Too many attempts, wait a minute'],
- [/invalid.*email|unable to validate email/i,'Check the email'],[/fetch|network/i,'Can’t reach the server']];for(const[r,x]of t)if(r.test(m))return x;return m};
+const ST={ok:JT('Synced'),sync:JT('Syncing…'),offline:JT('Offline — changes are saved and will sync later'),err:JT('Sync error'),off:JT('Not connected')};
+const RU=m=>{m=String(m||'');const t=[[/invalid login/i,JT('Wrong email or password')],[/already registered|already exists/i,JT('This email is already registered — sign in')],
+ [/signups? not allowed|signup.*disabled/i,JT('Sign-ups are disabled in Supabase settings')],[/at least 6|password should/i,JT('Password must be at least 6 characters')],
+ [/email not confirmed/i,JT('Email not confirmed: email confirmation is on in Supabase')],[/rate limit|too many/i,JT('Too many attempts, wait a minute')],
+ [/invalid.*email|unable to validate email/i,JT('Check the email')],[/fetch|network/i,JT('Can’t reach the server')]];for(const[r,x]of t)if(r.test(m))return x;return m};
 /* ---------- full-screen sign-in (Jermakov Stack template) ---------- */
 const LWM='<svg class="wm" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Таски-Доски"><g transform="translate(0 6.6)"><rect x="14.5" y="18.5" width="22" height="48.8" rx="6" fill="currentColor" fill-opacity="0.24"/><rect x="17" y="21" width="17" height="9" rx="3.2" fill="currentColor"/><rect x="17" y="32.6" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="17" y="44.2" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="17" y="55.8" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="39" y="18.5" width="22" height="48.8" rx="6" fill="currentColor" fill-opacity="0.24"/><rect x="41.5" y="21" width="17" height="9" rx="3.2" fill="currentColor"/><rect x="41.5" y="32.6" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="63.5" y="18.5" width="22" height="48.8" rx="6" fill="currentColor" fill-opacity="0.24"/><rect x="66" y="21" width="17" height="9" rx="3.2" fill="currentColor"/><rect x="66" y="32.6" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="66" y="44.2" width="17" height="9" rx="3.2" fill="currentColor" fill-opacity="0.38"/><rect x="41.5" y="44.2" width="17" height="9" rx="3.2" fill="currentColor"/></g></svg>';
 const LICON='<svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Таски-Доски"><rect width="100" height="100" fill="#2F4459"/><defs><linearGradient id="jk-tsk" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="86" y2="0"><stop offset="0" stop-color="#4FB4FF"/><stop offset="1" stop-color="#3D6BFF"/></linearGradient></defs><g transform="translate(0 6.6)"><rect x="14.5" y="18.5" width="22" height="48.8" rx="6" fill="rgba(255,255,255,0.09)"/><rect x="17" y="21" width="17" height="9" rx="3.2" fill="url(#jk-tsk)"/><rect x="17" y="32.6" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="17" y="44.2" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="17" y="55.8" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="39" y="18.5" width="22" height="48.8" rx="6" fill="rgba(255,255,255,0.09)"/><rect x="41.5" y="21" width="17" height="9" rx="3.2" fill="url(#jk-tsk)"/><rect x="41.5" y="32.6" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="63.5" y="18.5" width="22" height="48.8" rx="6" fill="rgba(255,255,255,0.09)"/><rect x="66" y="21" width="17" height="9" rx="3.2" fill="url(#jk-tsk)"/><rect x="66" y="32.6" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="66" y="44.2" width="17" height="9" rx="3.2" fill="url(#jk-tsk)" fill-opacity="0.38"/><rect x="40" y="45.4" width="17" height="9" rx="3.2" fill="rgba(0,0,0,0.14)"/><rect x="41.5" y="44.2" width="17" height="9" rx="3.2" fill="#D6ECFF"/></g></svg>';
 function loginScreen(mode='in',msg='',ok=false){
  let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.append(el)}
  const reg=mode=='up';
- el.innerHTML=`<main class="login">${LWM}<button class="lx" type="button" aria-label="Close" data-l="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ el.innerHTML=`<main class="login">${LWM}<button class="lx" type="button" aria-label="${JT('Close')}" data-l="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
  <form class="form" id="lform">${LICON}<h1>Таски-Доски</h1>
- ${reg?'<label class="sr" for="ln">Name</label><input id="ln" autocomplete="name" placeholder="Name" required>':''}
+ ${reg?('<label class="sr" for="ln">'+JT('Name')+'</label><input id="ln" autocomplete="name" placeholder="'+JT('Name')+'" required>'):''}
  <label class="sr" for="le">Email</label><input id="le" type="email" inputmode="email" autocomplete="${reg?'email':'username'}" placeholder="Email" required>
- <label class="sr" for="lp">Password</label><input id="lp" type="password" autocomplete="${reg?'new-password':'current-password'}" minlength="6" placeholder="Password" required>
- <button type="submit" class="lbtn" id="lbtn">${reg?'Create account':'Sign in'}</button>
+ <label class="sr" for="lp">${JT('Password')}</label><input id="lp" type="password" autocomplete="${reg?'new-password':'current-password'}" minlength="6" placeholder="${JT('Password')}" required>
+ <button type="submit" class="lbtn" id="lbtn">${reg?JT('Create account'):JT('Sign in')}</button>
  ${msg?`<p class="lmsg ${ok?'ok':''}">${esc(msg)}</p>`:''}
- <button type="button" class="llink" data-l="${reg?'in':'up'}">${reg?'I already have an account':'Create an account'}</button></form></main>`;
+ <button type="button" class="llink" data-l="${reg?'in':'up'}">${reg?JT('I already have an account'):JT('Create an account')}</button></form></main>`;
  const close0=lOpen(el),close=()=>{close0();setTimeout(()=>{const t=$('#stip');if(t&&!cloud.user)t.hidden=false},1500)};
  el.onclick=e=>{const a=e.target.closest('[data-l]');if(!a)return;if(a.dataset.l=='close')return close();loginScreen(a.dataset.l)};
  el.onkeydown=e=>{if(e.key=='Escape')close()};
  const f=el.querySelector('#lform');
- f.onsubmit=async e=>{e.preventDefault();const b=el.querySelector('#lbtn');b.disabled=true;b.textContent='Wait…';
+ f.onsubmit=async e=>{e.preventDefault();const b=el.querySelector('#lbtn');b.disabled=true;b.textContent=JT('Wait…');
   const em=el.querySelector('#le').value.trim(),pw=el.querySelector('#lp').value;
   if(reg){const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{data:{name:el.querySelector('#ln').value.trim()}}});
    if(error)return loginScreen('up',RU(error.message));
-   if(!data.session)return loginScreen('in','Account created, but email confirmation is on in Supabase — turn it off, otherwise you can’t sign in');
-   close();await cloud.start(data.user);toast('Account created, boards are syncing')}
+   if(!data.session)return loginScreen('in',JT('Account created, but email confirmation is on in Supabase — turn it off, otherwise you can’t sign in'));
+   close();await cloud.start(data.user);toast(JT('Account created, boards are syncing'))}
   else{const{data,error}=await sb.auth.signInWithPassword({email:em,password:pw});
    if(error)return loginScreen('in',RU(error.message));
-   close();await cloud.start(data.user);toast('Signed in, boards are syncing')}};
+   close();await cloud.start(data.user);toast(JT('Signed in, boards are syncing'))}};
  setTimeout(()=>{const i=el.querySelector(reg?'#ln':'#le');i&&i.focus({preventScroll:true})},50)}
 function lOpen(el){el.hidden=false;document.documentElement.classList.add('login-open');
  const tc=[...document.querySelectorAll('meta[name=theme-color]')];if(!el._tc)el._tc=tc.map(m=>m.content);tc.forEach(m=>m.content='#0A0F1C');
@@ -1276,19 +1251,19 @@ function accountScreen(msg='',ok=false){
  let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.append(el)}
  const u=cloud.user,nm=(u.user_metadata&&u.user_metadata.name)||(u.email||'').split('@')[0],st=cloud.state;
  const dc=st=='ok'?'#34C759':st=='err'?'#FF8A8A':st=='offline'?'rgba(255,255,255,.45)':'#FFCB24';
- el.innerHTML=`<main class="login">${LWM}<button class="lx" type="button" aria-label="Close" data-l="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ el.innerHTML=`<main class="login">${LWM}<button class="lx" type="button" aria-label="${JT('Close')}" data-l="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
  <div class="form acc"><div class="av">${esc((nm[0]||'?').toUpperCase())}</div><h1>${esc(nm)}</h1><div class="em">${esc(u.email||'')}</div>
  <div class="pill"><span class="dot" style="--d:${dc}"></span>${esc(ST[st]||'')}${st=='ok'?' · '+fmtT(cloud.last):''}</div>
  ${st=='err'&&cloud.err?`<p class="lmsg">${esc(RU(cloud.err))}</p>`:''}
- <button type="button" class="lbtn" data-l="sync">Sync now</button>
+ <button type="button" class="lbtn" data-l="sync">${JT('Sync now')}</button>
  ${msg?`<p class="lmsg ${ok?'ok':''}">${esc(msg)}</p>`:''}
- <button type="button" class="llink out" data-l="out">Sign out</button></div></main>`;
+ <button type="button" class="llink out" data-l="out">${JT('Sign out')}</button></div></main>`;
  const close=lOpen(el);
  el.onkeydown=e=>{if(e.key=='Escape')close()};
  el.onclick=async e=>{const a=e.target.closest('[data-l]');if(!a)return;const k=a.dataset.l;
   if(k=='close')return close();
-  if(k=='sync'){a.disabled=true;a.textContent='Syncing…';await cloud.pull();if(cloud.dirty)await cloud.flush();render();return accountScreen(cloud.state=='ok'?'Up to date':'',cloud.state=='ok')}
-  if(k=='out'){ui.selfOut=true;cloud.forget();await sb.auth.signOut({scope:'local'});cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();close();toast('Signed out. Your boards stay in the cloud')}}}
+  if(k=='sync'){a.disabled=true;a.textContent=JT('Syncing…');await cloud.pull();if(cloud.dirty)await cloud.flush();render();return accountScreen(cloud.state=='ok'?JT('Up to date'):'',cloud.state=='ok')}
+  if(k=='out'){ui.selfOut=true;cloud.forget();await sb.auth.signOut({scope:'local'});cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();close();toast(JT('Signed out. Your boards stay in the cloud'))}}}
 function acct(mode='in',msg='',ok=false){
  if(cloud.user){if(!ov.hidden){ov.classList.remove('show');setTimeout(()=>{ov.hidden=true;sh.innerHTML=''},300)}return accountScreen(msg,ok)}
  if(!cloud.user){if(!ov.hidden){ov.classList.remove('show');setTimeout(()=>{ov.hidden=true;sh.innerHTML=''},300)}return loginScreen(mode,msg,ok)}
@@ -1296,42 +1271,42 @@ function acct(mode='in',msg='',ok=false){
  if(u){const nm=u.user_metadata&&u.user_metadata.name;
   body=`<div class="g"><div class="row"><span class="ico" style="--c:var(--green)">${sv('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/>',17,2.3)}</span><span class="l">${nm?`<b>${esc(nm)}</b><br>`:''}<span style="color:var(--ink2);font-size:14px">${esc(u.email||'')}</span></span></div></div>
   <p class="hint">${ST[cloud.state]||''}${cloud.state=='ok'?' · '+fmtT(cloud.last):''}${cloud.state=='err'&&cloud.err?'<br>'+esc(RU(cloud.err)):''}</p>
-  <button class="btn s" data-x="now">Sync now</button>
-  <button class="btn s" data-x="wipe">Clear demo tasks</button>
-  <button class="danger" data-x="out">Sign out</button>`}
+  <button class="btn s" data-x="now">${JT('Sync now')}</button>
+  <button class="btn s" data-x="wipe">${JT('Clear demo tasks')}</button>
+  <button class="danger" data-x="out">${JT('Sign out')}</button>`}
  else{const reg=mode=='up';
-  body=`<div class="segc" style="margin:4px 0 14px">${[['in','Sign in'],['up','Sign up']].map(([k,l])=>`<button type="button" data-x="mode" data-k="${k}" class="${mode==k?'on':''}">${l}</button>`).join('')}</div>
-  <p class="hint">${reg?'Create an account to get your boards on every device. Only you can see them.':'Sign in to keep your boards the same on your phone and computer.'}</p>
+  body=`<div class="segc" style="margin:4px 0 14px">${[['in',JT('Sign in')],['up',JT('Sign up')]].map(([k,l])=>`<button type="button" data-x="mode" data-k="${k}" class="${mode==k?'on':''}">${l}</button>`).join('')}</div>
+  <p class="hint">${reg?JT('Create an account to get your boards on every device. Only you can see them.'):JT('Sign in to keep your boards the same on your phone and computer.')}</p>
   <form id="af"><div class="g">
-   ${reg?`<label class="row"><span class="l" style="flex:0 0 76px">Name</span><input class="inp" id="an" style="padding:0" autocomplete="name" placeholder="Your name" required></label>`:''}
+   ${reg?`<label class="row"><span class="l" style="flex:0 0 76px">${JT('Name')}</span><input class="inp" id="an" style="padding:0" autocomplete="name" placeholder="${JT('Your name')}" required></label>`:''}
    <label class="row"><span class="l" style="flex:0 0 76px">Email</span><input class="inp" id="ae" style="padding:0" type="email" inputmode="email" autocomplete="${reg?'email':'username'}" placeholder="you@example.com" required></label>
-   <label class="row"><span class="l" style="flex:0 0 76px">Password</span><input class="inp" id="ap" style="padding:0" type="password" autocomplete="${reg?'new-password':'current-password'}" minlength="6" placeholder="${reg?'at least 6 characters':'••••••'}" required></label>
-  </div><button class="btn" id="ab">${reg?'Create account':'Sign in'}</button></form>`}
- openSheet(`<div class="sh-h"><span></span><b>${u?'Account':'Sync'}</b><button class="lnk b" data-x="close">Done</button></div><div class="sh-b">${body}${msg?`<p class="msg ${ok?'ok':''}">${esc(msg)}</p>`:''}</div>`);
+   <label class="row"><span class="l" style="flex:0 0 76px">${JT('Password')}</span><input class="inp" id="ap" style="padding:0" type="password" autocomplete="${reg?'new-password':'current-password'}" minlength="6" placeholder="${reg?JT('at least 6 characters'):'••••••'}" required></label>
+  </div><button class="btn" id="ab">${reg?JT('Create account'):JT('Sign in')}</button></form>`}
+ openSheet(`<div class="sh-h"><span></span><b>${u?JT('Account'):JT('Sync')}</b><button class="lnk b" data-x="close">${JT('Done')}</button></div><div class="sh-b">${body}${msg?`<p class="msg ${ok?'ok':''}">${esc(msg)}</p>`:''}</div>`);
  sh.oninput=sh.onchange=null;
- sh.onsubmit=async e=>{e.preventDefault();const b=$('#ab');b.disabled=true;b.textContent='Wait…';
+ sh.onsubmit=async e=>{e.preventDefault();const b=$('#ab');b.disabled=true;b.textContent=JT('Wait…');
   const em=$('#ae').value.trim(),pw=$('#ap').value;
   if(mode=='up'){const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{data:{name:$('#an').value.trim()}}});
    if(error)return acct('up',RU(error.message));
-   if(!data.session)return acct('in','Account created, but email confirmation is on in Supabase — turn it off, otherwise you can’t sign in');
-   await cloud.start(data.user);acct('','Account created, boards are syncing',true)}
+   if(!data.session)return acct('in',JT('Account created, but email confirmation is on in Supabase — turn it off, otherwise you can’t sign in'));
+   await cloud.start(data.user);acct('',JT('Account created, boards are syncing'),true)}
   else{const{data,error}=await sb.auth.signInWithPassword({email:em,password:pw});
    if(error)return acct('in',RU(error.message));
-   await cloud.start(data.user);acct('','Done, boards are syncing',true)}};
+   await cloud.start(data.user);acct('',JT('Done, boards are syncing'),true)}};
  sh.onclick=async e=>{const a=e.target.closest('[data-x]');if(!a)return;switch(a.dataset.x){
   case'close':closeSheet();break;
   case'mode':acct(a.dataset.k);break;
-  case'now':await cloud.pull();if(cloud.dirty)await cloud.flush();acct('',cloud.state=='ok'?'Up to date':'',cloud.state=='ok');render();break;
-  case'wipe':{const before=JSON.stringify(S);S.boards.forEach(b=>{if(b.tasks)b.tasks=[];if(b.items)b.items=[]});save();closeSheet();toastSnap('Demo tasks cleared',before);break}
-  case'out':ui.selfOut=true;cloud.forget();await sb.auth.signOut({scope:'local'});cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();acct('in','Signed out. Your boards stay in the cloud')}}};
+  case'now':await cloud.pull();if(cloud.dirty)await cloud.flush();acct('',cloud.state=='ok'?JT('Up to date'):'',cloud.state=='ok');render();break;
+  case'wipe':{const before=JSON.stringify(S);S.boards.forEach(b=>{if(b.tasks)b.tasks=[];if(b.items)b.items=[]});save();closeSheet();toastSnap(JT('Demo tasks cleared'),before);break}
+  case'out':ui.selfOut=true;cloud.forget();await sb.auth.signOut({scope:'local'});cloud.stop();S=starter();S.v=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();acct('in',JT('Signed out. Your boards stay in the cloud'))}}};
 const menu=$('#menu');
 function openMenu(){const u=cloud.user;const I=p=>sv(p,20,2);
- const rows=[['layout',ui.layout=='row'?'Stack short boards':'Boards in one row',ui.layout=='row'?'Short boards go one under another':'Side by side, like Trello',I(ui.layout=='row'?'<rect x="4" y="3.5" width="7" height="7" rx="1.8"/><rect x="4" y="13.5" width="7" height="7" rx="1.8"/><rect x="14" y="3.5" width="6" height="17" rx="1.8"/>':'<rect x="3" y="4" width="5" height="16" rx="1.6"/><rect x="9.5" y="4" width="5" height="11" rx="1.6"/><rect x="16" y="4" width="5" height="7" rx="1.6"/>')],['dmode',ui.doneMode?'Show active tasks':'Show completed',ui.doneMode?'Back to your boards':'All boards switch to done tasks',I(ui.doneMode?'<path d="M4 6h16M4 12h16M4 18h10"/>':'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5.2"/>')],['newb','New board','',I('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/>')],
-  ['trello','Import from Trello','',I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')],['look','Edit appearance','Gradient, pattern, boards',I('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/>')]];
- const acc=sb?(u?[['sync','Sync now',(ST[cloud.state]||'')+(cloud.state=='ok'?' · '+fmtT(cloud.last):''),I('<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 13a8 8 0 0 0 14.5 4.5L20 16M4 4v4h4M20 20v-4h-4"/>')],
-   ['siri','Siri shortcut','Add tasks by voice',I('<path d="M12 3a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')],
-   ['acct',(u.user_metadata&&u.user_metadata.name)||'Account',u.email||'',I('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>')]]
-  :[['acct','Sign in or sign up','Sync boards across devices',I('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>')]]):[];
+ const rows=[['layout',ui.layout=='row'?JT('Stack short boards'):JT('Boards in one row'),ui.layout=='row'?JT('Short boards go one under another'):JT('Side by side, like Trello'),I(ui.layout=='row'?'<rect x="4" y="3.5" width="7" height="7" rx="1.8"/><rect x="4" y="13.5" width="7" height="7" rx="1.8"/><rect x="14" y="3.5" width="6" height="17" rx="1.8"/>':'<rect x="3" y="4" width="5" height="16" rx="1.6"/><rect x="9.5" y="4" width="5" height="11" rx="1.6"/><rect x="16" y="4" width="5" height="7" rx="1.6"/>')],['dmode',ui.doneMode?JT('Show active tasks'):JT('Show completed'),ui.doneMode?JT('Back to your boards'):JT('All boards switch to done tasks'),I(ui.doneMode?'<path d="M4 6h16M4 12h16M4 18h10"/>':'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5.2"/>')],['newb',JT('New board'),'',I('<rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="10" rx="2"/>')],
+  ['trello',JT('Import from Trello'),'',I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')],['look',JT('Edit appearance'),JT('Gradient, pattern, boards'),I('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/>')]];
+ const acc=sb?(u?[['sync',JT('Sync now'),(ST[cloud.state]||'')+(cloud.state=='ok'?' · '+fmtT(cloud.last):''),I('<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 13a8 8 0 0 0 14.5 4.5L20 16M4 4v4h4M20 20v-4h-4"/>')],
+   ['siri',JT('Siri shortcut'),JT('Add tasks by voice'),I('<path d="M12 3a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')],
+   ['acct',(u.user_metadata&&u.user_metadata.name)||JT('Account'),u.email||'',I('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>')]]
+  :[['acct',JT('Sign in or sign up'),JT('Sync boards across devices'),I('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>')]]):[];
  const row=([k,l,sub,ic])=>`<button data-m="${k}" role="menuitem"><span>${esc(l)}${sub?`<span class="sub">${esc(sub)}</span>`:''}</span>${ic}</button>`;
  menu.innerHTML=rows.map(row).join('')+(acc.length?'<div class="sep"></div>'+acc.map(row).join(''):'');menu.hidden=false}
 const closeMenu=()=>{menu.hidden=true};if(!sb)$('#cbtn').dataset.s='none';
@@ -1339,29 +1314,26 @@ $('#cbtn').onclick=e=>{e.stopPropagation();const tp=$('#stip');if(tp)tp.hidden=t
 document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('#menu,#cbtn'))closeMenu()});
 addEventListener('keydown',e=>{if(e.key=='Escape')closeMenu()});
 menu.onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;closeMenu();
- if(k=='layout'){ui.layout=ui.layout=='row'?'stack':'row';try{localStorage.setItem('boards-layout',ui.layout)}catch(e){}render();toast(ui.layout=='row'?'Boards in one row':'Short boards stacked')}else if(k=='dmode')setDoneMode(!ui.doneMode);else if(k=='siri')siriSheet();else if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='look')lookSheet();else if(k=='acct')acct();
- else if(k=='sync'){await cloud.pull();if(cloud.dirty)await cloud.flush();render();toast(cloud.state=='ok'?'Up to date':(ST[cloud.state]||'Sync error'))}};
+ if(k=='layout'){ui.layout=ui.layout=='row'?'stack':'row';try{localStorage.setItem('boards-layout',ui.layout)}catch(e){}render();toast(ui.layout=='row'?JT('Boards in one row'):JT('Short boards stacked'))}else if(k=='dmode')setDoneMode(!ui.doneMode);else if(k=='siri')siriSheet();else if(k=='newb')boardSheet(null);else if(k=='trello')pickTrello();else if(k=='look')lookSheet();else if(k=='acct')acct();
+ else if(k=='sync'){await cloud.pull();if(cloud.dirty)await cloud.flush();render();toast(cloud.state=='ok'?JT('Up to date'):(ST[cloud.state]||JT('Sync error')))}};
 if(sb){const cb=$('#cbtn'),tip=$('#stip');tip.onclick=()=>{tip.hidden=true;acct()};
- /* session: stay signed in; SSO hand-off from My Day; if signed out — open the sign-in screen right away */
- const hs=/(^#|&)access_token=/.test(location.hash)?new URLSearchParams(location.hash.slice(1)):null;
- if(hs)history.replaceState(null,'',location.pathname+location.search);
+ /* session: stay signed in; if signed out — open the sign-in screen right away */
  (async()=>{let ses=null;try{ses=(await sb.auth.getSession()).data.session}catch(e){}
-  if(!ses&&hs&&hs.get('refresh_token')){try{ses=(await sb.auth.setSession({access_token:hs.get('access_token'),refresh_token:hs.get('refresh_token')})).data.session}catch(e){}}
   if(ses)cloud.start(ses.user);else if(navigator.onLine!==false)loginScreen('in');else tip.hidden=false})();
  sb.auth.onAuthStateChange((ev,ses)=>{
-  if(ev=='SIGNED_OUT'){cloud.stop();if(!ui.selfOut)setTimeout(()=>{if(!cloud.user)loginScreen('in','Session ended — sign in to keep your boards in sync',true)},300);ui.selfOut=false}
+  if(ev=='SIGNED_OUT'){cloud.stop();if(!ui.selfOut)setTimeout(()=>{if(!cloud.user)loginScreen('in',JT('Session ended — sign in to keep your boards in sync'),true)},300);ui.selfOut=false}
   else if(ses&&!cloud.user&&(ev=='TOKEN_REFRESHED'||ev=='SIGNED_IN'))setTimeout(()=>{if(!cloud.user)cloud.start(ses.user)},0)});
  addEventListener('online',()=>{cloud.dirty?cloud.flush():cloud.pull()});
  addEventListener('offline',()=>cloud.set('offline'));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&cloud.user)cloud.pull().then(()=>pullInbox())})}
-if(CFG.url&&!window.supabase)setTimeout(()=>toast('Sync unavailable: the Supabase library failed to load'),1200);
+if(CFG.url&&!window.supabase)setTimeout(()=>toast(JT('Sync unavailable: the Supabase library failed to load')),1200);
 /* floating search */
 let sOn=false;const sbar=$('#sbar'),qi=$('#q'),fab=$('#fab');
 function openSearch(){sOn=true;sbar.classList.add('on');fab.classList.add('hide');qi.focus({preventScroll:true})}
 function closeSearch(){sOn=false;sbar.classList.remove('on');fab.classList.remove('hide');qi.value='';ui.q='';$('#qn').textContent='';qi.blur();render()}
 $('#sbtn').onclick=openSearch;$('#qx').onclick=closeSearch;sbar.onsubmit=e=>{e.preventDefault();qi.blur()};
 qi.addEventListener('input',()=>{ui.q=qi.value;render();const q=ui.q.trim();
- $('#qn').textContent=q?(()=>{const n=boardsEl.querySelectorAll('.list .card').length+[...boardsEl.querySelectorAll('.item')].filter(i=>i.textContent.toLowerCase().includes(q.toLowerCase())).length;return n?`${n} found`:'no matches'})():''});
+ $('#qn').textContent=q?(()=>{const n=boardsEl.querySelectorAll('.list .card').length+[...boardsEl.querySelectorAll('.item')].filter(i=>i.textContent.toLowerCase().includes(q.toLowerCase())).length;return n?`${n} ${JT('found')}`:JT('no matches')})():''});
 addEventListener('keydown',e=>{if(!ov.hidden||sOn||e.target.closest('input,textarea,select'))return;if(e.key=='/'||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()=='f')){e.preventDefault();openSearch()}});
 /* pull down to search */
 const pull=$('#pull');let py=null,pb=null,fired=false;
@@ -1382,6 +1354,5 @@ addEventListener('keydown',e=>{if(!ov.hidden||e.target.closest('input,textarea,s
 render();setTimeout(()=>document.body.classList.remove('boot'),900);
 }
 </script>
-<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
 </html>

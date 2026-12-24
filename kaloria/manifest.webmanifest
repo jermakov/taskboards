@@ -3,7 +3,7 @@
   "short_name": "Kaloria",
   "lang": "ru",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#2F4459",
   "theme_color": "#E8EAEE",

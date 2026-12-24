@@ -438,3 +438,22 @@ button.hcell:active { transform: scale(.92); }
 .goalb .balv { margin: 2px 0 0; }
 .todaybtn { border: 0; border-radius: 999px; padding: 0 14px; min-height: 36px; background: var(--fill); color: var(--blue); font: inherit; font-size: 15px; font-weight: 600; align-self: center; }
 .todaybtn:disabled { color: var(--text3, rgba(60,60,67,.3)); }
+
+/* 2.0 one app: the tab bar is a floating pill to the right of the app switcher */
+#jk-host { --jk-z: 12; }
+@media (max-width: 959.9px) {
+  .tabbar { left: var(--jk-left); right: max(16px, env(safe-area-inset-right)); bottom: var(--jk-bottom); height: 56px; padding: 4px; border: 0; border-radius: 28px; box-shadow: 0 4px 18px rgba(20, 30, 50, .16); align-items: stretch; }
+  .tabbar button { min-height: 48px; border-radius: 24px; justify-content: center; gap: 1px; font-size: 11px; color: var(--text2); }
+  .tabbar button svg { width: 22px; height: 22px; }
+  .tabbar button.on { background: var(--fill2); }
+  .restbox { bottom: calc(var(--jk-bottom) + 66px); }
+}
+@media (min-width: 900px) and (max-width: 959.9px) { .tabbar { left: 106px; } }
+@media (min-width: 960px) {
+  html.jk-rail:not(.x) body { padding-left: 320px; }
+  html.jk-rail:not(.x):has(.jlogin) body { padding-left: 0; }
+  .tabbar { left: 88px; }
+  .sheet, .sheet .bottom { left: calc(50% + 160px - 300px); }
+  .ask { padding-left: 320px; }
+  .restbox { left: 336px; }
+}

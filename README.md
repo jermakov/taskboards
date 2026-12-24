@@ -1,11 +1,7 @@
-# Таски-Доски — PWA with Supabase sync
+# Jermakov Stack
 
-Live: https://jermakov.github.io/taskboards/
+Одно приложение из семи разделов: My Day, Таски-Доски, Kaloria, Календарь, Editorix, Закладки, Lines.
 
-## Supabase setup
-1. **Table:** run `supabase.sql` in Supabase → SQL Editor.
-2. **Sign-up:** Authentication → Sign In / Providers → enable “Allow new users to sign up”, and in Email turn off “Confirm email”.
-3. **Keys:** put the Project URL and anon key into `config.js`.
-
-## Install on iPhone
-Open the site in Safari → Share → Add to Home Screen. Sign in via the cloud button.
+- Адрес: https://jermakov.github.io/taskboards/
+- Устройство, правила и решения: [CLAUDE.md](CLAUDE.md)
+- Установка на iPhone: открыть в Safari → Поделиться → На экран «Домой». Достаточно одной иконки: остальные разделы открываются кнопкой слева внизу.

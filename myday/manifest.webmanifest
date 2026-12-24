@@ -4,7 +4,7 @@
   "description": "My Day, tasks, content, health and the family calendar in one place",
   "lang": "en",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFFFFF",
