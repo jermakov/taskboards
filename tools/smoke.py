@@ -76,6 +76,7 @@ async def main():
     b=await p.chromium.launch(executable_path=os.environ.get("CHROME") or None,args=["--no-sandbox"])
     c=await ctx(b,"ru"); g=await c.new_page(); watch(g,"flow")
     await g.goto(B+"myday/"); await g.wait_for_timeout(1200)
+    ok(await g.locator("main.launch [data-launch]").count()==7,"cold start: list of all apps"); await g.screenshot(path=S+"launch.png"); await g.locator("[data-launch=myday]").click(); await g.wait_for_timeout(300); ok(await g.locator("#pg0").count()==1 and await g.locator("main.launch").count()==0,"My Day opens from the list")
     fab=g.locator("#jk-host .fab"); await fab.click(); await g.wait_for_timeout(300)
     await g.screenshot(path=S+"panel.png")
     ok(await g.locator("#jk-host .panel .app").count()==8,"panel: 7 apps + settings")

@@ -70,7 +70,7 @@
   function usage() { try { const u = JSON.parse(get('jk.use')); if (u && typeof u === 'object') return u; } catch (e) { /* nothing counted yet */ } return {}; }
   /* one visit: coming from another app, or back after ten minutes; a reload is not a new visit */
   function visit(from) {
-    if (DEMO) return;
+    if (DEMO || launch) return;
     const u = usage(), t = Date.now(), a = u[APP] || (u[APP] = { d: {}, t: 0 }), n = dayNo();
     if (from !== APP || t - a.t > GAP) a.d[n] = (a.d[n] || 0) + 1;
     a.t = t;
@@ -80,9 +80,13 @@
   function byUse() {
     const u = usage(), st = statuses(), n = dayNo();
     const sum = (id) => Object.entries((u[id] || {}).d || {}).reduce((s, [k, v]) => s + (n - k <= 6 ? v : 0), 0);
-    return APPS.map((a, i) => ({ id: a.id, name: a.name, url: ROOT + a.path, icon: icon(a.id), n: sum(a.id), t: (u[a.id] || {}).t || 0, alert: !!(st[a.id] && st[a.id].a), i }))
+    return APPS.map((a, i) => ({ id: a.id, name: a.name, text: (st[a.id] || {}).t || '', url: ROOT + a.path, icon: icon(a.id), n: sum(a.id), t: (u[a.id] || {}).t || 0, alert: !!(st[a.id] && st[a.id].a), i }))
       .sort((a, b) => b.n - a.n || (a.n ? b.t - a.t : 0) || a.i - b.i);
   }
+  /* a cold start on My Day (the home-screen icon) opens the list of all apps first; nothing is counted until one is chosen */
+  let live = true;
+  try { live = !!sessionStorage.getItem('jk.live'); sessionStorage.setItem('jk.live', '1'); } catch (e) { /* no storage: straight to the app */ }
+  let launch = APP === 'myday' && !live;
   visit(get('jk.cur'));
   let hid = 0;
   document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > GAP) visit(null); });
@@ -248,7 +252,8 @@ button,a{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;
   window.JT = JT;
   window.JK = {
     lang: LANG, loc: ru ? 'ru-RU' : 'en-GB', root: ROOT, tokenKey: TOKEN_KEY,
-    dict: (o) => { for (const k in o) DICT.set(k, o[k]); }, dom, pl, status, apps: byUse, session, signOut, limit, url, missing
+    dict: (o) => { for (const k in o) DICT.set(k, o[k]); }, dom, pl, status, apps: byUse, session,
+    launching: () => launch, launched: () => { launch = false; visit(null); }, signOut, limit, url, missing
   };
   document.addEventListener('DOMContentLoaded', mount);
   window.addEventListener('load', sw);
