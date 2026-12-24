@@ -1,1 +1,223 @@
-<!doctype html><meta charset="utf-8"><title>Jermakov Stack</title><meta http-equiv="refresh" content="0;url=../../lines/"><script>location.replace("../../lines/")</script><a href="../../lines/">Jermakov Stack</a>
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<script src="../core/core.js" data-app="lines" data-native="ru"></script>
+<script src="../core/i18n/lines.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lines">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>Lines</title>
+<meta name="claude:search" content="A Lines (Color Lines) puzzle game in a clean iOS-style design with glossy coloured balls on a 9×9 board. Tap a ball, then tap an empty cell to move it along a free path; line up five or more of one colour horizontally, vertically or diagonally to clear them and score. Three new balls appear after every move that clears nothing, and the game ends when the board fills. Includes score, best score, next-ball preview, undo, sound and haptics.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f5f7,#000);--card:light-dark(#fff,#1c1c1e);--cell:light-dark(#f0f0f4,#2c2c2e);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#6e6e73,#98989d);--acc:light-dark(#007aff,#0a84ff);--sh:light-dark(0 10px 30px -12px rgba(0,0,0,.18),0 0 0 1px rgba(255,255,255,.06))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{max-width:560px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px;min-height:100dvh}
+.b{display:block;width:78%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.95) 0 5%,color-mix(in srgb,var(--h) 58%,#fff) 16%,var(--h) 52%,color-mix(in srgb,var(--h) 70%,#000) 100%);box-shadow:0 4px 10px -3px color-mix(in srgb,var(--h) 60%,transparent),inset 0 -3px 6px rgba(0,0,0,.16)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><style>#jk-host{--jk-z:4}main{padding-bottom:calc(var(--jk-bottom) + 72px)}</style>
+<link rel="stylesheet" href="../core/core.css">
+</head><body><main>
+
+<style>
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:36px;line-height:1.05;font-weight:700;letter-spacing:-.025em}
+header p{margin:4px 0 0;color:var(--sub);font-size:15px}
+.hb{display:flex;gap:8px}
+.ic{width:44px;height:44px;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--acc);box-shadow:var(--sh)}
+.ic svg{width:22px;height:22px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-radius:22px;padding:12px 4px;box-shadow:var(--sh)}
+.st{text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.st+.st{border-left:1px solid color-mix(in srgb,var(--sub) 22%,transparent)}
+.st span{font-size:13px;color:var(--sub)}
+.st b{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.2}
+#next{display:flex;gap:7px;height:31px;align-items:center}
+#next .b{width:20px}
+</style>
+<header>
+ <div><h1>Lines</h1><p>Собери пять в ряд</p></div>
+ <div class="hb">
+  <button class="ic" id="snd" aria-label="Звук"></button>
+  <button class="ic" id="newb" aria-label="Новая игра"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+ </div>
+</header>
+<section class="stats">
+ <div class="st"><span>Счёт</span><b id="score">0</b></div>
+ <div class="st"><span>Рекорд</span><b id="best">0</b></div>
+ <div class="st"><span>Дальше</span><div id="next"></div></div>
+</section>
+
+<style>
+.wrap{display:flex;justify-content:center}
+#board{position:relative;width:min(100%,max(300px,calc(100dvh - 270px)));aspect-ratio:1;background:var(--card);border-radius:28px;padding:10px;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));gap:5px;box-shadow:var(--sh);outline:none}
+.c{background:var(--cell);border-radius:24%;display:grid;place-items:center;min-height:0;aspect-ratio:1;cursor:pointer;transition:background .25s}
+.c:has(.sel){background:color-mix(in srgb,var(--acc) 14%,var(--cell))}
+#board:focus-visible .cur{outline:3px solid var(--acc);outline-offset:-1px}
+.s{width:28%;opacity:.75;box-shadow:none}
+.sel{animation:bob .75s ease-in-out infinite}
+.pop{animation:pop .38s cubic-bezier(.3,1.5,.5,1) both}
+.out{animation:out .32s ease-in forwards}
+.fly{position:absolute;left:0;top:0;pointer-events:none;z-index:2}
+.pts{position:absolute;z-index:3;pointer-events:none;font-weight:700;font-size:24px;letter-spacing:-.02em;transform:translate(-50%,-50%);text-shadow:0 2px 10px var(--card)}
+@keyframes bob{0%,100%{transform:translateY(0)}40%{transform:translateY(-14%) scale(.95,1.05)}80%{transform:translateY(2%) scale(1.07,.92)}}
+@keyframes pop{from{transform:scale(.15);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes out{to{transform:scale(1.4);opacity:0;filter:blur(3px)}}
+</style>
+<div class="wrap"><div id="board" role="grid" aria-label="Игровое поле 9 на 9" tabindex="0"></div></div>
+
+<style>
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cap{min-height:44px;padding:0 18px 0 14px;border-radius:999px;background:var(--card);color:var(--acc);font-weight:600;display:inline-flex;align-items:center;gap:6px;box-shadow:var(--sh);transition:opacity .2s}
+.cap svg{width:20px;height:20px}
+.cap:disabled{opacity:.35;cursor:default}
+.bar p{margin:0;color:var(--sub);font-size:13px;flex:1 1 200px;text-align:right}
+</style>
+<div class="bar">
+ <button class="cap" id="undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Отменить ход</button>
+ <p>Тапни шар, затем пустую клетку. Линии от 5 шаров по горизонтали, вертикали и диагонали исчезают.</p>
+</div>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.32);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:12px;animation:fade .2s}
+#sheet[hidden]{display:none}
+.sh{background:var(--card);border-radius:30px;padding:26px 22px 20px;width:min(420px,100%);text-align:center;animation:up .35s cubic-bezier(.2,1.1,.4,1)}
+.sh h2{margin:0;font-size:24px;letter-spacing:-.02em}
+.sh p{margin:8px 0 20px;color:var(--sub)}
+.sb{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px}
+.sb button{height:52px;border-radius:16px;font-weight:600;font-size:17px}
+.pri{background:var(--acc);color:#fff!important}.sec{background:var(--cell)}
+@media(min-width:700px){#sheet{align-items:center}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+</style>
+<div id="sheet" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="shT"><h2 id="shT"></h2><p id="shP"></p><div class="sb"><button class="sec" id="shNo"></button><button class="pri" id="shYes"></button></div></div></div>
+
+</main>
+<script>
+JK.dom(document.body);
+{
+const C=['#ff3b30','#ff9500','#ffcc00','#34c759','#32ade6','#007aff','#af52de'];
+const CN=[JT('красный'),JT('оранжевый'),JT('жёлтый'),JT('зелёный'),JT('голубой'),JT('синий'),JT('фиолетовый')];
+const N=9,K=81,$=id=>document.getElementById(id),board=$('board');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const rnd=n=>Math.floor(Math.random()*n),wait=ms=>new Promise(r=>setTimeout(r,RM?0:ms));
+let g,seeds=[],score=0,best=LS.get('lines.best')||0,sel=-1,busy=false,undo=null,over=false,cur=40,sound=LS.get('lines.snd')!==false,ac=null;
+const fresh=new Set();
+
+board.innerHTML=Array.from({length:K},(_,i)=>`<div class="c" role="gridcell" data-i="${i}"></div>`).join('');
+const cells=[...board.children];
+
+const empties=()=>{const a=[];for(let i=0;i<K;i++)if(g[i]<0)a.push(i);return a};
+function makeSeeds(){const e=empties();seeds=[];for(let k=0;k<3&&e.length;k++){const j=rnd(e.length);seeds.push({i:e[j],c:rnd(7)});e.splice(j,1)}}
+function save(){LS.set('lines.state',{g,seeds,score,over})}
+
+function render(){
+ const sm=new Map(seeds.map(s=>[s.i,s.c]));
+ cells.forEach((el,i)=>{const v=g[i];
+  if(v>=0){el.innerHTML=`<i class="b${i===sel?' sel':''}${fresh.has(i)?' pop':''}" style="--h:${C[v]}"></i>`;el.setAttribute('aria-label',CN[v]+(' '+JT('шар')))}
+  else if(sm.has(i)){el.innerHTML=`<i class="b s" style="--h:${C[sm.get(i)]}"></i>`;el.setAttribute('aria-label',(JT('пусто, скоро')+' ')+CN[sm.get(i)])}
+  else{el.innerHTML='';el.setAttribute('aria-label',JT('пусто'))}});
+ fresh.clear();
+ $('score').textContent=score;$('best').textContent=best;
+ $('next').innerHTML=seeds.map(s=>`<i class="b" style="--h:${C[s.c]}"></i>`).join('');
+ $('undo').disabled=!undo||busy;
+}
+
+function newGame(){g=Array(K).fill(-1);score=0;sel=-1;undo=null;over=false;
+ const e=empties();for(let k=0;k<5;k++){const j=rnd(e.length);g[e[j]]=rnd(7);fresh.add(e[j]);e.splice(j,1)}
+ makeSeeds();save();render()}
+
+function path(a,b){const prev=new Int16Array(K).fill(-1);prev[a]=a;const q=[a];
+ for(let h=0;h<q.length;h++){const x=q[h];if(x===b)break;const r=(x/N)|0,c=x%N;
+  for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){const nr=r+dr,nc=c+dc;if(nr<0||nc<0||nr>=N||nc>=N)continue;const y=nr*N+nc;if(prev[y]>=0||g[y]>=0)continue;prev[y]=x;q.push(y)}}
+ if(prev[b]<0)return null;const p=[b];let x=b;while(x!==a){x=prev[x];p.push(x)}return p.reverse()}
+
+function lines(list){const S=new Set();
+ for(const i of list){const c=g[i];if(c<0)continue;const r=(i/N)|0,q=i%N;
+  for(const [dr,dc] of [[0,1],[1,0],[1,1],[1,-1]]){const run=[i];
+   for(const s of [1,-1]){let rr=r+dr*s,cc=q+dc*s;while(rr>=0&&cc>=0&&rr<N&&cc<N&&g[rr*N+cc]===c){run.push(rr*N+cc);rr+=dr*s;cc+=dc*s}}
+   if(run.length>=5)run.forEach(x=>S.add(x))}}
+ return S}
+
+function ensureAudio(){if(!sound)return;try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function tone(f,d=.07,type='sine',v=.05,t0=0){if(!sound||!ac)return;try{const t=ac.currentTime+t0,o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(v,t+.006);gn.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+d+.03)}catch(e){}}
+function haptic(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+const SON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const SOFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
+function sndIcon(){$('snd').innerHTML=sound?SON:SOFF;$('snd').setAttribute('aria-label',sound?JT('Выключить звук'):JT('Включить звук'))}
+
+function tap(i){ensureAudio();
+ if(g[i]>=0){sel=sel===i?-1:i;tone(sel<0?520:780,.05);haptic(8);render();return}
+ if(sel<0)return;
+ const p=path(sel,i);
+ if(!p){const b=cells[sel].firstChild;b&&b.animate([{translate:'0'},{translate:'-12%'},{translate:'12%'},{translate:'-8%'},{translate:'0'}],{duration:RM?1:320});tone(150,.12,'triangle',.06);haptic([15,40,15]);return}
+ move(sel,i,p)}
+
+async function move(a,b,p){busy=true;undo={g:g.slice(),seeds:seeds.map(s=>({...s})),score};
+ const col=g[a];g[a]=-1;sel=-1;render();
+ const br=board.getBoundingClientRect(),cw=cells[0].getBoundingClientRect().width,o=cw*.11;
+ const fly=document.createElement('i');fly.className='b fly';fly.style.cssText=`--h:${C[col]};width:${cw*.78}px;height:${cw*.78}px`;
+ board.appendChild(fly);
+ const kf=p.map(i=>{const r=cells[i].getBoundingClientRect();return{transform:`translate(${r.left-br.left+o}px,${r.top-br.top+o}px)`}});
+ try{await fly.animate(kf,{duration:RM?1:Math.min(48*(p.length-1)+80,620),easing:'cubic-bezier(.45,0,.2,1)',fill:'forwards'}).finished}catch(e){}
+ fly.remove();g[b]=col;render();tone(620,.05,'sine',.04);haptic(10);
+ const L=lines([b]);
+ if(L.size)await clear(L);else await spawn();
+ busy=false;save();render();
+ if(over)end()}
+
+async function spawn(){const placed=[];
+ for(const s of seeds){let i=s.i;if(g[i]>=0){const e=empties();if(!e.length)break;i=e[rnd(e.length)]}g[i]=s.c;placed.push(i);fresh.add(i)}
+ seeds=[];render();placed.forEach((_,k)=>tone(440+k*110,.06,'sine',.03,k*.05));
+ await wait(260);
+ const L=lines(placed);if(L.size)await clear(L);
+ if(!empties().length){over=true;seeds=[]}else makeSeeds()}
+
+async function clear(L){const n=L.size,pts=2*n*(n-4);
+ let x=0,y=0;const br=board.getBoundingClientRect();
+ L.forEach(i=>{const el=cells[i].firstChild;el&&el.classList.add('out');const r=cells[i].getBoundingClientRect();x+=r.left-br.left+r.width/2;y+=r.top-br.top+r.height/2});
+ [523,659,784,1047].slice(0,Math.min(4,n-2)).forEach((f,k)=>tone(f,.3,'sine',.045,k*.07));haptic([20,30,40]);
+ const t=document.createElement('div');t.className='pts';t.textContent='+'+pts;t.style.left=x/n+'px';t.style.top=y/n+'px';t.style.color=C[g[[...L][0]]];board.appendChild(t);
+ t.animate([{opacity:0,translate:'0 8px',scale:.7},{opacity:1,translate:'0 -10px',scale:1.1,offset:.25},{opacity:0,translate:'0 -46px',scale:1}],{duration:RM?1:1000,easing:'ease-out'}).finished.then(()=>t.remove(),()=>t.remove());
+ await wait(320);
+ L.forEach(i=>g[i]=-1);score+=pts;
+ if(score>best){best=score;LS.set('lines.best',best)}
+ render();$('score').animate([{scale:1},{scale:1.2},{scale:1}],{duration:RM?1:320,easing:'ease-out'})}
+
+function sheet(t,p,no,noFn,yes,yesFn){$('shT').textContent=t;$('shP').textContent=p;
+ $('shNo').textContent=no;$('shNo').hidden=!no;$('shNo').onclick=()=>{close();noFn&&noFn()};
+ $('shYes').textContent=yes;$('shYes').onclick=()=>{close();yesFn()};
+ $('sheet').hidden=false;$('shYes').focus()}
+function close(){$('sheet').hidden=true}
+function end(){tone(330,.4,'sine',.05);tone(262,.5,'sine',.05,.15);haptic([40,60,40]);
+ sheet(JT('Поле заполнено'),`${JT('Счёт')} ${score}${score>=best&&score>0?(' '+JT('— новый рекорд!')):(' '+JT('· Рекорд')+' ')+best}`,undo?JT('Отменить ход'):'',()=>doUndo(),JT('Новая игра'),newGame)}
+function doUndo(){if(!undo||busy)return;g=undo.g;seeds=undo.seeds;score=undo.score;undo=null;sel=-1;over=false;save();render();tone(440,.05)}
+
+board.addEventListener('click',e=>{const c=e.target.closest('.c');if(!c||busy||over)return;cur=+c.dataset.i;tap(cur)});
+board.addEventListener('keydown',e=>{const m={ArrowUp:-N,ArrowDown:N,ArrowLeft:-1,ArrowRight:1}[e.key];
+ if(m){e.preventDefault();const c=cur%N;if((m===-1&&c===0)||(m===1&&c===N-1)||cur+m<0||cur+m>=K)return;cur+=m;cells.forEach((el,i)=>el.classList.toggle('cur',i===cur))}
+ else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!busy&&!over)tap(cur)}});
+board.addEventListener('focus',()=>cells.forEach((el,i)=>el.classList.toggle('cur',i===cur)));
+$('undo').addEventListener('click',doUndo);
+$('newb').addEventListener('click',()=>{ensureAudio();if(over)return newGame();sheet(JT('Начать заново?'),JT('Текущая партия будет потеряна.'),JT('Отмена'),null,JT('Новая игра'),newGame)});
+$('snd').addEventListener('click',()=>{sound=!sound;LS.set('lines.snd',sound);sndIcon();if(sound){ensureAudio();tone(660,.06)}});
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet'&&!over)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden&&!over)close()});
+
+sndIcon();
+const s=LS.get('lines.state');
+if(s&&Array.isArray(s.g)&&s.g.length===K){g=s.g;seeds=Array.isArray(s.seeds)?s.seeds:[];score=+s.score||0;over=!!s.over;render();if(over)end()}else newGame();
+}
+</script>
+</body></html>
