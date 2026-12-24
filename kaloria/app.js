@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const VERSION = '1.22.3';
+const VERSION = '1.23.0';
 const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1/+esm';
 const OFF = 'https://world.openfoodfacts.org';
 
@@ -78,6 +78,8 @@ async function loadSettings() {
     if (error) throw error;
   }
   S.settings = data;
+  // цель нагрузки = стрейн, который у Сергея обычно соответствует цели активных ккал (медиана за 30 дней)
+  try { const { data: g } = await sb.rpc('kaloria_strain_goal'); S.strainGoal = g == null ? null : Number(g); } catch { S.strainGoal = null; }
 }
 /* Активность — только Apple Watch (решение Сергея: калории и тренировки он ведёт в Apple).
    Whoop остаётся источником восстановления, сна, HRV и нагрузки, в бюджет калорий не идёт. */
@@ -1374,7 +1376,7 @@ function goalRing(cur, goal, color, label, fmtv) {
 function strainCoach(k) {
   if (k !== dayKey()) return '';
   const r = mv(k, 'recovery_pct'); if (r == null) return '';
-  const cur = mv(k, 'strain') ?? 0, tgt = strainTarget(r), gap = Math.round((tgt - cur) * 10) / 10;
+  const own = S.strainGoal > 0, cur = mv(k, 'strain') ?? 0, tgt = own ? S.strainGoal : strainTarget(r), gap = Math.round((tgt - cur) * 10) / 10;
   const f1 = (x) => x.toFixed(1).replace('.', ',');
   const hard = cur >= 14 ? ' Выше 14 каждая единица даётся тяжелее — шкала логарифмическая.' : '';
   let tips;
@@ -1391,9 +1393,9 @@ function strainCoach(k) {
       <circle cx="44" cy="44" r="36" fill="none" stroke="${blue}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(frac(cur) * C).toFixed(1)} 1000" transform="rotate(-90 44 44)"/>
       <circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="5" fill="var(--card)" stroke="${blue}" stroke-width="2.5"/></svg>
       <div class="c"><span class="num" style="font-size:22px;font-weight:700;color:${blue}">${f1(cur)}</span><small class="muted" style="font-size:10px">нагрузка</small></div></div>
-    <div class="sinfo"><div class="sh"><b>Цель ${f1(tgt)} <small class="muted" style="font-weight:500">· Whoop</small></b><span class="muted num">${gap > 0.3 ? 'осталось ' + f1(gap) : 'выполнено'}</span></div>
+    <div class="sinfo"><div class="sh"><b>Цель ${f1(tgt)} <small class="muted" style="font-weight:500">· ${own ? '≈ ' + (S.settings?.active_goal || 700) + ' ккал' : 'Whoop'}</small></b><span class="muted num">${gap > 0.3 ? 'осталось ' + f1(gap) : 'выполнено'}</span></div>
     <ul class="stips">${tips.map((x) => `<li>${x}</li>`).join('')}</ul></div></div>
-    <p class="foot" style="margin:6px 0 0">Шкала как в Whoop: 0–21, кружок — цель. Цель — оценка Kaloria по восстановлению: красное → до 10, жёлтое → 10–14, зелёное → 14–18.${hard}</p></div>`;
+    <p class="foot" style="margin:6px 0 0">Шкала как в Whoop: 0–21, кружок — цель. ${own ? `Цель — стрейн, который ты обычно набираешь за ${S.settings?.active_goal || 700} активных ккал (медиана за 30 дней, пересчитывается сама).` : 'Цель — оценка Kaloria по восстановлению: красное → до 10, жёлтое → 10–14, зелёное → 14–18.'}${hard}</p></div>`;
 }
 function recoveryHint() {
   const r = mv(dayKey(), 'recovery_pct');
