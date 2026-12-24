@@ -1,0 +1,30 @@
+{
+  "name": "Kaloria",
+  "short_name": "Kaloria",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#2F4459",
+  "theme_color": "#E8EAEE",
+  "icons": [
+    {
+      "src": "icons/kaloria-192-v4.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/kaloria-512-v4.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/kaloria-maskable-512-v4.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
