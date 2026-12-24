@@ -794,3 +794,12 @@ html.jk-rail .bottom.home{left:calc(50% + 44px)}
 .pacts>*,.popts>*{padding:0 12px}
 .pacts,.popts{gap:6px}
 .pstep>.pbody>.pacts,.pstep>.pbody>.popts{margin-left:0}
+/* 2.1.1: the page itself scrolls. A scroller inside a 100dvh box got stuck on iPhone: the page moved, the list did not */
+html,body{background:#F2F2F7}
+html.dark-login,html.dark-login body{background:#0A0F1C}
+.stage.one{height:auto;min-height:100dvh;overflow:visible}
+.stage.one .screen{position:static;overflow:visible;overscroll-behavior:auto;will-change:auto;background:none}
+.stage.one .pg-myday{min-height:100dvh}
+.pstep{scroll-margin-top:calc(env(safe-area-inset-top) + 12px)}
+.bottom.home::before{background:linear-gradient(rgb(242 242 247/0),rgb(242 242 247/.94) 45%)}
+.stage.one #scr-home .pg-myday .pad{padding-bottom:calc(var(--jk-bottom) + 100px)}

@@ -375,10 +375,10 @@ function render() {
   setTheme(!S.user && !DEMO ? '#0A0F1C' : '#FFFFFF');
   if (!S.user && !DEMO) { app.innerHTML = authView(); bindAuth(); return; }
   if (!S.d) { app.innerHTML = ('<div class="auth"><p class="muted">'+JT('Loading…')+'</p></div>'); return; }
-  const old = $('#scr-home'), y = old ? old.scrollTop : 0;
+  const y = $('#scr-home') ? window.scrollY : 0;
   app.innerHTML = `<main class="stage one"><section id="scr-home" class="screen on"><div class="pg-myday" id="pg0">${viewMyDay()}</div></section></main>
   <div class="bottom home">${QA_FORM()}</div>`;
-  $('#scr-home').scrollTop = y;
+  window.scrollTo(0, y);
   report();
 }
 /* the line under the My Day icon in the app switcher */
