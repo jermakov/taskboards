@@ -1,4 +1,4 @@
-# Jermakov Stack
+# SJ Apps
 
 Одно приложение из семи разделов: My Day, Таски-Доски, Kaloria, Календарь, Editorix, Закладки, Lines.
 

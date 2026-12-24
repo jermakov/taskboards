@@ -337,7 +337,7 @@ input[type=datetime-local] { font-size: 16px; }
 .calib .cbar { height: 6px; border-radius: 3px; background: var(--fill2); overflow: hidden; margin-top: 4px; }
 .calib .cbar i { display: block; height: 100%; border-radius: 3px; }
 
-/* login — Jermakov Stack template (login-reference.html). Меняются только 3 цвета свечения, иконка и водяной знак. */
+/* login — SJ Apps template (login-reference.html). Меняются только 3 цвета свечения, иконка и водяной знак. */
 .jlogin { --glow1: #1CC8FF; --glow2: #5B3FFF; --glow3: #22D3A6;
   position: fixed; inset: 0; z-index: 50; overflow-x: hidden; overflow-y: auto; color: #fff;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
