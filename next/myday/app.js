@@ -42,7 +42,7 @@ const ICON = {
   send: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
   sparkW: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'
 };
-/* SJ Apps glyphs (menu-glyphs/*.svg, final files from the icon package): one colour via currentColor */
+/* My Apps glyphs (menu-glyphs/*.svg, final files from the icon package): one colour via currentColor */
 const GSVG = {"home": "<circle cx=\"50\" cy=\"50\" r=\"29\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.24\" stroke-width=\"13\"/><path d=\"M50.00 21.00 A29 29 0 1 1 24.89 35.50\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"13\" stroke-linecap=\"round\"/>"};
 const gsvg = (k) => (s = 26) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true">${GSVG[k]}</svg>`;
 const GLYPH = { home: gsvg('home') };
@@ -372,7 +372,7 @@ const QA_FORM = () => `<form class="qa glass"><svg class="plus" width="26" heigh
 
 /* the start screen: every app, My Day too, most used in the last seven days first */
 function viewLaunch() {
-  return `<main class="launch"><h1>SJ Apps</h1><nav aria-label="${JT('Apps')}">${JK.apps().map((a) => `<a href="${a.url}" data-launch="${a.id}"><img src="${a.icon}" alt="" width="56" height="56"><span><b>${esc(a.name)}</b>${a.text ? `<small class="${a.alert ? 'al' : ''}">${esc(a.text)}${a.alert ? ' · ' + JT('overdue tasks') : ''}</small>` : ''}</span><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 6 6-6 6"/></svg></a>`).join('')}</nav></main>`;
+  return `<main class="launch"><h1>My Apps</h1><nav aria-label="${JT('Apps')}">${JK.apps().map((a) => `<a href="${a.url}" data-launch="${a.id}"><img src="${a.icon}" alt="" width="56" height="56"><span><b>${esc(a.name)}</b>${a.text ? `<small class="${a.alert ? 'al' : ''}">${esc(a.text)}${a.alert ? ' · ' + JT('overdue tasks') : ''}</small>` : ''}</span><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 6 6-6 6"/></svg></a>`).join('')}</nav></main>`;
 }
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-launch=myday]'); if (!t || e.metaKey || e.ctrlKey) return;
