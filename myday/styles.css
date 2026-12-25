@@ -816,3 +816,11 @@ html.dark-login,html.dark-login body{background:#0A0F1C}
 .launch small{display:block;font-size:15px;line-height:20px;color:#6C6C70}
 .launch small.al{color:#D70015}
 .launch svg{color:#AEAEB2;flex:none}
+/* 2.3: day off and sick day */
+.pdays{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pdays button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:0;border-radius:16px;background:#fff;color:#1C1C1E;font:inherit;font-size:16px;font-weight:600}
+.pdays svg{color:#6C6C70}
+.pdayon{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;background:#fff;border-radius:22px;padding:16px;color:#1C1C1E}
+.pdayon .pic.big{background:#EFEFF4;color:#3A3A3C}
+.pdayon b{font-size:20px;line-height:25px}.pdayon p{margin:2px 0 0;font-size:15px;line-height:20px;color:#6C6C70}
+.pdayon button{grid-column:1/-1;min-height:46px;border:0;border-radius:14px;background:rgb(118 118 128/.12);color:#1C1C1E;font:inherit;font-size:16px;font-weight:600}

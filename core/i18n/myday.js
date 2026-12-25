@@ -268,5 +268,12 @@ JK.dict({
  "Move it": "Перенести",
  "Nothing left": "Пропущено",
  "Apps": "Разделы",
- "overdue tasks": "просрочка"
+ "overdue tasks": "просрочка",
+ "Sick day": "Болею",
+ "Day off": "Выходной",
+ "I’m sick": "Болею",
+ "Everything is skipped for today. The morning streak is kept.": "На сегодня всё пропущено. Серия зарядок сохранится.",
+ "Everything is skipped for today. Tomorrow is a normal day.": "На сегодня всё пропущено. Завтра обычный день.",
+ "Bring the day back": "Вернуть день",
+ "You are sick: levels and the streak are kept.": "Болеешь: уровни и серия сохраняются."
 });
