@@ -1,4 +1,4 @@
-/* SJ Apps core: language, app switcher, shared settings, offline.
+/* My Apps core: language, app switcher, shared settings, offline.
    Loaded first in <head> of every app:
    <script src="../core/core.js" data-app="kaloria" data-native="ru"></script>
    data-native is the language the app's own strings are written in. */
