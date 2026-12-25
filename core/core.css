@@ -1,4 +1,4 @@
-/* Jermakov Stack core: layout rules shared by every app */
+/* My Apps core: layout rules shared by every app */
 @view-transition{navigation:auto}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 :root{--jk-bottom:max(18px,env(safe-area-inset-bottom));--jk-left:calc(max(16px,env(safe-area-inset-left)) + 68px)}

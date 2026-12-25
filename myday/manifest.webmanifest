@@ -1,6 +1,6 @@
 {
-  "name": "My Day",
-  "short_name": "My Day",
+  "name": "My Apps",
+  "short_name": "My Apps",
   "description": "My Day, tasks, content, health and the family calendar in one place",
   "lang": "en",
   "start_url": "./",

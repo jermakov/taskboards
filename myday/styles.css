@@ -528,7 +528,7 @@ h1,h2,p{margin:0}
 .pg-myday .mtop{background:#fff}
 .pg-myday .crow{border-top-color:#E5E5EA}
 
-/* ===== 1.7 — Jermakov Stack: app glyphs in app colours, sign-in screen ===== */
+/* ===== 1.7 — My Apps: app glyphs in app colours, sign-in screen ===== */
 .tabs button,.tabs button:not(.on){color:#8E8E93}
 .tabs button .logo,.tabs button:not(.on) .logo{color:#8E8E93}
 .tabs button.on,.tabs button.on .logo{color:var(--ac)}
@@ -544,7 +544,7 @@ h1,h2,p{margin:0}
 .app .ic img,.app .gtile{display:block;border-radius:22.37%;box-shadow:0 2px 6px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.1)}
 .gtile{background:#2F4459;display:flex!important;align-items:center;justify-content:center}
 .gtile svg{width:86%!important;height:86%!important}
-/* sign-in — Jermakov Stack template (login-reference.html) */
+/* sign-in — My Apps template (login-reference.html) */
 html.dark-login,html.dark-login body{background:#0A0F1C}
 .login{--glow1:#22D3A6;--glow2:#4F8BFF;--glow3:#FF6F7D;position:relative;min-height:100dvh;overflow:hidden;color:#fff;
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;
@@ -569,7 +569,7 @@ html.dark-login,html.dark-login body{background:#0A0F1C}
 .lform .llink{margin-top:16px;align-self:center;font-size:15px;color:rgba(255,255,255,.72)}
 @media (min-width:700px){.lform{align-self:center;margin-top:22vh}}
 
-/* ===== appearance layer (html.look) — Jermakov Stack background, white glass cards ===== */
+/* ===== appearance layer (html.look) — My Apps background, white glass cards ===== */
 html.look .screen,html.look .page,html.look .pg-myday,html.look .pg-tb,html.look .pg-kal,html.look .pg-cal,html.look .screen.pg-kal{background:transparent!important;background-image:none!important}
 html.look .kal-morning{background:none;padding:0}
 html.look :is(.card,.kcard,.rboard,.ktile2,.kmeal2,.excard,.fcard,.finfo,.mtop,.bm,.kpi,.trio>div,.wow>div,.klist,.col){background:var(--lk-card)!important;backdrop-filter:var(--lk-blur);-webkit-backdrop-filter:var(--lk-blur);border:.5px solid rgb(255 255 255/.6);box-shadow:0 18px 40px -22px rgb(10 20 60/.45)}
