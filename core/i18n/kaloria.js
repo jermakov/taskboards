@@ -792,5 +792,7 @@ JK.dict({
  "Не дошло — выключи и включи уведомления заново": "Not delivered: turn notifications off and on again",
  "Отправлено — должно прийти через пару секунд": "Sent: it should arrive in a couple of seconds",
  "Болеешь: уровни и серия сохраняются.": "You are sick: levels and the streak are kept.",
- "болел": "sick"
+ "болел": "sick",
+ "Выходной: уровни и серия сохраняются.": "Day off: levels and the streak are kept.",
+ "выходной": "day off"
 });
