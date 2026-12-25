@@ -249,7 +249,7 @@ function retroApply(M, k, id, wasOk) {
 function morningStreak(M) {
   const L = M.log; let n = 0, k = TODAY;
   if (!dayFull(L[k])) k = addK(k, -1);
-  while (dayFull(L[k])) { n++; k = addK(k, -1); }
+  while (dayFull(L[k]) || (L[k] && L[k].sick)) { if (dayFull(L[k])) n++; k = addK(k, -1); } // a sick day neither counts nor breaks the streak
   return n;
 }
 /* actions — applied to the freshest copy in the database, then saved */
@@ -265,7 +265,9 @@ const MACT = {
   mskip: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(M, k, id, wasOk); D.closed = false; },
   mskipday: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) { const wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(M, k, id, wasOk); } D.closed = false; },
   mskiprest: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) if (!D.res[id]) { D.res[id] = 'skip'; D.sets[id] = 0; } D.closed = false; },
-  munskip: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; },
+  msick: (M, k) => { MACT.mskiprest(M, k); morningLog(M, k).sick = true; },
+  munsick: (M, k) => { delete morningLog(M, k).sick; },
+  munskip: (M, k) => { const D = morningLog(M, k); delete D.sick; for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; },
   mundo: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; delete D.res[id]; D.sets[id] = 0; retroApply(M, k, id, wasOk); D.closed = false; }
 };
 let mSaving = Promise.resolve();
@@ -341,7 +343,7 @@ function viewMorningBlock() {
     ${isToday ? '' : ('<p class="kfoot">'+JT('A past day — mark it after the fact. If you did it, the level goes up right away and today’s plan is recalculated.')+'</p>')}
     <section class="kcard kstats"><div><span>${JT('In a row')}</span><b>${morningStreak(M)}</b><small> ${JT('days')}</small></div><div><span>${JT('Total mornings')}</span><b>${total}</b></div><div style="text-align:right"><span>${JT('Today')}</span><b style="font-size:17px;color:${D.deload ? 'var(--k-indigo)' : 'inherit'}">${D.deload ? JT('Light day') : JT('Normal')}</b></div></section>
     <div class="stripwrap">${strip}</div>
-    ${skipped ? ('<section class="kcard row" style="gap:12px"><div><b>'+JT('Day skipped.')+'</b><div class="kmuted">'+JT('Levels stay the same, the streak starts over.')+'</div></div><button class="klink" data-mact="munskip">'+JT('Undo')+'</button></section>') : ''}
+    ${skipped ? ('<section class="kcard row" style="gap:12px"><div><b>'+JT('Day skipped.')+'</b><div class="kmuted">'+(D.sick ? JT('You are sick: levels and the streak are kept.') : JT('Levels stay the same, the streak starts over.'))+'</div></div><button class="klink" data-mact="munskip">'+JT('Undo')+'</button></section>') : ''}
     ${allDone ? `<section class="kcard kdone"><b>${JT('Morning done.')}</b><div>${JT('Tomorrow the plan grows where you did everything.')}${D.deload ? (' '+JT('Today was a light day — levels stay.')) : ''}</div></section>` : ''}
     <div class="klist">${checks.map(([c, l]) => `<button class="krow" data-mact="mcheck" data-k="${c}"><span class="tick ${D.checks[c] ? 'on' : ''}">${D.checks[c] ? ICON.check : ''}</span><span>${l}</span></button>`).join('')}</div>
     ${D.deload ? ('<p class="kfoot">'+JT('Light day: 60% volume. Tendons need to catch up with muscles — don’t add on top.')+'</p>') : ''}
@@ -392,9 +394,9 @@ function render() {
 }
 /* the line under the My Day icon in the app switcher */
 function report() {
-  const sc = dayScore(); JK.status('myday', sc.done + '/' + sc.total);
+  const sc = dayScore(); JK.status('myday', S.checks.day ? dayName() : sc.done + '/' + sc.total);
   // all tasks skipped for today: no red dot until tomorrow, in Task Boards too
-  const off = S.checks.focus === 2, due = tasksFor(TODAY);
+  const off = S.checks.focus === 2 || (!!S.checks.day && S.checks.focus !== 4), due = tasksFor(TODAY);
   try { if (off) localStorage.setItem('jk.tasksoff', TODAY); else localStorage.removeItem('jk.tasksoff'); } catch (e) { /* private mode */ }
   JK.status('boards', JT('Today:') + ' ' + due.length, !off && due.some((t) => t.due < TODAY && S.checks['t:' + t.id] !== 2));
 }
@@ -495,6 +497,7 @@ const PI = {
   cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/>',
   task: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/>',
   run: '<circle cx="14" cy="4.8" r="1.6"/><path d="M8 20.5l3-5.5 3 2.5v4M6.5 11.5l3-3h4l2.5 3.5H19M11 8.5l-1.5 6.5"/>',
+  therm: '<path d="M14 14.2V5.5a2 2 0 0 0-4 0v8.7a4 4 0 1 0 4 0z"/><path d="M12 9v7.5"/>',
   moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
   wine: '<path d="M8 3.5h8l-.5 5a3.5 3.5 0 0 1-7 0zM12 12v8.5M8.5 20.5h7"/>',
   list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".9"/><circle cx="4.8" cy="12" r=".9"/><circle cx="4.8" cy="17.5" r=".9"/>',
@@ -504,7 +507,8 @@ const pIc = (k, c = 'currentColor') => `<svg viewBox="0 0 24 24" width="20" heig
 /* a stable id for a calendar event, so a skip stays with it when the list changes */
 const evId = (e) => { let h = 0; for (const c of (e.time || '') + '|' + e.t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'ev' + h.toString(36); };
 /* one list of steps for the whole day, built from every app.
-   S.checks (myday_days.checks): 1 done, 2 skipped today, 3 not done although the data says so; 'at:<id>' moved to that minute; 't:<task id>' = 2 task skipped today */
+   S.checks (myday_days.checks): 1 done, 2 skipped today, 3 not done although the data says so; 'at:<id>' moved to that minute; 't:<task id>' = 2 task skipped today;
+   day: 'off' | 'sick' skips everything still open except calendar events; 4 = this step is kept all the same */
 function dayFlow() {
   const M = metricsBy(), set = S.d.kset || {}, k = kcalToday(), mc = macrosToday();
   const ate = new Set(S.d.entries.filter((e) => e.day === TODAY).map((e) => e.meal));
@@ -537,7 +541,7 @@ function dayFlow() {
     const mv = S.checks['at:' + x.id]; // moved to another time today
     if (typeof mv === 'number') { x.at = pHM(mv); x.sec = mv < 720 ? 'm' : mv < 1080 ? 'd' : 'e'; x.moved = 1; }
     x.m = x.at ? pMin(x.at) : x.sec === 'd' ? 540 : 0;
-    x.gone = S.checks[x.id] === 2 || (x.id === 'mset' && daySkipped(D));
+    x.gone = S.checks[x.id] === 2 || (!!S.checks.day && !x.done && !x.info && !x.ev && S.checks[x.id] !== 4) || (x.id === 'mset' && daySkipped(D));
   });
   due.filter((t) => S.checks['t:' + t.id] === 2).forEach((t) => out.push({ id: 't:' + t.id, sec: 'd', m: 570, t: t.title, gone: true, info: true }));
   return out.sort((a, b) => a.m - b.m);
@@ -609,6 +613,24 @@ function viewNow(F) {
     ${missed.length ? `<p class="pnext">${JT('Still open from earlier')}: ${missed.map((x) => esc(x.t)).join(', ')}</p>` : ''}
   </div>`;
 }
+const dayName = () => (S.checks.day === 'sick' ? JT('Sick day') : JT('Day off'));
+/* the whole day at once: two buttons on top, or what was chosen */
+function viewDay(F) {
+  const live = F.some((x) => !x.done && !x.info && !x.gone), m = S.checks.day;
+  if (!m) return (live ? `<div class="pdays"><button data-pmode="off">${pIc('sun')}${JT('Day off')}</button><button data-pmode="sick">${pIc('therm')}${JT('I’m sick')}</button></div>` : '') + viewNow(F);
+  return `<section class="pdayon"><span class="pic big">${pIc(m === 'sick' ? 'therm' : 'sun')}</span><div><b>${dayName()}</b><p>${m === 'sick' ? JT('Everything is skipped for today. The morning streak is kept.') : JT('Everything is skipped for today. Tomorrow is a normal day.')}</p></div><button data-pmode="">${JT('Bring the day back')}</button></section>${live ? viewNow(F) : ''}`;
+}
+function setDay(mode) {
+  const D = mState().log[TODAY]; MS.mday = null; S.mv = null;
+  if (mode) {
+    S.checks.day = mode; saveChecks();
+    if (mode === 'sick' ? !dayFull(D) : !dayClosed(D)) morningAct(mode === 'sick' ? 'msick' : 'mskiprest', {});
+  } else {
+    delete S.checks.day; Object.keys(S.checks).forEach((k) => { if (S.checks[k] === 4) delete S.checks[k]; }); saveChecks();
+    if (S.checks.mset !== 2) unskipMorning(); else if (D && D.sick) morningAct('munsick', {}); // skipped on its own before: stays skipped
+  }
+  pRedraw(); window.scrollTo(0, 0);
+}
 function dayScore() {
   const F = S.d ? dayFlow().filter((x) => !x.info && !x.gone) : [];
   return { done: F.filter((x) => x.done).length, total: F.length, items: F };
@@ -618,7 +640,7 @@ function viewMyDay() {
   const F = dayFlow();
   const secs = [['m', JT('Morning'), 'var(--amber)', 'sun'], ['d', JT('Daytime'), 'var(--green)', 'run'], ['e', JT('Evening'), 'var(--indigo)', 'moon']];
   return `<div class="pad">${header('', 'My Day', `<button class="rbtn" data-act="refresh" aria-label="${JT('Refresh')}">${ICON.refresh}</button>`, 'home')}
-    ${viewNow(F)}
+    ${viewDay(F)}
     ${secs.map(([k, l, c, ic]) => {
       const all = F.filter((x) => x.sec === k), L = all.filter((x) => !x.gone), gone = all.filter((x) => x.gone);
       if (!all.length) return '';
@@ -668,9 +690,10 @@ function skipSteps(ids) {
 function unskipMorning() { const D = mState().log[TODAY]; if (D && planIds(D).some((id) => D.res[id] === 'skip')) { MS.mday = null; morningAct('munskip', {}); } }
 function pRedraw() { const p = document.getElementById('pg0'); if (!p) return; report(); p.innerHTML = viewMyDay(); }
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-pchk],[data-pmv],[data-pat],[data-pday],[data-pskipall],[data-ptask],[data-prm],[data-prestore],[data-pgo],[data-mexp]'); if (!t || !S.d) return;
+  const t = e.target.closest('[data-pmode],[data-pchk],[data-pmv],[data-pat],[data-pday],[data-pskipall],[data-ptask],[data-prm],[data-prestore],[data-pgo],[data-mexp]'); if (!t || !S.d) return;
   e.stopPropagation();
   const F = dayFlow();
+  if (t.dataset.pmode != null) return setDay(t.dataset.pmode);
   if (t.dataset.pchk) {
     const x = F.find((y) => y.id === t.dataset.pchk); if (!x) return;
     const auto = (() => { const c = S.checks[x.id]; delete S.checks[x.id]; const a = dayFlow().find((y) => y.id === x.id).done; if (c != null) S.checks[x.id] = c; return a; })();
@@ -680,7 +703,7 @@ document.addEventListener('click', async (e) => {
   }
   if (t.dataset.prm) return skipSteps([t.dataset.prm]);
   if (t.dataset.pskipall) return skipSteps(F.filter((x) => x.sec === t.dataset.pskipall && !x.done && !x.gone && !x.info).map((x) => x.id));
-  if (t.dataset.prestore) { const id = t.dataset.prestore; delete S.checks[id]; saveChecks(); if (id === 'mset') unskipMorning(); pRedraw(); return; }
+  if (t.dataset.prestore) { const id = t.dataset.prestore; if (S.checks.day && !id.startsWith('t:')) S.checks[id] = 4; else delete S.checks[id]; saveChecks(); if (id === 'mset') unskipMorning(); pRedraw(); return; }
   if (t.dataset.pmv) { S.mv = S.mv === t.dataset.pmv ? null : t.dataset.pmv; pRedraw(); return; }
   if (t.dataset.pat) {
     const k = 'at:' + t.dataset.id, was = S.checks[k], m = Number(t.dataset.pat);

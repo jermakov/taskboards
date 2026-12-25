@@ -515,7 +515,7 @@ function morningStreak() {
   const L = S.P.morning.log; let n = 0, k = dayKey();
   const full = dayFull;
   if (!full(L[k])) k = addDays(k, -1);
-  while (full(L[k])) { n++; k = addDays(k, -1); }
+  while (full(L[k]) || L[k]?.sick) { if (full(L[k])) n++; k = addDays(k, -1); } // день болезни не считается и не прерывает серию
   return n;
 }
 /* ---------- gym: cardio + 6x Alpha ---------- */
@@ -714,7 +714,7 @@ function gymCell(k) {
 function morCell(k) {
   const M = S.P.morning, d = M.log[k], first = Object.keys(M.log).sort()[0];
   if (d && dayFull(d)) return { c: '#97C459', t: JT('сделано') }; // любое выполнение — зелёное
-  if (d && daySkipped(d)) return { c: 'repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', t: JT('пропустил') };
+  if (d && daySkipped(d)) return { c: 'repeating-linear-gradient(135deg, #F8D9AE 0 3px, transparent 3px 6px)', t: d.sick ? JT('болел') : JT('пропустил') };
   if (d && planIds(d).some((id) => d.res?.[id] === 'ok')) return { c: '#C9E2A6', t: JT('частично') };
   return first && k >= first && k < dayKey() ? { c: HAB_TINT.mor, t: JT('не было') } : null;
 }
@@ -842,7 +842,7 @@ function viewMorning() {
       <div style="text-align:right"><div class="muted" style="font-size:13px">${JT('Сегодня')}</div><b style="font-size:17px;color:${D.deload ? 'var(--indigo)' : 'inherit'}">${D.deload ? JT('Лёгкий день') : JT('Обычный')}</b></div>
     </section>
     <div class="stripwrap">${strip}</div>
-    ${skipped ? ('<section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>'+JT('День пропущен.')+'</b><div class="muted" style="font-size:14px">'+JT('Уровни не меняются, серия начинается заново.')+'</div></div><button class="link" data-act="munskip">'+JT('Отменить')+'</button></section>') : ''}
+    ${skipped ? ('<section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>'+JT('День пропущен.')+'</b><div class="muted" style="font-size:14px">'+(D.sick ? JT('Болеешь: уровни и серия сохраняются.') : JT('Уровни не меняются, серия начинается заново.'))+'</div></div><button class="link" data-act="munskip">'+JT('Отменить')+'</button></section>') : ''}
     ${allDone ? `<section class="card" style="background:var(--green);color:#fff"><b style="font-size:20px">${JT('Утро закрыто.')}</b><div style="font-size:15px;opacity:.95">${JT('Завтра план вырастет там, где ты всё сделал.')} ${D.deload ? JT('Сегодня был лёгкий день — уровни не меняются.') : ''}</div></section>` : ''}
     <div class="list">${checks.map(([k, l]) => `<button class="row" data-act="mcheck" data-k="${k}"><span class="tick ${D.checks[k] ? 'on' : ''}">${D.checks[k] ? I.check : ''}</span><span class="grow"><span class="t">${l}</span></span></button>`).join('')}</div>
     ${D.deload ? `<p class="foot">${JT('Лёгкий день: 60% объёма (каждый 7-й день). Связкам нужно догнать мышцы — не добавляй сверху.')}${!Object.keys(D.res || {}).length ? (' <button class="link" data-act="mnodeload" style="font-size:inherit;padding:0">'+JT('Сделать обычным днём')+'</button>') : ''}</p>` : ''}
@@ -2128,7 +2128,7 @@ const actions = {
   async mfail(el) { const k = curMorningKey(), D = morningLog(k), id = el.dataset.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'fail'; retroApply(k, id, wasOk); D.closed = dayFull(D); render(); await saveMorning(); },
   async mskip(el) { const k = curMorningKey(), D = morningLog(k), id = el.dataset.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(k, id, wasOk); D.closed = false; render(); await saveMorning(); },
   async mskipday() { const k = curMorningKey(), D = morningLog(k); for (const id of planIds(D)) { const wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(k, id, wasOk); } D.closed = false; render(); await saveMorning(); },
-  async munskip() { const D = morningLog(curMorningKey()); for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; render(); await saveMorning(); },
+  async munskip() { const D = morningLog(curMorningKey()); delete D.sick; for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; render(); await saveMorning(); },
   async mundo(el) { const k = curMorningKey(), D = morningLog(k), id = el.dataset.ex, wasOk = D.res[id] === 'ok'; delete D.res[id]; D.sets[id] = 0; retroApply(k, id, wasOk); D.closed = false; render(); await saveMorning(); },
   mday(el) { S.mday = el.dataset.k; render(); },
   // клетка календаря привычек → этот день там, где его отмечают
