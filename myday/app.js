@@ -71,6 +71,8 @@ async function load() {
     S.loading = false;
   }
   render();
+  // a day off chosen before 2.3.1 did not save the streak: mark it now
+  if (S.d && S.checks.day && S.checks.mset !== 4) { const D = mState().log[TODAY]; if (daySkipped(D) && !D.sick && !D.off) { MS.mday = null; morningAct('mrest', { kind: S.checks.day }); } }
 }
 
 async function fetchAll() {
@@ -249,7 +251,7 @@ function retroApply(M, k, id, wasOk) {
 function morningStreak(M) {
   const L = M.log; let n = 0, k = TODAY;
   if (!dayFull(L[k])) k = addK(k, -1);
-  while (dayFull(L[k]) || (L[k] && L[k].sick)) { if (dayFull(L[k])) n++; k = addK(k, -1); } // a sick day neither counts nor breaks the streak
+  while (dayFull(L[k]) || (L[k] && (L[k].sick || L[k].off))) { if (dayFull(L[k])) n++; k = addK(k, -1); } // a day off or a sick day neither counts nor breaks the streak
   return n;
 }
 /* actions — applied to the freshest copy in the database, then saved */
@@ -265,9 +267,9 @@ const MACT = {
   mskip: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(M, k, id, wasOk); D.closed = false; },
   mskipday: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) { const wasOk = D.res[id] === 'ok'; D.res[id] = 'skip'; D.sets[id] = 0; retroApply(M, k, id, wasOk); } D.closed = false; },
   mskiprest: (M, k) => { const D = morningLog(M, k); for (const id of planIds(D)) if (!D.res[id]) { D.res[id] = 'skip'; D.sets[id] = 0; } D.closed = false; },
-  msick: (M, k) => { MACT.mskiprest(M, k); morningLog(M, k).sick = true; },
-  munsick: (M, k) => { delete morningLog(M, k).sick; },
-  munskip: (M, k) => { const D = morningLog(M, k); delete D.sick; for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; },
+  mrest: (M, k, el) => { MACT.mskiprest(M, k); morningLog(M, k)[el.kind === 'sick' ? 'sick' : 'off'] = true; },
+  munrest: (M, k) => { const D = morningLog(M, k); delete D.sick; delete D.off; },
+  munskip: (M, k) => { const D = morningLog(M, k); delete D.sick; delete D.off; for (const id of planIds(D)) if (D.res[id] === 'skip') delete D.res[id]; },
   mundo: (M, k, el) => { const D = morningLog(M, k), id = el.ex, wasOk = D.res[id] === 'ok'; delete D.res[id]; D.sets[id] = 0; retroApply(M, k, id, wasOk); D.closed = false; }
 };
 let mSaving = Promise.resolve();
@@ -343,7 +345,7 @@ function viewMorningBlock() {
     ${isToday ? '' : ('<p class="kfoot">'+JT('A past day — mark it after the fact. If you did it, the level goes up right away and today’s plan is recalculated.')+'</p>')}
     <section class="kcard kstats"><div><span>${JT('In a row')}</span><b>${morningStreak(M)}</b><small> ${JT('days')}</small></div><div><span>${JT('Total mornings')}</span><b>${total}</b></div><div style="text-align:right"><span>${JT('Today')}</span><b style="font-size:17px;color:${D.deload ? 'var(--k-indigo)' : 'inherit'}">${D.deload ? JT('Light day') : JT('Normal')}</b></div></section>
     <div class="stripwrap">${strip}</div>
-    ${skipped ? ('<section class="kcard row" style="gap:12px"><div><b>'+JT('Day skipped.')+'</b><div class="kmuted">'+(D.sick ? JT('You are sick: levels and the streak are kept.') : JT('Levels stay the same, the streak starts over.'))+'</div></div><button class="klink" data-mact="munskip">'+JT('Undo')+'</button></section>') : ''}
+    ${skipped ? ('<section class="kcard row" style="gap:12px"><div><b>'+JT('Day skipped.')+'</b><div class="kmuted">'+(D.sick ? JT('You are sick: levels and the streak are kept.') : D.off ? JT('Day off: levels and the streak are kept.') : JT('Levels stay the same, the streak starts over.'))+'</div></div><button class="klink" data-mact="munskip">'+JT('Undo')+'</button></section>') : ''}
     ${allDone ? `<section class="kcard kdone"><b>${JT('Morning done.')}</b><div>${JT('Tomorrow the plan grows where you did everything.')}${D.deload ? (' '+JT('Today was a light day — levels stay.')) : ''}</div></section>` : ''}
     <div class="klist">${checks.map(([c, l]) => `<button class="krow" data-mact="mcheck" data-k="${c}"><span class="tick ${D.checks[c] ? 'on' : ''}">${D.checks[c] ? ICON.check : ''}</span><span>${l}</span></button>`).join('')}</div>
     ${D.deload ? ('<p class="kfoot">'+JT('Light day: 60% volume. Tendons need to catch up with muscles — don’t add on top.')+'</p>') : ''}
@@ -618,16 +620,16 @@ const dayName = () => (S.checks.day === 'sick' ? JT('Sick day') : JT('Day off'))
 function viewDay(F) {
   const live = F.some((x) => !x.done && !x.info && !x.gone), m = S.checks.day;
   if (!m) return (live ? `<div class="pdays"><button data-pmode="off">${pIc('sun')}${JT('Day off')}</button><button data-pmode="sick">${pIc('therm')}${JT('I’m sick')}</button></div>` : '') + viewNow(F);
-  return `<section class="pdayon"><span class="pic big">${pIc(m === 'sick' ? 'therm' : 'sun')}</span><div><b>${dayName()}</b><p>${m === 'sick' ? JT('Everything is skipped for today. The morning streak is kept.') : JT('Everything is skipped for today. Tomorrow is a normal day.')}</p></div><button data-pmode="">${JT('Bring the day back')}</button></section>${live ? viewNow(F) : ''}`;
+  return `<section class="pdayon"><span class="pic big">${pIc(m === 'sick' ? 'therm' : 'sun')}</span><div><b>${dayName()}</b><p>${JT('Everything is skipped for today. The morning streak is kept.')}</p></div><button data-pmode="">${JT('Bring the day back')}</button></section>${live ? viewNow(F) : ''}`;
 }
 function setDay(mode) {
   const D = mState().log[TODAY]; MS.mday = null; S.mv = null;
   if (mode) {
     S.checks.day = mode; saveChecks();
-    if (mode === 'sick' ? !dayFull(D) : !dayClosed(D)) morningAct(mode === 'sick' ? 'msick' : 'mskiprest', {});
+    if (!dayFull(D)) morningAct('mrest', { kind: mode });
   } else {
     delete S.checks.day; Object.keys(S.checks).forEach((k) => { if (S.checks[k] === 4) delete S.checks[k]; }); saveChecks();
-    if (S.checks.mset !== 2) unskipMorning(); else if (D && D.sick) morningAct('munsick', {}); // skipped on its own before: stays skipped
+    if (S.checks.mset !== 2) unskipMorning(); else if (D && (D.sick || D.off)) morningAct('munrest', {}); // skipped on its own before: stays skipped
   }
   pRedraw(); window.scrollTo(0, 0);
 }
