@@ -2,7 +2,7 @@
    Bump V on every release: that is the only version number to change.
    The sw.js files inside the app folders only import this one, so that phones that
    installed an app before the merge keep their registration and push subscription. */
-const V = '2.3.1';
+const V = '2.3.2';
 const ROOT = new URL(self.registration.scope.replace(/(myday|kaloria|editorix|lines|suflyor)\/$/, '')).href;
 const CACHE = 'jk-' + new URL(ROOT).pathname + '-' + V;
 const DIRS = ['', 'myday/', 'kaloria/', 'calendar/', 'editorix/', 'bookmarks/', 'lines/'];

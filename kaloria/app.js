@@ -1009,7 +1009,7 @@ function dictate(id = 'mText') {
   const r = new SR(); r.lang = JK.loc; r.interimResults = true; r.continuous = true;
   r.onresult = (e) => { let t = ''; for (const x of e.results) t += x[0].transcript; const el = $('#' + id); if (!el) return; el.value = base + t.trim();
     if (id === 'mText') { if (top() === sh && sh) sh.text = el.value; } else S[id] = el.value; };
-  const btn = () => { const b = $(`[data-act="dictate"][data-t="${id}"]`); if (b) { b.classList.toggle('on', !!dict); b.setAttribute('aria-pressed', String(!!dict)); b.lastElementChild.textContent = dict ? JT('Слушаю… нажми, чтобы остановить') : JT('Надиктовать'); } };
+  const btn = () => { const b = $(`[data-act="dictate"][data-t="${id}"]`); if (b) { b.classList.toggle('on', !!dict); b.setAttribute('aria-pressed', String(!!dict)); b.lastElementChild.textContent = dict ? (b.closest('.mtools') ? JT('Слушаю…') : JT('Слушаю… нажми, чтобы остановить')) : JT('Надиктовать'); } };
   r.onend = () => { if (dict === r) dict = null; btn(); };
   r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? JT('Нет доступа к микрофону — разреши его или надиктуй с клавиатуры') : JT('Диктовка не сработала — нажми микрофон на клавиатуре')); };
   try { r.start(); dict = r; btn(); } catch { toast(JT('Диктовка недоступна — нажми микрофон на клавиатуре')); }
@@ -1021,16 +1021,16 @@ function sheetMissed(sh) {
     <p class="foot" style="margin:0">${sh.meal ? `${JT('Опиши или надиктуй, что ел')} ${MEALS[sh.meal].to}.` : JT('Опиши, что ел.')} ${JT('Количество — как помнишь: штуки, тарелки, ложки. Граммы и калории Kaloria оценит по средним значениям.')}</p>
     <div class="card" style="padding:12px">
       <label class="sr" for="mText">${JT('Что ты ел')}</label>
-      <textarea id="mText" class="mtext" data-in="mtext" placeholder="${JT('Например: на завтрак два круассана и капучино, на обед тарелка борща со сметаной и кусок хлеба, на ужин макароны с сыром')}">${esc(sh.text || '')}</textarea>
-      <div class="mrow">${SR ? `<button type="button" class="micbtn${dict ? ' on' : ''}" data-act="dictate" data-t="mText" aria-pressed="${!!dict}">${I.mic}<span>${dict ? JT('Слушаю… нажми, чтобы остановить') : JT('Надиктовать')}</span></button>` : ('<span style="font-size:13px;color:var(--text2)">'+JT('Чтобы надиктовать, нажми микрофон на клавиатуре iPhone.')+'</span>')}</div>
+      <textarea id="mText" class="mtext" data-in="mtext" placeholder="${sh.meal ? JT('Например: тарелка борща со сметаной и кусок хлеба') : JT('Например: на завтрак два круассана и капучино, на обед тарелка борща со сметаной и кусок хлеба, на ужин макароны с сыром')}">${esc(sh.text || '')}</textarea>
+      ${(sh.photos || []).length ? `<div class="mphotos">${sh.photos.map((p, i) => `<span class="mph"><img src="data:image/jpeg;base64,${p}" alt="${JT('Фото еды')} ${i + 1}"><button data-act="mphdel" data-i="${i}" aria-label="${JT('Убрать фото')} ${i + 1}">×</button></span>`).join('')}</div>` : ''}
     </div>
-    <div class="mphotos">${(sh.photos || []).map((p, i) => `<span class="mph"><img src="data:image/jpeg;base64,${p}" alt="${JT('Фото еды')} ${i + 1}"><button data-act="mphdel" data-i="${i}" aria-label="${JT('Убрать фото')} ${i + 1}">×</button></span>`).join('')}
-      ${(sh.photos || []).length < 4 ? `<label class="mphadd" for="mPhoto">${I.camera}<span>${(sh.photos || []).length ? JT('Ещё фото') : JT('Добавить фото еды')}</span></label>` : ''}</div>
+    <div class="mtools">${SR ? `<button type="button" class="micbtn${dict ? ' on' : ''}" data-act="dictate" data-t="mText" aria-pressed="${!!dict}">${I.mic}<span>${dict ? JT('Слушаю…') : JT('Надиктовать')}</span></button>` : ''}
+      ${(sh.photos || []).length < 4 ? `<label class="mphadd" for="mPhoto" role="button">${I.camera}<span>${(sh.photos || []).length ? JT('Ещё фото') : JT('Фото еды')}</span></label>` : ''}</div>
     <input id="mPhoto" class="sr" type="file" accept="image/*" multiple data-ch="mphoto">
-    <p class="foot" style="margin:0">${JT('Можно только фото, только текст или вместе: текст уточняет фото — «это половина порции», «соус отдельно».')}</p>
     <div id="mErr"></div>
-  </div>
-  <div class="bottom"><button class="primary" data-act="estimate">${JT('Посчитать')}</button></div>`;
+    <button class="primary" data-act="estimate">${JT('Посчитать')}</button>
+    <p class="foot" style="margin:0">${JT('Можно только фото, только текст или вместе: текст уточняет фото — «это половина порции», «соус отдельно».')}${SR ? '' : ' ' + JT('Чтобы надиктовать, нажми микрофон на клавиатуре iPhone.')}</p>
+  </div>`;
 }
 function sheetMissedResult(sh) {
   const total = sh.items.reduce((t, x) => t + x.kcal * x.grams / 100, 0);
@@ -1829,9 +1829,9 @@ function sheetAdd(sh) {
   return `<div class="inner">
     <div class="nav"><button class="link l" data-act="close">${JT('Отмена')}</button><div class="ttl">${MEALS[sh.meal].name}<small class="num">${fmt(kc)} ${JT('ккал добавлено')}</small></div><button class="link b r" data-act="close">${JT('Готово')}</button></div>
     <div class="search"><label>${I.search}<span class="sr">${JT('Поиск продукта')}</span><input id="q" type="search" placeholder="${sh.tab === 'days' ? JT('Поиск за 30 дней') : JT('Продукт или блюдо')}" value="${esc(sh.q)}" data-in="q" autocomplete="off" enterkeyhint="search"></label>
-      <button class="scanbtn" data-act="describe" aria-label="${JT('Описать словами или надиктовать')}">${I.mic}</button>
-      <label class="scanbtn" for="addPhoto" role="button" aria-label="${JT('Оценить еду по фото')}">${I.camera}</label><input id="addPhoto" class="sr" type="file" accept="image/*" multiple data-ch="addphoto">
       <button class="scanbtn" data-act="scan" aria-label="${JT('Сканировать штрихкод')}">${I.barcode}</button></div>
+    <div class="mtools">${SR ? `<button type="button" class="micbtn" data-act="describe" data-listen="1">${I.mic}<span>${JT('Надиктовать')}</span></button>` : `<button type="button" class="micbtn" data-act="describe">${I.mic}<span>${JT('Описать словами')}</span></button>`}
+      <label class="mphadd" for="addPhoto" role="button">${I.camera}<span>${JT('Фото еды')}</span></label><input id="addPhoto" class="sr" type="file" accept="image/*" multiple data-ch="addphoto"></div>
     <div class="seg ${sh.q && sh.tab !== 'days' ? 'hidden' : ''}" id="addseg" role="tablist" style="grid-template-columns:repeat(4,minmax(0,1fr))">${tab('recent', JT('Недавние'))}${tab('days', JT('30 дней'))}${tab('fav', JT('Избранное'))}${tab('mine', JT('Мои'))}</div>
     <div id="addList"></div></div>`;
 }
@@ -2242,7 +2242,8 @@ const actions = {
     renderSheet(false); render();
   },
   missed() { push({ type: 'missed', text: '' }); },
-  describe() { const add = top(); if (add?.type !== 'add') return; push({ type: 'missed', text: (add.q || '').trim(), meal: add.meal, date: S.day, focus: true }); },
+  describe(el) { const add = top(); if (add?.type !== 'add') return; const listen = !!el.dataset.listen && !!SR;
+    push({ type: 'missed', text: (add.q || '').trim(), meal: add.meal, date: S.day, focus: !listen }); if (listen) dictate('mText'); },
   dictate(el) { dictate(el.dataset.t || 'mText'); },
   async exadd(el) {
     dictStop();
