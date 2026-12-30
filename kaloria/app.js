@@ -475,6 +475,14 @@ function planFor(ex, level, deload) {
   return { sets, reps };
 }
 function morningDayIndex() { return Object.values(S.P.morning.log).filter((d) => d.closed).length; }
+// схема, которую пользователь выбрал сам (кнопки подходов/повторов): M.form[id] = { sets, reps }
+// переносится на следующие дни: подходы те же, повторы +1 после полностью выполненного дня
+function carriedPlan(M, ex, prev, deload) {
+  const f = M.form?.[ex.id]; if (!f) return null;
+  const inc = prev && !prev.deload && prev.res?.[ex.id] === 'ok' ? 1 : 0;
+  f.reps = Math.max(1, Math.min(100, (f.reps || 1) + inc));
+  return { level: M.levels[ex.id], variant: M.variants[ex.id], sets: f.sets, reps: Math.max(1, Math.round(f.reps * (deload ? 0.6 : 1))), custom: true };
+}
 function ensureMorning(k = dayKey()) {
   const M = S.P.morning;
   if (M.log[k]) return M.log[k];
@@ -496,7 +504,7 @@ function ensureMorning(k = dayKey()) {
   }
   const doneDays = Object.values(M.log).filter(dayFull).length;
   const deload = !!M.deload && doneDays > 0 && doneDays % 7 === 6;
-  M.log[k] = { deload, checks: {}, sets: {}, res: {}, plan: Object.fromEntries(activeEX().map((ex) => [ex.id, { level: M.levels[ex.id], variant: M.variants[ex.id], ...planFor(ex, M.levels[ex.id], deload) }])) };
+  M.log[k] = { deload, checks: {}, sets: {}, res: {}, plan: Object.fromEntries(activeEX().map((ex) => [ex.id, carriedPlan(M, ex, prev, deload) || { level: M.levels[ex.id], variant: M.variants[ex.id], ...planFor(ex, M.levels[ex.id], deload) }])) };
   const cut = addDays(k, -120); for (const d of Object.keys(M.log)) if (d < cut) delete M.log[d];
   return M.log[k];
 }
@@ -2340,6 +2348,7 @@ const actions = {
     const D = morningLog(curMorningKey()), pl = D?.plan?.[el.dataset.ex]; if (!pl || D.res?.[el.dataset.ex]) return;
     const f = el.dataset.f, d = Number(el.dataset.d);
     pl[f] = Math.max(1, Math.min(f === 'sets' ? 6 : 100, (pl[f] || 1) + d)); pl.custom = true;
+    (S.P.morning.form ||= {})[el.dataset.ex] = { sets: pl.sets, reps: pl.reps };
     if (f === 'sets' && (D.sets[el.dataset.ex] || 0) > pl.sets) D.sets[el.dataset.ex] = pl.sets;
     render(); await saveMorning();
   },

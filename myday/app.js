@@ -198,6 +198,13 @@ function planFor(ex, level, deload) {
   reps = Math.max(1, Math.round(reps * ex.mult * (deload ? 0.6 : 1)));
   return { sets, reps };
 }
+// схема, которую пользователь выбрал сам в Kaloria (M.form[id] = { sets, reps }), переносится дальше
+function carriedPlan(M, ex, prev, deload) {
+  const f = M.form && M.form[ex.id]; if (!f) return null;
+  const inc = prev && !prev.deload && prev.res && prev.res[ex.id] === 'ok' ? 1 : 0;
+  f.reps = Math.max(1, Math.min(100, (f.reps || 1) + inc));
+  return { level: M.levels[ex.id], variant: M.variants[ex.id], sets: f.sets, reps: Math.max(1, Math.round(f.reps * (deload ? 0.6 : 1))), custom: true };
+}
 function ensureMorning(M, k = TODAY) {
   if (M.log[k]) return M.log[k];
   const prevKey = Object.keys(M.log).filter((d) => d < k).sort().pop();
@@ -217,7 +224,7 @@ function ensureMorning(M, k = TODAY) {
   }
   const doneDays = Object.values(M.log).filter(dayFull).length;
   const deload = !!M.deload && doneDays > 0 && doneDays % 7 === 6;
-  M.log[k] = { deload, checks: {}, sets: {}, res: {}, plan: Object.fromEntries(activeEX(M).map((ex) => [ex.id, Object.assign({ level: M.levels[ex.id], variant: M.variants[ex.id] }, planFor(ex, M.levels[ex.id], deload))])) };
+  M.log[k] = { deload, checks: {}, sets: {}, res: {}, plan: Object.fromEntries(activeEX(M).map((ex) => [ex.id, carriedPlan(M, ex, prev, deload) || Object.assign({ level: M.levels[ex.id], variant: M.variants[ex.id] }, planFor(ex, M.levels[ex.id], deload))])) };
   const cut = addK(k, -120); for (const d of Object.keys(M.log)) if (d < cut) delete M.log[d];
   return M.log[k];
 }
